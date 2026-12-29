@@ -12,7 +12,12 @@
 3. Choisir **Sur l'écran d'accueil** → **Ajouter**.
 4. Lancer l'icône **HELIOS GRID** : le jeu s'exécute en plein écran (`standalone`, gestion des *safe areas* iOS, sauvegarde automatique double slot avec migration transparente + hors-ligne jusqu'à 12 h).
 
-## Nouveautés majeures (v3.0 — Campagne & Systèmes Vivants)
+## Nouveautés majeures (v4.0 — Studio Hardening)
+- **Simulation physique & économique fiabilisée** : vraies composantes connexes électriques isolées, délestage intelligent Tier 1, gestion complète D₂/He³ des Tokamaks, thermodynamique réaliste (Tours Cryo actives uniquement alimentées), taxe orbitale D₂ proportionnelle, dépôt incrémental vers l'Anneau de Dyson, cycles de 180 s et 100 % des reliques branchées.
+- **Rendu 3D & tactile iOS durcis** : extinction réelle des bâtiments en blackout, hublots industriels jour/nuit, halo atmosphérique Rayleigh en cloche indépendant du taux de rafraîchissement, inertie caméra par vrai `dt`, anti-saut pinch, **4 thèmes HUD dynamiques** (`--hg-*`) et compteurs DOM sans re-render React.
+- **Qualité & vérifications** : simulateur Monte-Carlo 100 % réel (`sim.tick()` sans raccourci), suite de régression dédiée (`tests/hardening_v4.test.ts`), espace mobile aéré (`TopContextSlot` exclusif) et **44 missions guidées**.
+
+## Campagne & Systèmes Vivants (v3.0–v3.1)
 - **Direction artistique NASA analogique** : instrumentation mate chanfreinée, icônes SVG sur mesure, horloge solaire du terminateur, mode **Orbite Libre** et **4 thèmes HUD débloquables**.
 - **Campagne narrative en 5 Actes (44 missions)** : embranchements, jauges de confiance de l'équipage, opérations régionales dynamiques, **18 défis de maîtrise d'ingénierie** et **20 médailles d'orbite**.
 - **Exploration & surprises planétaires** : balises d'anomalies et expéditions de drones avec scan conique, archives et **10 reliques permanentes**, trafic orbital évolutif, boucle équatoriale et phénomènes solaires exceptionnels.
@@ -31,7 +36,7 @@ npm install
 npm run dev          # Serveur local Vite
 npm run typecheck    # Vérification TypeScript stricte
 npm run test         # Tests unitaires Vitest
-npm run sim:balance  # Audit économique Monte-Carlo (300 runs)
+npm run sim:balance  # Audit économique Monte-Carlo 100 % réel (SIM_RUNS=3 pour 9 runs)
 npm run build        # Build production (base: './')
 ```
 

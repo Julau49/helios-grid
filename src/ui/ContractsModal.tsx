@@ -88,7 +88,7 @@ export function ContractsModal() {
                       </span>
                     ))}
                     {c.maxHeatConstraint !== undefined && (
-                      <span className="text-[#9AD1E8]">≤{c.maxHeatConstraint}°K</span>
+                      <span className="text-[#9AD1E8]">≤{c.maxHeatConstraint}%</span>
                     )}
                   </div>
                   <div className="flex items-center justify-between">
@@ -141,7 +141,7 @@ export function ContractsModal() {
                       {amt} {ECONOMY_CONFIG.resources[res as ResourceId].symbol}
                     </span>
                   ))}
-                  {c.maxHeatConstraint !== undefined && <span className="text-[#9AD1E8]">≤{c.maxHeatConstraint}°K</span>}
+                  {c.maxHeatConstraint !== undefined && <span className="text-[#9AD1E8]">≤{c.maxHeatConstraint}%</span>}
                   {c.minSurplusMW !== undefined && <span className="text-[#2CE6FF]">≥{c.minSurplusMW} MW</span>}
                 </div>
                 <div className="text-[10.5px] font-telemetry text-[#F2A65A]">
