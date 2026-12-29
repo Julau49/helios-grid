@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ALL_RESOURCES, ECONOMY_CONFIG } from '../engine/data_registry';
 import { getPlanetIdentity } from '../engine/toponymy';
 import { useGameStore } from '../store/useGameStore';
-import { ColonyLogModal } from './ColonyLogModal';
 import {
   BoltIcon,
   ChevronDownIcon,
@@ -21,7 +20,6 @@ import {
   SoundOnIcon,
   SpeedIcon,
 } from './Icons';
-import { QuickHelpModal } from './QuickHelpModal';
 import { TerminatorClock } from './TerminatorClock';
 
 function fmtCompact(n: number): string {
@@ -93,8 +91,6 @@ export function TopTelemetryBar() {
   const openJournal = useGameStore((s) => s.openJournal);
   const toggleFreeOrbit = useGameStore((s) => s.toggleFreeOrbit);
   const [expanded, setExpanded] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
-  const [logOpen, setLogOpen] = useState(false);
 
   const mwRef = useRollingTextRef(hud.netFlowMW, fmtSignedMW, 240);
   const creditsRef = useRollingTextRef(hud.credits, fmtCompact, 260);
@@ -264,14 +260,14 @@ export function TopTelemetryBar() {
               </button>
               <button
                 type="button"
-                onClick={() => { setExpanded(false); setLogOpen(true); }}
+                onClick={() => { setExpanded(false); openModal('log'); }}
                 className="aero-btn min-h-[38px] bg-[var(--hg-panel)] border border-[var(--hg-line-dim)] text-[var(--hg-ivory)] flex items-center justify-center gap-1"
               >
                 <LogIcon className="w-3.5 h-3.5" /> Carnet
               </button>
               <button
                 type="button"
-                onClick={() => { setExpanded(false); setHelpOpen(true); }}
+                onClick={() => { setExpanded(false); openModal('help'); }}
                 className="aero-btn min-h-[38px] bg-[var(--hg-panel)] border border-[var(--hg-line-dim)] text-[var(--hg-ivory)] flex items-center justify-center gap-1"
               >
                 <HelpIcon className="w-3.5 h-3.5" /> Guide
@@ -287,8 +283,6 @@ export function TopTelemetryBar() {
           </div>
         )}
       </div>
-      <QuickHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <ColonyLogModal open={logOpen} onClose={() => setLogOpen(false)} />
     </>
   );
 }
