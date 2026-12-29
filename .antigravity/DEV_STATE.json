@@ -1,13 +1,13 @@
 {
   "project": "helios-grid",
-  "spec_version": "6.0.1-hotfix-planet-shader",
+  "spec_version": "6.1.0-polish-diorama",
   "github_repo": "Julau49/helios-grid",
   "pages_url": "https://julau49.github.io/helios-grid/",
   "current_phase": 6,
-  "current_step": "v6.0.1-hotfix",
-  "last_verified_commit": "8d715b8",
+  "current_step": "v6.1.0-released",
+  "last_verified_commit": "0ea4bd2",
   "last_build_status": "PASS",
-  "completed_steps": ["v5.0-release", "v5.1-release", "V6-1", "V6-2", "V6-3a", "V6-3b", "V6-3c", "V6-4a", "V6-4b", "V6-5a", "V6-5b", "V6-5c", "V6-6a", "V6-6b", "V6-6c", "V6-7", "V6-8"],
+  "completed_steps": ["v5.0-release", "v5.1-release", "V6-1", "V6-2", "V6-3a", "V6-3b", "V6-3c", "V6-4a", "V6-4b", "V6-5a", "V6-5b", "V6-5c", "V6-6a", "V6-6b", "V6-6c", "V6-7", "V6-8", "v6.0.1", "v6.1-P1a", "v6.1-P1b", "v6.1-P2", "v6.1-P3", "v6.1-P4", "v6.1-P5", "v6.1-P6a", "v6.1-P6b", "v6.1-P7"],
   "next_step_instructions": "Release v6.0.0 prete pour push origin main et verification live GitHub Pages.",
   "verified_files": [
     "VISUAL_REBUILD_V6.md",

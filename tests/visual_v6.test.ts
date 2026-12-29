@@ -195,6 +195,25 @@ describe('VISUAL_REBUILD_V6 — Verrous shaders, matériaux & géométries diora
     const swarm = stripComments(read('src/render/DroneSwarmSystem.ts'));
     expect(swarm).not.toMatch(/toneMapped\s*:\s*false/);
   });
+
+  it('v6.1.0 — Lave continue 3D (zéro length(vUv-0.5)), dunes vLocalDir et spawn initial terrestre', () => {
+    const fsCode = stripComments(PLANET_FRAGMENT_SHADER);
+    // Zéro plaque de cuisson centrée par tuile dans geothermal_rift
+    expect(fsCode).not.toContain('length(vUv - vec2(0.5))');
+    // Dunes directionnelles continues en coordonnées 3D (pDir = safeNormalize(vLocalDir))
+    expect(fsCode).toContain('macroBank');
+    expect(fsCode).toContain('dot(pDir, safeNormalize(vec3(0.82, 0.34, 0.46)))');
+    // Zéro rond blanc central sur stratosphere_peak
+    expect(fsCode).not.toContain('summitMask');
+    // Vérifier sur plusieurs seeds que l'extracteur de régolithe ne tombe pas sur l'eau
+    for (const seed of [2049, 1337, 42, 777, 9999]) {
+      const sim = new HeliosSimulation(undefined, seed, 'standard', 'balanced', 0);
+      const regStarter = Object.values(sim.state.buildings).find((b) => b.typeId === 'regolith_extractor');
+      if (regStarter) {
+        expect(sim.tiles[regStarter.tileId].biome).not.toBe('silicon_crater');
+      }
+    }
+  });
 });
 
 describe('V6-6a — getBuildingLiveStats & getPreviewDelta (/min)', () => {
