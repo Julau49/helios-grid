@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PowerGridSnapshot, TileData } from '../engine/types';
 
-const _nodeNominalColor = new THREE.Color(0x3fc8f0);
-const _nodeBrownoutColor = new THREE.Color(0xf46b6b);
+const _nodeNominalColor = new THREE.Color(0x1e9ac4);
+const _nodeBrownoutColor = new THREE.Color(0xdc4c48);
 
 /**
  * Conduits d'énergie Diorama soyeux (v6.0) :
@@ -65,26 +65,27 @@ export class PowerConduitSystem {
           float phase = fract(vUv.x * 2.0 - uTime * speed);
           float pulse = smoothstep(0.25, 0.90, phase) * smoothstep(1.0, 0.92, phase);
 
-          // Palette pastel-saturée lisible sur fond sable, neige ou mousse
-          vec3 col = mix(vec3(0.96, 0.48, 0.42), vec3(0.25, 0.78, 0.94), clamp(vLoad, 0.0, 1.0)); // #3FC8F0
+          // Base contrastée lisible sur socles clairs/sable ET lagons foncés + paquet lumineux net
+          vec3 col = mix(vec3(0.84, 0.24, 0.22), vec3(0.02, 0.32, 0.56), clamp(vLoad, 0.0, 1.0)); // #1E9AC4 (linéaire)
           if (vFlowKind > 0.5 && vFlowKind < 1.5) {
-            col = vec3(0.33, 0.85, 0.62); // #54D89F charge batterie
+            col = vec3(0.02, 0.40, 0.20); // #28A97C charge batterie (linéaire)
           } else if (vFlowKind > 1.5 && vFlowKind < 2.5) {
-            col = vec3(0.96, 0.72, 0.35); // #F4B858 décharge batterie
+            col = vec3(0.66, 0.28, 0.03); // #D69128 décharge batterie (linéaire)
           } else if (vFlowKind > 2.5) {
-            col = vec3(0.42, 0.88, 0.84); // Relais laser
+            col = vec3(0.04, 0.38, 0.46); // Relais laser
           }
 
-          vec3 beadCol = mix(col, vec3(1.00, 0.98, 0.92), pulse * 0.42);
+          vec3 packetCol = mix(col * 1.45, vec3(0.95, 0.94, 0.88), 0.58);
+          vec3 beadCol = mix(col, packetCol, pulse);
           float flicker = 1.0;
           if (uBrownout > 0.01) {
             float wave = abs(sin(uTime * 16.0 + vUv.x * 10.0) * cos(uTime * 6.5));
-            flicker = mix(1.0, 0.40 + 0.60 * wave, uBrownout);
-            beadCol = mix(beadCol, vec3(0.96, 0.42, 0.42), uBrownout * 0.72); // #F46B6B
+            flicker = mix(1.0, 0.42 + 0.58 * wave, uBrownout);
+            beadCol = mix(beadCol, vec3(0.78, 0.16, 0.16), uBrownout * 0.75);
           }
 
-          float alpha = clamp((0.36 + pulse * 0.44) * flicker, 0.16, 0.78);
-          gl_FragColor = vec4(clamp(beadCol, vec3(0.0), vec3(1.05)), alpha);
+          float alpha = clamp((0.58 + pulse * 0.34) * flicker, 0.24, 0.92);
+          gl_FragColor = vec4(clamp(beadCol, vec3(0.0), vec3(1.10)), alpha);
         }
       `,
     });
@@ -94,11 +95,11 @@ export class PowerConduitSystem {
     this.group.add(this.mesh);
 
     // Perles rondes douces aux extrémités des conduits
-    this.nodeGeo = new THREE.SphereGeometry(0.038, 8, 6);
+    this.nodeGeo = new THREE.SphereGeometry(0.042, 8, 6);
     this.nodeMat = new THREE.MeshBasicMaterial({
-      color: 0x3fc8f0,
+      color: 0x1e9ac4,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.90,
       blending: THREE.NormalBlending,
       depthWrite: false,
     });
@@ -151,7 +152,7 @@ export class PowerConduitSystem {
       mid.multiplyScalar(baseR + arch);
 
       const curve = new THREE.QuadraticBezierCurve3(pStart, mid, pEnd);
-      const tubeRadius = link.isLaser ? 0.025 : 0.017;
+      const tubeRadius = link.isLaser ? 0.026 : 0.020;
       const tube = new THREE.TubeGeometry(curve, link.isLaser ? 20 : 12, tubeRadius, 6, false);
       const nonIdx = tube.index ? tube.toNonIndexed() : tube;
       if (nonIdx !== tube) tube.dispose();
