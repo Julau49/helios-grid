@@ -70,10 +70,10 @@ export function RadioComms() {
         <RadarPortrait speaker={radio.speaker} color={meta.color} />
 
         <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
               <span
-                className="text-[10px] font-telemetry uppercase font-bold tracking-wider truncate"
+                className="text-[10px] font-telemetry uppercase font-bold tracking-wider leading-tight"
                 style={{ color: meta.color }}
               >
                 {meta.name}

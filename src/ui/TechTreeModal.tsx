@@ -280,7 +280,7 @@ export function TechTreeModal() {
                   top: cy - 28,
                   borderColor: isSel ? '#F2A65A' : isUnlocked ? '#34D399' : canBuy ? '#E5B567' : undefined,
                 }}
-                className={`absolute w-[128px] h-[56px] aero-btn border px-2 py-1 text-left transition flex flex-col justify-between ${
+                className={`absolute w-[128px] min-h-[56px] aero-btn border px-2 py-1 text-left transition flex flex-col justify-between ${
                   isSel
                     ? 'bg-[#231B12] shadow-[0_0_16px_rgba(242,166,90,0.35)]'
                     : isUnlocked
@@ -303,7 +303,7 @@ export function TechTreeModal() {
                     <LockIcon className="w-3 h-3 text-[#8C96A4]" />
                   ) : null}
                 </div>
-                <div className="text-[10px] leading-tight font-semibold text-[#EAE4D3] line-clamp-2">
+                <div className="text-[10px] leading-tight font-semibold text-[#EAE4D3]">
                   {lockedDoc ? 'Nœud de Doctrine' : n.name}
                 </div>
               </button>
@@ -314,7 +314,7 @@ export function TechTreeModal() {
 
       {selected && (
         <div className="px-4 py-2.5 hud-bar-crisp mx-2 mb-1.5 shrink-0">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-bold uppercase tracking-wide text-[#EAE4D3]">

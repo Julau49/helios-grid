@@ -74,5 +74,9 @@ describe('iOS Safari / Metal shader & PWA safety', () => {
     expect(topBar).toContain('grid-cols-4');
     const banner = fs.readFileSync('src/ui/EventBanner.tsx', 'utf8');
     expect(banner).not.toContain('truncate">{step.text}');
+    for (const f of walk('src/ui')) {
+      const code = fs.readFileSync(f, 'utf8');
+      expect(code, `${f} contient la classe truncate (texte coupé)`).not.toMatch(/\btruncate\b/);
+    }
   });
 });

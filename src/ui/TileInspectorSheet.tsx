@@ -55,37 +55,25 @@ export function TileInspectorSheet() {
 
   return (
     <div className="w-full max-w-lg mx-auto pointer-events-auto glass-tactical p-3 max-h-[46vh] overflow-y-auto no-scrollbar">
-      {/* En-tête secteur */}
+      {/* En-tête secteur : nom complet sans coupure + actions compactes */}
       <div className="flex items-start justify-between gap-2 mb-2 pb-1.5 border-b border-[#EAE4D3]/10">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 shrink-0" style={{ backgroundColor: biome.color }} />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#EAE4D3] truncate">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex items-start gap-1.5">
+            <span className="w-2.5 h-2.5 shrink-0 mt-0.5" style={{ backgroundColor: biome.color }} />
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#EAE4D3] leading-tight">
               {regionName}
             </h3>
-            <span className="text-[9.5px] font-telemetry text-[#F2A65A] shrink-0">
-              {biome.name.split(' ')[0].toUpperCase()}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-4">
+            <span className="text-[9.5px] font-telemetry font-bold uppercase text-[#F2A65A]">
+              {biome.name}
+            </span>
+            <span className="text-[9.5px] font-telemetry text-[#8C96A4] leading-snug">
+              {biome.bonus}
             </span>
           </div>
-          <p className="text-[10px] font-telemetry text-[#8C96A4] mt-0.5 leading-snug">{biome.bonus}</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          {lastBuiltTypeId && (
-            <button
-              type="button"
-              onClick={toggleChainBuild}
-              className={`h-7 px-2 aero-btn flex items-center gap-1 text-[9.5px] font-telemetry uppercase border transition ${
-                chainBuildMode
-                  ? 'bg-[#F2A65A]/22 border-[#F2A65A] text-[#F2A65A]'
-                  : 'bg-[#10161E] border-[#EAE4D3]/15 text-[#8C96A4]'
-              }`}
-              aria-label="Mode construction en chaîne"
-              title="Poser le dernier bâtiment en 1 tap sur chaque tuile libre"
-            >
-              <ChainIcon className="w-3 h-3" />
-              <span>Chaîne</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={() => focusAlertTile(tile.id)}
@@ -108,21 +96,21 @@ export function TileInspectorSheet() {
       {/* Noyau Q.G. */}
       {isHQTile && !building ? (
         <div className="aero-card aero-card-amber p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="led-dot led-amber" />
               <span className="text-xs font-bold uppercase tracking-wider text-[#EAE4D3]">
                 Noyau de Commandement (Q.G.)
               </span>
             </div>
-            <span className="text-[9.5px] font-telemetry px-1.5 py-0.5 bg-[#34D399]/15 border border-[#34D399]/45 text-[#34D399]">
+            <span className="text-[9.5px] font-telemetry px-1.5 py-0.5 bg-[#34D399]/15 border border-[#34D399]/45 text-[#34D399] shrink-0">
               INDESTRUCTIBLE
             </span>
           </div>
           <p className="text-[11px] text-[#EAE4D3]/78 leading-relaxed">
             Ancre énergétique de la colonie. Raccordez vos structures sur les hexagones voisins pour étendre la grille.
           </p>
-          <div className="flex items-center gap-4 text-[10.5px] font-telemetry text-[#2CE6FF]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] font-telemetry text-[#2CE6FF]">
             <span>+15 MW SECOURS</span>
             <span className="text-[#F2A65A]">
               ACC {Math.round(sim.state.hqStoredMWh ?? 7)}/10 MWh
@@ -132,9 +120,9 @@ export function TileInspectorSheet() {
       ) : building && def ? (
         <div className="space-y-2">
           <div className="aero-card aero-card-amber p-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xs font-bold uppercase tracking-wide text-[#EAE4D3] truncate">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="text-xs font-bold uppercase tracking-wide text-[#EAE4D3] leading-tight">
                   {def.name}
                 </span>
                 <span className="text-[9.5px] font-telemetry px-1.5 py-0.5 bg-[#F2A65A]/15 border border-[#F2A65A]/45 text-[#F2A65A] shrink-0">
@@ -202,7 +190,7 @@ export function TileInspectorSheet() {
                   <UpgradeIcon className="w-3.5 h-3.5 mb-0.5" />
                   <span className="font-bold">{upCost ? `${upCost.credits}₡` : 'MAX'}</span>
                   {upCost && (
-                    <span className="text-[8px] text-[#EAE4D3]/70 truncate max-w-full">
+                    <span className="text-[8px] text-[#EAE4D3]/75 text-center leading-tight">
                       +{nextBonus}% {upResText}
                     </span>
                   )}
@@ -263,18 +251,34 @@ export function TileInspectorSheet() {
         /* Carrousel de déploiement + raccourci rapide dernier bâtiment */
         <div className="space-y-2">
           {lastBuiltTypeId && BUILDING_MAP[lastBuiltTypeId] && (
-            <button
-              type="button"
-              onClick={() => build(tile.id, lastBuiltTypeId)}
-              className="w-full aero-btn py-1.5 px-2.5 bg-[#F2A65A]/14 border border-[#F2A65A]/45 text-[10px] font-telemetry uppercase flex items-center justify-between text-[#EAE4D3]"
-            >
-              <span>
-                Raccourci : <strong className="text-[#F2A65A]">{BUILDING_MAP[lastBuiltTypeId].shortName}</strong>
-              </span>
-              <span className="text-[#F2A65A]">
-                {getBuildingCost(sim.state, BUILDING_MAP[lastBuiltTypeId]).credits}₡
-              </span>
-            </button>
+            <div className="flex items-stretch gap-1.5">
+              <button
+                type="button"
+                onClick={() => build(tile.id, lastBuiltTypeId)}
+                className="flex-1 min-w-0 aero-btn py-1.5 px-2.5 bg-[#F2A65A]/14 border border-[#F2A65A]/45 text-[10px] font-telemetry uppercase flex items-center justify-between gap-2 text-[#EAE4D3]"
+              >
+                <span className="leading-tight text-left">
+                  Raccourci : <strong className="text-[#F2A65A]">{BUILDING_MAP[lastBuiltTypeId].shortName}</strong>
+                </span>
+                <span className="text-[#F2A65A] shrink-0">
+                  {getBuildingCost(sim.state, BUILDING_MAP[lastBuiltTypeId]).credits}₡
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleChainBuild}
+                className={`shrink-0 px-2.5 aero-btn flex items-center gap-1 text-[9.5px] font-telemetry uppercase border transition ${
+                  chainBuildMode
+                    ? 'bg-[#F2A65A]/22 border-[#F2A65A] text-[#F2A65A]'
+                    : 'bg-[#10161E] border-[#EAE4D3]/15 text-[#8C96A4]'
+                }`}
+                aria-label="Mode construction en chaîne"
+                title="Poser le dernier bâtiment en 1 tap sur chaque tuile libre"
+              >
+                <ChainIcon className="w-3 h-3" />
+                <span>Chaîne</span>
+              </button>
+            </div>
           )}
           <div className="grid grid-cols-3 gap-1">
             {(['energy', 'industry', 'support'] as const).map((c) => {
@@ -313,12 +317,12 @@ export function TileInspectorSheet() {
                   key={b.id}
                   type="button"
                   onClick={() => build(tile.id, b.id)}
-                  className={`snap-start shrink-0 w-44 text-left aero-card p-2.5 transition active:scale-[0.98] ${
+                  className={`snap-start shrink-0 w-[184px] text-left aero-card p-2.5 transition active:scale-[0.98] ${
                     check.ok ? 'aero-card-amber hover:border-[#F2A65A]' : 'opacity-60'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10.5px] font-bold uppercase tracking-wide text-[#EAE4D3] truncate">
+                  <div className="flex items-start justify-between gap-1.5">
+                    <span className="text-[10.5px] font-bold uppercase tracking-wide text-[#EAE4D3] leading-tight">
                       {b.shortName}
                     </span>
                     <span
