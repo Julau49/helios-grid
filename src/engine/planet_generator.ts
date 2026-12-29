@@ -69,11 +69,11 @@ function fbmSpherical(x: number, y: number, z: number, seedOffset: number): numb
 
 const BIOME_ALTITUDE: Record<BiomeId, number> = {
   regolith: 0.04,
-  silicon_crater: -0.05,
-  geothermal_rift: -0.09,
-  cryo_pole: 0.08,
-  basalt_plateau: 0.14,
-  stratosphere_peak: 0.28,
+  silicon_crater: -0.04,
+  geothermal_rift: -0.06,
+  cryo_pole: 0.07,
+  basalt_plateau: 0.09,
+  stratosphere_peak: 0.14,
 };
 
 /**

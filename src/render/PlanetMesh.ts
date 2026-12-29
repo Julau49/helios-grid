@@ -231,15 +231,16 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       shininess = 12.0;
       rimColor = vec3(0.68, 0.94, 0.78);
     } else {
-      // 6. Crêtes Lavande-Pervenche calmes & strates minérales (zéro disque blanc central !)
-      float strataNoise = fbm3(pDir * 8.0);
-      float strataBands = 0.5 + 0.5 * sin(pDir.y * 28.0 + strataNoise * 3.8);
-      vec3 lavDeep = vec3(0.49, 0.54, 0.73);   // #7C89BA
-      vec3 lavLight = vec3(0.60, 0.65, 0.82);  // #9AA6D1
-      albedo = mix(lavDeep, lavLight, smoothstep(0.28, 0.76, strataNoise * 0.65 + strataBands * 0.35));
-      albedo = mix(albedo, vec3(0.68, 0.72, 0.86), smoothstep(0.68, 0.96, vEdgeFactor) * 0.22);
-      specStrength = 0.08;
-      shininess = 16.0;
+      // 6. Crêtes Lavande : vraie roche stratifiée mate (±12 %, zéro plastique uni)
+      float rockNoise = fbm3(pDir * 5.2);
+      float strata = 0.5 + 0.5 * sin(pDir.y * 18.0 + fbm3(pDir * 4.0) * 2.6);
+      vec3 lavSlate = vec3(0.46, 0.51, 0.71);  // #7583B5 ardoise lavande
+      vec3 lavMid = vec3(0.56, 0.61, 0.79);    // #8E9BC9 pervenche douce
+      vec3 lavMist = vec3(0.70, 0.73, 0.88);   // #B2BBE0 brume lilas
+      albedo = mix(lavSlate, lavMid, smoothstep(0.22, 0.78, rockNoise));
+      albedo = mix(albedo, lavMist, smoothstep(0.42, 0.88, strata) * 0.42);
+      specStrength = 0.06;
+      shininess = 14.0;
       rimColor = vec3(0.84, 0.82, 0.96);
     }
 
