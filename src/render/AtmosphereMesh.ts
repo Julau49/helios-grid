@@ -27,9 +27,11 @@ export class AtmosphereMesh {
   private cloudMat: THREE.ShaderMaterial;
   private auroraMat: THREE.ShaderMaterial;
   private cloudMesh: THREE.Mesh;
-  private cloudPuffMesh: THREE.InstancedMesh;
+  private cloudPuffMeshA: THREE.InstancedMesh;
+  private cloudPuffMeshB: THREE.InstancedMesh;
   private cloudPuffMat: THREE.ShaderMaterial;
-  private cloudPuffGeo: THREE.BufferGeometry;
+  private cloudPuffGeoA: THREE.BufferGeometry;
+  private cloudPuffGeoB: THREE.BufferGeometry;
   private irisPulse = 0;
   private lastTimeSec = 0;
 
@@ -217,12 +219,21 @@ export class AtmosphereMesh {
     this.cloudMesh = new THREE.Mesh(cloudGeo, this.cloudMat);
     this.group.add(this.cloudMesh);
 
-    // 2b. Grappes de nuages 3D OPAQUES & lisses (16×12, depthWrite: true, zéro vue X-ray)
-    this.cloudPuffGeo = mergeParts([
-      new THREE.SphereGeometry(0.32, 16, 12).scale(1.26, 0.54, 1.0).translate(0, 0.04, 0),
-      new THREE.SphereGeometry(0.25, 16, 12).scale(1.18, 0.50, 0.95).translate(-0.26, -0.02, 0.06),
-      new THREE.SphereGeometry(0.24, 16, 12).scale(1.14, 0.48, 0.96).translate(0.27, -0.03, -0.05),
-      new THREE.SphereGeometry(0.20, 16, 12).scale(1.12, 0.46, 0.94).translate(0.05, 0.09, -0.14),
+    // 2b. Grappes cumulus 3D OPAQUES rapprochées (2 variantes asymétriques 6+5 sphères 16×12, base plate)
+    this.cloudPuffGeoA = mergeParts([
+      new THREE.SphereGeometry(0.32, 16, 12).scale(1.18, 0.46, 0.94).translate(0, 0.01, 0),
+      new THREE.SphereGeometry(0.24, 16, 12).scale(1.12, 0.48, 0.88).translate(-0.26, -0.02, 0.06),
+      new THREE.SphereGeometry(0.22, 16, 12).scale(1.06, 0.46, 0.90).translate(0.26, -0.025, -0.04),
+      new THREE.SphereGeometry(0.20, 16, 12).scale(1.0, 0.56, 0.92).translate(-0.08, 0.095, -0.08),
+      new THREE.SphereGeometry(0.17, 16, 12).scale(1.05, 0.52, 0.88).translate(0.12, 0.08, 0.09),
+      new THREE.SphereGeometry(0.16, 16, 12).scale(1.1, 0.42, 0.95).translate(-0.14, -0.03, 0.19),
+    ]);
+    this.cloudPuffGeoB = mergeParts([
+      new THREE.SphereGeometry(0.29, 16, 12).scale(1.22, 0.44, 0.92).translate(0.02, 0.0, 0.0),
+      new THREE.SphereGeometry(0.21, 16, 12).scale(1.08, 0.48, 0.86).translate(-0.23, -0.02, -0.07),
+      new THREE.SphereGeometry(0.19, 16, 12).scale(1.05, 0.45, 0.92).translate(0.22, -0.02, 0.10),
+      new THREE.SphereGeometry(0.18, 16, 12).scale(1.02, 0.58, 0.90).translate(0.06, 0.09, -0.06),
+      new THREE.SphereGeometry(0.15, 16, 12).scale(1.05, 0.48, 0.86).translate(-0.10, 0.065, 0.08),
     ]);
     this.cloudPuffMat = new THREE.ShaderMaterial({
       transparent: false,
@@ -260,44 +271,56 @@ export class AtmosphereMesh {
           vec3 V = safeNormalize(cameraPosition - vWorldPos);
           vec3 L = safeNormalize(uSunDir);
 
-          // Dessus crème doux, dessous bleu ciel pastel (valeurs linéaires -> zéro blanc cramé)
-          float topMask = smoothstep(-0.16, 0.16, vLocalY);
-          vec3 albedo = mix(vec3(0.36, 0.56, 0.84), vec3(0.86, 0.84, 0.79), topMask);
-          vec3 col = applyDioramaLight(
-            albedo,
-            N,
-            V,
-            L,
-            0.02,
-            8.0,
-            0.16,
-            vec3(0.62, 0.82, 1.0),
-            mix(0.82, 1.0, topMask)
-          );
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.05)), 1.0);
+          // Ombrage vaporeux enveloppé (crème #FAF6EE -> bleu ciel pâle #B4D6F5 + rebond pêche #FFD2B5)
+          float ndl = dot(N, L);
+          float wrap = smoothstep(-0.55, 0.45, ndl);
+          float topMask = smoothstep(-0.14, 0.16, vLocalY);
+          vec3 creamTop = vec3(0.95, 0.92, 0.85);     // #FAF6EE (linéaire)
+          vec3 skyUnder = vec3(0.45, 0.68, 0.91);     // #B4D6F5 (linéaire)
+          vec3 nightBlue = vec3(0.16, 0.28, 0.54);
+          vec3 baseCol = mix(skyUnder, creamTop, topMask * 0.72 + wrap * 0.28);
+          vec3 col = mix(nightBlue * mix(0.75, 1.0, topMask), baseCol, 0.34 + 0.66 * wrap);
+
+          float tDist = (ndl + 0.05) * 3.2;
+          float term = exp(-(tDist * tDist));
+          col += vec3(0.96, 0.64, 0.44) * term * 0.14; // rebond chaud #FFD2B5
+
+          float ndv = max(0.0, dot(N, V));
+          float rim = pow(max(0.0001, 1.0 - ndv), 2.8) * 0.16;
+          col += vec3(0.56, 0.82, 0.98) * rim;
+
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.06)), 1.0);
         }
       `,
     });
-    const puffCount = 20;
-    this.cloudPuffMesh = new THREE.InstancedMesh(this.cloudPuffGeo, this.cloudPuffMat, puffCount);
-    this.cloudPuffMesh.frustumCulled = false;
-    for (let i = 0; i < puffCount; i++) {
-      const golden = i * 2.3999632;
-      const y = ((i / (puffCount - 1)) * 1.44 - 0.72) * 0.90;
+    const puffTotal = 16;
+    const countA = 8;
+    const countB = puffTotal - countA;
+    this.cloudPuffMeshA = new THREE.InstancedMesh(this.cloudPuffGeoA, this.cloudPuffMat, countA);
+    this.cloudPuffMeshB = new THREE.InstancedMesh(this.cloudPuffGeoB, this.cloudPuffMat, countB);
+    this.cloudPuffMeshA.frustumCulled = false;
+    this.cloudPuffMeshB.frustumCulled = false;
+    let ia = 0;
+    let ib = 0;
+    for (let i = 0; i < puffTotal; i++) {
+      const golden = i * 2.3999632 + 0.3;
+      const y = ((i / (puffTotal - 1)) * 1.42 - 0.71) * 0.88;
       const rXZ = Math.sqrt(Math.max(0.05, 1 - y * y));
       _cNorm.set(Math.cos(golden) * rXZ, y, Math.sin(golden) * rXZ).normalize();
-      const alt = planetRadius * (1.11 + (i % 3) * 0.016);
+      const alt = planetRadius * (1.058 + (i % 3) * 0.011);
       _cPos.copy(_cNorm).multiplyScalar(alt);
       _cQuat.setFromUnitVectors(_cUp, _cNorm);
-      _cSpin.setFromAxisAngle(_cUp, golden * 1.3);
+      _cSpin.setFromAxisAngle(_cUp, golden * 1.7 + (i % 3) * 0.8);
       _cQuat.multiply(_cSpin);
-      const sc = 0.74 + (i % 4) * 0.22;
-      _cScale.set(sc * 1.15, sc * 0.84, sc);
+      const sc = 0.76 + (i % 4) * 0.16;
+      _cScale.set(sc * (1.05 + (i % 2) * 0.16), sc * 0.76, sc * (0.94 + ((i + 1) % 2) * 0.12));
       _cMat.compose(_cPos, _cQuat, _cScale);
-      this.cloudPuffMesh.setMatrixAt(i, _cMat);
+      if (i % 2 === 0 && ia < countA) this.cloudPuffMeshA.setMatrixAt(ia++, _cMat);
+      else if (ib < countB) this.cloudPuffMeshB.setMatrixAt(ib++, _cMat);
     }
-    this.cloudPuffMesh.instanceMatrix.needsUpdate = true;
-    this.group.add(this.cloudPuffMesh);
+    this.cloudPuffMeshA.instanceMatrix.needsUpdate = true;
+    this.cloudPuffMeshB.instanceMatrix.needsUpdate = true;
+    this.group.add(this.cloudPuffMeshA, this.cloudPuffMeshB);
 
     // 3. Aurores boréales pastel menthe / ciel / lavande
     const auroraGeo = new THREE.SphereGeometry(planetRadius * 1.132, 36, 24);
@@ -361,7 +384,8 @@ export class AtmosphereMesh {
     this.cloudPuffMat.uniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
     this.cloudMat.uniforms.uTime.value = timeSec;
     this.cloudMesh.rotation.y = timeSec * 0.014;
-    this.cloudPuffMesh.rotation.y = timeSec * 0.012;
+    this.cloudPuffMeshA.rotation.y = timeSec * 0.012;
+    this.cloudPuffMeshB.rotation.y = timeSec * 0.010;
     const targetStorm = stormActive ? 0.85 : 0.0;
     const stormAlpha = 1 - Math.exp(-3.2 * frameDt);
     this.cloudMat.uniforms.uStormIntensity.value +=
@@ -379,10 +403,11 @@ export class AtmosphereMesh {
   }
 
   public dispose(): void {
-    this.cloudPuffGeo.dispose();
+    this.cloudPuffGeoA.dispose();
+    this.cloudPuffGeoB.dispose();
     this.cloudPuffMat.dispose();
     for (const child of this.group.children) {
-      if (child instanceof THREE.Mesh && child !== this.cloudPuffMesh) {
+      if (child instanceof THREE.Mesh && child !== this.cloudPuffMeshA && child !== this.cloudPuffMeshB) {
         child.geometry.dispose();
         (child.material as THREE.Material).dispose();
       }
