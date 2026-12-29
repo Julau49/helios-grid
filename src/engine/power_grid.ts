@@ -1,4 +1,5 @@
 import { BUILDING_MAP, ECONOMY_CONFIG } from './data_registry';
+import { getRelicModifiers } from './relic_engine';
 import type { TechModifiers } from './tech_engine';
 import type { GameState, PowerGridSnapshot, PriorityTier, TileData } from './types';
 
@@ -42,12 +43,19 @@ export function solvePowerGrid(
   const activeLinks: PowerGridSnapshot['activeLinks'] = [];
   const sunDir = getSunDirection(state.sunAngle, state.planetModifier);
   const planetMod = ECONOMY_CONFIG.prestige.modifiers[state.planetModifier];
+  const relicMods = getRelicModifiers(state);
+  const eclipseActive = (state.eclipseRemainingTicks ?? 0) > 0;
+  const eclipseSolarMult = eclipseActive ? Math.min(1, 0.1 + relicMods.eclipseSolarBonus) : 1;
+  const eqLoopLossMult = state.equatorialLoopFormed ? 0.75 : 1;
 
-  const baseLambda = mods.superconductors
-    ? ECONOMY_CONFIG.powerGrid.superconductorLoss
-    : mods.htCabling
-      ? ECONOMY_CONFIG.powerGrid.htCableLoss
-      : ECONOMY_CONFIG.powerGrid.baseEdgeLoss;
+  const baseLambda =
+    (mods.superconductors
+      ? ECONOMY_CONFIG.powerGrid.superconductorLoss
+      : mods.htCabling
+        ? ECONOMY_CONFIG.powerGrid.htCableLoss
+        : ECONOMY_CONFIG.powerGrid.baseEdgeLoss) *
+    relicMods.lineLossMult *
+    eqLoopLossMult;
 
   // 1. Calcul de la production brute et de la demande par tuile bâtie
   const prodMW = new Float32Array(n);
@@ -112,6 +120,8 @@ export function solvePowerGrid(
         biomeBonus *
         insolation *
         eventSolarMult *
+        eclipseSolarMult *
+        relicMods.solarMult *
         integMult *
         heatMult;
     } else if (def.powerType === 'geothermal') {
@@ -150,7 +160,7 @@ export function solvePowerGrid(
 
     // Stockage batterie
     if (def.storageMWh && def.storageMWh > 0) {
-      const cap = def.storageMWh * lvlOut * mods.batteryCapMult;
+      const cap = def.storageMWh * lvlOut * mods.batteryCapMult * relicMods.batteryNightMult;
       totalBatteryCap += cap;
       totalStored += Math.min(cap, b.storedMWh ?? 0);
       maxChargeMW += (def.chargeRateMW ?? 20) * lvlOut * mods.batteryRateMult;

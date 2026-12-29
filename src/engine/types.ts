@@ -113,7 +113,7 @@ export interface ColonyLogEntry {
   cycle: number;
   tick: number;
   text: string;
-  speaker?: 'elena' | 'kaelen' | 'marek' | 'system';
+  speaker?: 'elena' | 'kaelen' | 'marek' | 'iris' | 'system';
 }
 
 export interface GameState {

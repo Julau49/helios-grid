@@ -1,3 +1,16 @@
+import { stepMasteryAndAchievements } from './achievement_engine';
+import {
+  ensureAnomaliesSeeded,
+  resolveAnomalyChoice,
+  startAnomalyExpedition,
+  stepAnomalies,
+} from './anomaly_engine';
+import {
+  initCampaignState,
+  resolveCampaignChoice,
+  stepCampaign,
+  type CampaignStepOutput,
+} from './campaign_engine';
 import {
   acceptContract,
   deliverContract,
@@ -9,13 +22,17 @@ import {
 } from './contract_engine';
 import { BUILDING_MAP, ECONOMY_CONFIG } from './data_registry';
 import { maybeTriggerDilemma, resolveDilemma } from './dilemma_engine';
+import { stepDynamicOps } from './dynamic_ops_engine';
 import { contributeToDyson, stepDysonCheck } from './dyson_engine';
+import { detectEquatorialLoop } from './equatorial_loop_detector';
 import { stepEvents, type ActiveEventModifiers } from './event_engine';
 import { applyAutoSell, buyResource, createInitialMarket, hasActiveSpaceElevator, sellResource, stepMarketCycle } from './market_engine';
+import type { EndingId, PreviousColonyEcho } from './narrative_types';
 import { generatePlanet } from './planet_generator';
 import { SeededRNG } from './prng';
 import { solvePowerGrid, getSunDirection, type PowerSolverRuntime } from './power_grid';
 import { stepProduction } from './production_engine';
+import { getRelicModifiers } from './relic_engine';
 import {
   computeModifiers,
   getBuildingCost,
@@ -25,6 +42,7 @@ import {
   unlockTech,
 } from './tech_engine';
 import { stepThermal } from './thermal_engine';
+import { getPlanetIdentity } from './toponymy';
 import type {
   BuildingInstance,
   DoctrineId,
@@ -48,6 +66,14 @@ export interface SimulationStepOutput {
   eraAdvancedTo?: 2 | 3 | 4 | 5;
   newDilemma: boolean;
   meteorEvents: ActiveEventModifiers['meteorEvents'];
+  campaignOut?: CampaignStepOutput;
+  readyAnomalies?: string[];
+  equatorialLoopJustFormed?: boolean;
+  eclipseEnded?: boolean;
+  newMastery?: string[];
+  newAchievements?: string[];
+  opSpawned?: boolean;
+  opCompleted?: boolean;
 }
 
 export class HeliosSimulation {
@@ -88,6 +114,8 @@ export class HeliosSimulation {
       meteorEvents: [],
     };
     const mods = computeModifiers(this.state);
+    initCampaignState(this.state);
+    ensureAnomaliesSeeded(this.state, this.tiles);
     // Filtrer d'éventuels contrats hérités d'anciennes sauvegardes demandant des ressources non débloquées
     this.state.availableContracts = this.state.availableContracts.filter((c) =>
       isContractAchievable(this.state, c.requirements)
@@ -154,10 +182,40 @@ export class HeliosSimulation {
     // 6. Contrats & Prêts
     stepContractsAndLoans(s, this.rng, mods, isNewCycle);
 
-    // 7. Dyson & Transitions d'Ère
+    // 7. Dyson, Campagne, Anomalies, Boucle Équatoriale, Défis & Transitions d'Ère
     stepDysonCheck(s, power, mods);
     checkEraTransitions(s, power);
     updateOnboardingStep(s);
+
+    // Statistiques pour épilogue / prestige
+    s.peakProdMW = Math.max(s.peakProdMW ?? 0, power.totalProductionMW);
+    s.heatAccumSum = (s.heatAccumSum ?? 0) + s.globalHeat;
+    s.heatAccumSamples = (s.heatAccumSamples ?? 0) + 1;
+
+    // Grande Éclipse
+    let eclipseEnded = false;
+    if ((s.eclipseRemainingTicks ?? 0) > 0) {
+      s.eclipseRemainingTicks = Math.max(0, (s.eclipseRemainingTicks ?? 0) - 1);
+      if (s.eclipseRemainingTicks === 0) {
+        s.eclipseSurvivedCount = (s.eclipseSurvivedCount ?? 0) + 1;
+        eclipseEnded = true;
+      }
+    }
+
+    // Boucle équatoriale (vérifiée toutes les 5 s pour budget CPU nul)
+    let equatorialLoopJustFormed = false;
+    if (!s.equatorialLoopFormed && s.tick % 5 === 0) {
+      const loopRes = detectEquatorialLoop(s, this.tiles);
+      if (loopRes.formed) {
+        s.equatorialLoopFormed = true;
+        equatorialLoopJustFormed = true;
+      }
+    }
+
+    const readyAnomalies = stepAnomalies(s);
+    const opOut = stepDynamicOps(s, this.tiles, power, this.rng);
+    const campaignOut = stepCampaign(s, power);
+    const { newMastery, newAchievements } = stepMasteryAndAchievements(s, power);
 
     return {
       power,
@@ -165,6 +223,14 @@ export class HeliosSimulation {
       eraAdvancedTo: s.era > prevEra ? (s.era as 2 | 3 | 4 | 5) : undefined,
       newDilemma: !hadDilemma && s.pendingDilemma !== null,
       meteorEvents: events.meteorEvents,
+      campaignOut,
+      readyAnomalies,
+      equatorialLoopJustFormed,
+      eclipseEnded,
+      newMastery,
+      newAchievements,
+      opSpawned: Boolean(opOut.spawned),
+      opCompleted: Boolean(opOut.completed),
     };
   }
 
@@ -414,7 +480,40 @@ export class HeliosSimulation {
   }
 
   public sell(resource: ResourceId, qty: number) {
-    return sellResource(this.state, resource, qty, computeModifiers(this.state));
+    const entry = this.state.market[resource];
+    const above145 = entry && entry.price >= entry.equilibrium * 1.45;
+    const res = sellResource(this.state, resource, qty, computeModifiers(this.state));
+    if (res.ok) {
+      const relicMods = getRelicModifiers(this.state);
+      if (relicMods.tradeMult > 1) {
+        const bonus = res.netCredits * (relicMods.tradeMult - 1);
+        this.state.credits += bonus;
+        this.state.stats.totalCreditsEarned += bonus;
+        res.netCredits += bonus;
+      }
+      this.state.salesCount = (this.state.salesCount ?? 0) + 1;
+      if (above145) {
+        this.state.salesAbove145Count = (this.state.salesAbove145Count ?? 0) + 1;
+      }
+    }
+    return res;
+  }
+
+  public launchAnomalyDrone(anomalyId: string) {
+    return startAnomalyExpedition(this.state, anomalyId);
+  }
+
+  public resolveAnomaly(anomalyId: string, choiceId: string) {
+    return resolveAnomalyChoice(this.state, anomalyId, choiceId);
+  }
+
+  public resolveMissionChoice(choiceId: string) {
+    return resolveCampaignChoice(this.state, choiceId);
+  }
+
+  public getEquatorialLoopTiles(): number[] {
+    if (!this.state.equatorialLoopFormed) return [];
+    return detectEquatorialLoop(this.state, this.tiles).tileIds;
   }
 
   public buy(resource: ResourceId, qty: number) {
@@ -446,16 +545,42 @@ export class HeliosSimulation {
   }
 
   public startPrestige(modifier: GameState['planetModifier'], newSeed?: number): void {
+    const prevId = getPlanetIdentity(this.state.seed);
+    const prevEcho: PreviousColonyEcho = {
+      planetName: prevId.codeName,
+      sectorName: prevId.sectorName,
+      endingId: (this.state.campaign?.chosenEnding ?? 'beacon') as EndingId,
+      cycles: this.state.cycle,
+      peakMW: Math.round(this.state.peakProdMW ?? 0),
+      avgHeat: Math.round((this.state.heatAccumSum ?? 0) / Math.max(1, this.state.heatAccumSamples ?? 1)),
+      doctrine: this.state.doctrine,
+      finishedAtMs: Date.now(),
+    };
+    const prevColonies = [...(this.state.previousColonies ?? []), prevEcho];
+    const prevEndings = [...(this.state.endingsSeen ?? [])];
+    const prevThemes = [...(this.state.unlockedThemes ?? ['apollo'])];
+    const prevRelics = [...(this.state.relicsUnlocked ?? [])];
+    const prevAch = [...(this.state.achievementsUnlocked ?? [])];
+
     const nextPrestige = this.state.prestigeLevel + 1;
     const seed = newSeed ?? ((this.state.seed * 1664525 + 1013904223) >>> 0);
     this.tiles = generatePlanet(seed, this.state.planetSize, modifier);
     this.rng = new SeededRNG(seed);
     this.state = createNewGameState(this.tiles, this.rng, seed, this.state.planetSize, modifier, nextPrestige);
+    this.state.previousColonies = prevColonies;
+    this.state.endingsSeen = prevEndings;
+    this.state.unlockedThemes = prevThemes;
+    this.state.relicsUnlocked = prevRelics;
+    this.state.achievementsUnlocked = prevAch;
+    initCampaignState(this.state);
+    ensureAnomaliesSeeded(this.state, this.tiles);
     this.powerRuntime = {
       brownoutTimerSec: this.state.brownoutTimerSec ?? 0,
       blackoutRemainingSec: this.state.blackoutRemainingSec ?? 0,
     };
     const mods = computeModifiers(this.state);
+    initCampaignState(this.state);
+    ensureAnomaliesSeeded(this.state, this.tiles);
     // Filtrer d'éventuels contrats hérités d'anciennes sauvegardes demandant des ressources non débloquées
     this.state.availableContracts = this.state.availableContracts.filter((c) =>
       isContractAchievable(this.state, c.requirements)
@@ -607,7 +732,7 @@ function createNewGameState(
 ): GameState {
   const start = ECONOMY_CONFIG.startingState;
   const state: GameState = {
-    saveVersion: 4,
+    saveVersion: 5,
     seed,
     planetSize,
     tick: 0,

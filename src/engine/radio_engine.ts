@@ -1,8 +1,10 @@
 import radioData from '../data/radio_transmissions.json';
+import radioNarrRaw from '../data/radio_narrative.json';
+import type { NarrativeRadioDef, NarrativeSpeakerId } from './narrative_types';
 import { getPlanetIdentity, getRegionNameForTile } from './toponymy';
 import type { ColonyLogEntry, GameState, TileData } from './types';
 
-export type SpeakerId = 'elena' | 'kaelen' | 'marek';
+export type SpeakerId = NarrativeSpeakerId;
 
 export interface SpeakerMeta {
   id: SpeakerId;
@@ -34,18 +36,19 @@ export const SPEAKERS: Record<SpeakerId, SpeakerMeta> = {
     color: '#E5B567',
     callsign: 'CH-07 // VESPERA',
   },
+  iris: {
+    id: 'iris',
+    name: 'I.R.I.S.',
+    role: 'Archive Fantôme // Helios-Zero',
+    color: '#5BF0FF',
+    callsign: 'CH-00 // 142.8 MHz',
+  },
 };
 
-export interface RadioDef {
-  id: string;
-  speaker: SpeakerId;
-  trigger: string;
-  once: boolean;
-  cooldownTicks?: number;
-  text: string;
-}
+const baseList = radioData as NarrativeRadioDef[];
+const narrList = (radioNarrRaw as { transmissions: NarrativeRadioDef[] }).transmissions;
 
-export const RADIO_TRANSMISSIONS: RadioDef[] = radioData as RadioDef[];
+export const RADIO_TRANSMISSIONS: NarrativeRadioDef[] = [...baseList, ...narrList];
 
 export interface ActiveRadioMessage {
   id: string;
@@ -53,6 +56,7 @@ export interface ActiveRadioMessage {
   text: string;
   cycle: number;
   seq: number;
+  irisAurora?: boolean;
 }
 
 const lastTriggerTick = new Map<string, number>();
@@ -76,9 +80,26 @@ export function appendColonyLog(
     text,
     speaker,
   });
-  if (state.colonyLog.length > 80) {
-    state.colonyLog.splice(0, state.colonyLog.length - 80);
+  if (state.colonyLog.length > 100) {
+    state.colonyLog.splice(0, state.colonyLog.length - 100);
   }
+}
+
+export function pushCustomRadio(
+  state: GameState,
+  speaker: SpeakerId,
+  text: string,
+  irisAurora = false
+): ActiveRadioMessage {
+  appendColonyLog(state, text, speaker);
+  return {
+    id: `custom_${radioSeq}`,
+    speaker,
+    text,
+    cycle: state.cycle,
+    seq: radioSeq++,
+    irisAurora: irisAurora || speaker === 'iris',
+  };
 }
 
 export function triggerRadioTransmission(
@@ -92,9 +113,8 @@ export function triggerRadioTransmission(
   const candidates = RADIO_TRANSMISSIONS.filter((r) => r.trigger === trigger);
   if (candidates.length === 0) return null;
 
-  // Priorité aux messages uniques non encore vus
   const unseenOnce = candidates.find((c) => c.once && !state.seenTransmissions!.includes(c.id));
-  let chosen: RadioDef | undefined = unseenOnce;
+  let chosen: NarrativeRadioDef | undefined = unseenOnce;
 
   if (!chosen) {
     const repeatable = candidates.filter((c) => !c.once);
@@ -112,9 +132,21 @@ export function triggerRadioTransmission(
 
   const identity = getPlanetIdentity(state.seed);
   const region = getRegionNameForTile(tiles, opts?.tileId ?? state.hqTileId, state.seed);
+  const prev = state.previousColonies?.[state.previousColonies.length - 1];
+  const prevEndingLabel =
+    prev?.endingId === 'beacon'
+      ? "Le Phare d'Hélio"
+      : prev?.endingId === 'vault'
+        ? 'La Voûte Silencieuse'
+        : prev?.endingId === 'equation'
+          ? "L'Équation Libre"
+          : 'Inconnue';
+
   const formatted = chosen.text
     .replace(/\{planet\}/g, identity.codeName)
-    .replace(/\{region\}/g, region);
+    .replace(/\{region\}/g, region)
+    .replace(/\{prevPlanet\}/g, prev?.planetName ?? 'HELIOS-ZERO')
+    .replace(/\{prevEnding\}/g, prevEndingLabel);
 
   appendColonyLog(state, opts?.logText ?? formatted, chosen.speaker);
 
@@ -124,5 +156,6 @@ export function triggerRadioTransmission(
     text: formatted,
     cycle: state.cycle,
     seq: radioSeq++,
+    irisAurora: chosen.irisAurora || chosen.speaker === 'iris',
   };
 }
