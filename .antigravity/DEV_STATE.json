@@ -4,19 +4,18 @@
   "github_repo": "Julau49/helios-grid",
   "pages_url": "https://julau49.github.io/helios-grid/",
   "current_phase": 3,
-  "current_step": "pass-3",
-  "last_verified_commit": "b98455f",
+  "current_step": "pass-4",
+  "last_verified_commit": "36ff22a",
   "last_build_status": "PASS",
-  "completed_steps": ["v1.0-release", "v2.0-soul-overhaul", "hud-ux-fixes", "campaign-pass-0", "campaign-pass-1", "campaign-pass-2"],
-  "next_step_instructions": "Créer AnomalyMarkers, OrbitalTrafficSystem, EquatorialRingVFX, EclipseVFX et aurores I.R.I.S.",
+  "completed_steps": ["v1.0-release", "v2.0-soul-overhaul", "hud-ux-fixes", "campaign-pass-0", "campaign-pass-1", "campaign-pass-2", "campaign-pass-3"],
+  "next_step_instructions": "Ajouter signatures audio narratives (I.R.I.S., sonar, mission, éclipse, fins) dans SoundEngine.ts.",
   "verified_files": [
-    "src/engine/campaign_engine.ts",
-    "src/engine/anomaly_engine.ts",
-    "src/engine/relic_engine.ts",
-    "src/engine/equatorial_loop_detector.ts",
-    "src/engine/dynamic_ops_engine.ts",
-    "src/engine/achievement_engine.ts",
-    "src/engine/save_manager.ts",
-    "tests/campaign_narrative.test.ts"
+    "src/render/AnomalyMarkers.ts",
+    "src/render/OrbitalTrafficSystem.ts",
+    "src/render/EquatorialRingVFX.ts",
+    "src/render/EclipseVFX.ts",
+    "src/render/AtmosphereMesh.ts",
+    "src/render/SceneManager.ts",
+    "src/render/CameraRig.ts"
   ]
 }

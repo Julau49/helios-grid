@@ -13,6 +13,7 @@ export class AtmosphereMesh {
   private cloudMat: THREE.ShaderMaterial;
   private auroraMat: THREE.ShaderMaterial;
   private cloudMesh: THREE.Mesh;
+  private irisPulse = 0;
 
   constructor(planetRadius: number) {
     this.group = new THREE.Group();
@@ -167,6 +168,10 @@ export class AtmosphereMesh {
     this.group.add(new THREE.Mesh(auroraGeo, this.auroraMat));
   }
 
+  public triggerIrisAurora(): void {
+    this.irisPulse = 1.0;
+  }
+
   public update(sunDir: [number, number, number], timeSec: number, auroraActive: boolean, stormActive: boolean): void {
     this.atmoMat.uniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
     this.cloudMat.uniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
@@ -176,8 +181,11 @@ export class AtmosphereMesh {
     this.cloudMat.uniforms.uStormIntensity.value += (targetStorm - this.cloudMat.uniforms.uStormIntensity.value) * 0.05;
 
     this.auroraMat.uniforms.uTime.value = timeSec;
-    const targetAurora = auroraActive ? 0.78 : 0.22;
-    this.auroraMat.uniforms.uIntensity.value += (targetAurora - this.auroraMat.uniforms.uIntensity.value) * 0.05;
+    if (this.irisPulse > 0.001) {
+      this.irisPulse = Math.max(0, this.irisPulse - 0.006);
+    }
+    const targetAurora = Math.max(auroraActive ? 0.78 : 0.22, 0.22 + this.irisPulse * 0.82);
+    this.auroraMat.uniforms.uIntensity.value += (targetAurora - this.auroraMat.uniforms.uIntensity.value) * 0.08;
   }
 
   public dispose(): void {

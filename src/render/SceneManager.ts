@@ -170,9 +170,10 @@ export class SceneManager {
     this.bloomPass?.resolution.set(w, h);
   }
 
-  public updateSunDirection(dir: [number, number, number], dt: number): void {
+  public updateSunDirection(dir: [number, number, number], dt: number, eclipseDim = 1.0): void {
     this.timeSec += dt;
     this.sunLight.position.set(dir[0] * 48, dir[1] * 48, dir[2] * 48);
+    this.sunLight.intensity = 2.28 * eclipseDim;
     this.rimLight.position.set(-dir[0] * 38, dir[1] * 18 + 10, -dir[2] * 38);
     this.sunGroup.position.set(dir[0] * 148, dir[1] * 148, dir[2] * 148);
     this.sunGroup.lookAt(this.camera.position);

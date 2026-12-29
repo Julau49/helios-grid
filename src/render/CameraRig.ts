@@ -49,6 +49,7 @@ export class CameraRig {
 
   private orbitTourTimer = 0;
   private titleDriftActive = false;
+  private freeOrbitActive = false;
   private shakeIntensity = 0;
 
   private pointers = new Map<number, { x: number; y: number }>();
@@ -129,11 +130,23 @@ export class CameraRig {
     }
   }
 
+  public setFreeOrbit(active: boolean): void {
+    this.freeOrbitActive = active;
+    if (active) {
+      this.slerpActive = false;
+      this.velTheta = 0;
+      this.velPhi = 0;
+    }
+  }
+
   public update(dt: number): void {
     if (this.titleDriftActive) {
       this.theta += dt * 0.08;
       this.phi += (1.30 - this.phi) * Math.min(1, dt * 1.5);
       this.radius += (12.6 - this.radius) * Math.min(1, dt * 2.0);
+    } else if (this.freeOrbitActive && !this.isDragging) {
+      this.theta += dt * 0.14;
+      this.phi += (1.22 - this.phi) * Math.min(1, dt * 0.8);
     } else if (this.orbitTourTimer > 0) {
       this.orbitTourTimer = Math.max(0, this.orbitTourTimer - dt);
       this.theta += dt * 0.58;
