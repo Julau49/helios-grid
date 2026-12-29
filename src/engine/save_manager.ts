@@ -76,6 +76,9 @@ export function migrateGameState(raw: GameState): GameState {
   if (typeof s.peakProdMW !== 'number') s.peakProdMW = 0;
   if (typeof s.heatAccumSum !== 'number') s.heatAccumSum = s.globalHeat ?? 0;
   if (typeof s.heatAccumSamples !== 'number') s.heatAccumSamples = 1;
+  if (typeof s.contractUidSeq !== 'number') s.contractUidSeq = 1;
+  if (!Array.isArray(s.contractSlotCooldowns)) s.contractSlotCooldowns = [];
+  if (!Array.isArray(s.contractDeliveryLog)) s.contractDeliveryLog = [];
   return s;
 }
 

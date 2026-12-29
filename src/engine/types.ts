@@ -137,6 +137,9 @@ export interface GameState {
   unlockedTechs: string[];
   factionReputation: Record<FactionId, number>;
   contractStreak: number;
+  contractUidSeq?: number;
+  contractSlotCooldowns?: number[];
+  contractDeliveryLog?: Array<{ faction: FactionId; tick: number }>;
   availableContracts: ActiveContract[];
   activeContracts: ActiveContract[];
   loans: Array<{ id: string; remainingCredits: number; perCyclePayment: number; interestRate: number }>;
