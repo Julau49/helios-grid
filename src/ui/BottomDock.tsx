@@ -11,10 +11,14 @@ const OVERLAY_LABELS: Record<OverlayMode, string> = {
   biome: 'Biome',
 };
 
+/**
+ * Barre de navigation inférieure rendue en flux Flexbox (jamais superposée au TileInspectorSheet).
+ */
 export function BottomDock() {
   const hud = useGameStore((s) => s.hud);
   const activeModal = useGameStore((s) => s.activeModal);
   const overlay = useGameStore((s) => s.overlay);
+  const selectedTileId = useGameStore((s) => s.selectedTileId);
   const openModal = useGameStore((s) => s.openModal);
   const setOverlay = useGameStore((s) => s.setOverlay);
 
@@ -24,6 +28,7 @@ export function BottomDock() {
   };
 
   const showDyson = hud.era >= 5;
+  const showLegend = selectedTileId === null;
 
   const btnCls = (active: boolean) =>
     `relative flex-1 min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium transition active:scale-95 ${
@@ -33,16 +38,16 @@ export function BottomDock() {
     }`;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right pointer-events-none px-2 pb-1 flex flex-col items-center gap-1.5">
-      {overlay === 'power' && (
-        <div className="hud-bar-crisp rounded-full px-3 py-1 flex items-center gap-3 text-[10px] font-medium pointer-events-none">
+    <div className="w-full flex flex-col items-center gap-1.5 pointer-events-none">
+      {showLegend && overlay === 'power' && (
+        <div className="hud-bar-crisp rounded-full px-3 py-1 flex flex-wrap justify-center items-center gap-2.5 text-[10px] font-medium pointer-events-none">
           <span className="flex items-center gap-1 text-cyan-300"><i className="w-2 h-2 rounded-full bg-cyan-400" />Transit</span>
           <span className="flex items-center gap-1 text-emerald-300"><i className="w-2 h-2 rounded-full bg-emerald-400" />Charge / Laser</span>
           <span className="flex items-center gap-1 text-amber-300"><i className="w-2 h-2 rounded-full bg-amber-400" />Décharge</span>
           <span className="flex items-center gap-1 text-orange-400"><i className="w-2 h-2 rounded-full bg-orange-500" />Déficit</span>
         </div>
       )}
-      {overlay === 'biome' && (
+      {showLegend && overlay === 'biome' && (
         <div className="hud-bar-crisp rounded-full px-3 py-1 flex flex-wrap justify-center items-center gap-2 text-[9px] font-medium pointer-events-none">
           {Object.entries(BIOME_LABELS).map(([k, b]) => (
             <span key={k} className="flex items-center gap-1 text-slate-200">

@@ -371,10 +371,24 @@ export function App() {
       />
 
       <DiegeticBadgeOverlay />
-      <TopTelemetryBar />
-      <EventBanner />
-      <TileInspectorSheet />
-      <BottomDock />
+
+      {/* Bande opaque solide sous la barre de statut iOS (zéro flou PWA standalone) */}
+      <div
+        className="fixed top-0 left-0 right-0 z-50 bg-[#05070C] pointer-events-none"
+        style={{ height: 'env(safe-area-inset-top)' }}
+      />
+
+      {/* Stack haut en flux Flexbox : zéro chevauchement entre TopBar et EventBanner */}
+      <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right px-2 flex flex-col items-center gap-1.5 pointer-events-none">
+        <TopTelemetryBar />
+        <EventBanner />
+      </div>
+
+      {/* Stack bas en flux Flexbox : TileInspectorSheet est TOUJOURS au-dessus de BottomDock, jamais coupé ! */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right px-2 pb-1 flex flex-col items-stretch gap-1.5 pointer-events-none">
+        <TileInspectorSheet />
+        <BottomDock />
+      </div>
 
       {activeModal === 'tech' && <TechTreeModal />}
       {activeModal === 'market' && <MarketModal />}

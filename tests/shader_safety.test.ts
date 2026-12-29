@@ -60,4 +60,15 @@ describe('iOS Safari / Metal shader & PWA safety', () => {
     expect(sm).toContain('if (this.isIOS)');
     expect(sm).toContain("this.bloomMode = 'direct'");
   });
+
+  it('empêche tout chevauchement fixe TileInspectorSheet/BottomDock et impose capture tactile dans TechTreeModal', () => {
+    const sheet = fs.readFileSync('src/ui/TileInspectorSheet.tsx', 'utf8');
+    expect(sheet).not.toMatch(/fixed bottom-16/);
+    expect(sheet).not.toMatch(/\bz-25\b/);
+    const dock = fs.readFileSync('src/ui/BottomDock.tsx', 'utf8');
+    expect(dock).not.toMatch(/\bfixed bottom-0\b/);
+    const tech = fs.readFileSync('src/ui/TechTreeModal.tsx', 'utf8');
+    expect(tech).toContain('setPointerCapture');
+    expect(tech).not.toContain("closest('button')) return");
+  });
 });

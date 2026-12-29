@@ -35,7 +35,7 @@ export function EventBanner() {
   };
 
   return (
-    <div className="fixed top-14 left-0 right-0 z-20 safe-top pointer-events-none flex flex-col items-center gap-1.5 px-3">
+    <div className="w-full pointer-events-none flex flex-col items-center gap-1.5 px-1">
       {hud.blackoutSec > 0 && (
         <div className="hud-bar-crisp border-rose-500/70 bg-rose-950/90 text-rose-200 px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 animate-pulse">
           <AlertTriangle className="w-3.5 h-3.5" />

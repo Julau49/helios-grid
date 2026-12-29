@@ -29,14 +29,8 @@ export function TopTelemetryBar() {
 
   return (
     <>
-      {/* Bande opaque solide sous la barre de statut iOS (élimine définitivement tout flou système en mode PWA accueil) */}
-      <div
-        className="fixed top-0 left-0 right-0 z-50 bg-[#05070C] pointer-events-none"
-        style={{ height: 'env(safe-area-inset-top)' }}
-      />
-      <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right pointer-events-none px-2">
-        <div className="max-w-3xl mx-auto pointer-events-auto">
-          <div className="hud-bar-crisp rounded-2xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs tabular-nums">
+      <div className="w-full max-w-3xl mx-auto pointer-events-auto">
+        <div className="hud-bar-crisp rounded-2xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs tabular-nums">
           {/* 4 KPIs cliquables */}
           <button
             type="button"
@@ -133,9 +127,9 @@ export function TopTelemetryBar() {
         {/* Panneau dépliable : 8 ressources + courbe MW */}
         {expanded && (
           <div className="hud-bar-crisp rounded-2xl mt-1.5 p-3 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] uppercase tracking-wider text-slate-400">
               <span>Ère {hud.era} · Cycle {hud.cycle}</span>
-              <span>
+              <span className="tabular-nums">
                 Prod {Math.round(hud.powerProdMW)} MW · Dem {Math.round(hud.powerDemandMW)} MW · Pertes {hud.powerLossMW.toFixed(1)} MW
               </span>
             </div>
@@ -188,7 +182,6 @@ export function TopTelemetryBar() {
           </div>
         )}
       </div>
-    </div>
     <QuickHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
     </>
   );

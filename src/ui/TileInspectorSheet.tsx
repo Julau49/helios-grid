@@ -39,8 +39,7 @@ export function TileInspectorSheet() {
   const buildable = BUILDINGS.filter((b) => b.category === cat);
 
   return (
-    <div className="fixed bottom-16 left-0 right-0 z-25 safe-left safe-right px-2 pointer-events-none">
-      <div className="max-w-lg mx-auto pointer-events-auto glass-tactical rounded-2xl p-3 max-h-[42vh] overflow-y-auto no-scrollbar">
+    <div className="w-full max-w-lg mx-auto pointer-events-auto glass-tactical rounded-2xl p-3 max-h-[48vh] overflow-y-auto no-scrollbar">
         {/* En-tête tuile */}
         <div className="flex items-start justify-between gap-2 mb-2">
           <div>
@@ -281,7 +280,6 @@ export function TileInspectorSheet() {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 }
