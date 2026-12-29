@@ -58,18 +58,18 @@ function makeEntry(
 
 /** Palette unifiée partagée entre sol, plinthes de bâtiments et props naturels. */
 export const BIOME_PALETTE: Record<BiomeId, BiomePaletteEntry> = {
-  // Dunes d'Ocre & Abricot
-  regolith: makeEntry('#E8B872', '#DE9556', '#F4CE88', '#A96A55', 0.0, 0.86),
+  // Sable miel doré & crème-champagne (Monument Valley / Journey)
+  regolith: makeEntry('#E7C07D', '#CC945E', '#F5DFAC', '#B07B4E', 0.0, 0.84),
   // Lagons Cristallins Azur
   silicon_crater: makeEntry('#2D92CF', '#48C9EA', '#DDF8FF', '#1F5696', -0.02, 0.30),
-  // Calderas Magmatiques Calmes (croûte prune veloutée + lave corail/miel)
-  geothermal_rift: makeEntry('#5D4B6E', '#E65532', '#FFE08A', '#423552', -0.01, 0.72),
+  // Rivières Magmatiques Continues (croûte prune-ardoise veloutée + lave corail/miel)
+  geothermal_rift: makeEntry('#584868', '#E35A36', '#FFD982', '#6D587A', -0.01, 0.72),
   // Neige Nacrée & Glace Ciel
   cryo_pole: makeEntry('#DCEFFA', '#B4DDF8', '#F4FAFF', '#7BAED9', 0.02, 0.48),
   // Terrasses Émeraude & Mousse
   basalt_plateau: makeEntry('#5EB579', '#4D9E6C', '#B3DF8A', '#356E66', 0.015, 0.82),
-  // Crêtes Lavande & Cimes Rosées
-  stratosphere_peak: makeEntry('#94A0CF', '#A8B3DC', '#F7ECE9', '#616BA3', 0.055, 0.76),
+  // Crêtes Lavande-Pervenche calmes
+  stratosphere_peak: makeEntry('#8B98C6', '#9AA6D1', '#F2EAE8', '#6E7BA9', 0.055, 0.78),
 };
 
 /** Couleur de plinthe fondue au biome : 65 % biome + 35 % céramique crème #EFE9DE. */

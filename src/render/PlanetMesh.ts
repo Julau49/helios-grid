@@ -134,18 +134,23 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
     vec3 rimColor = vec3(0.62, 0.86, 1.0);
 
     if (vBiomeId < 0.5) {
-      // 1. Dunes d'Ocre & Abricot (#F4CE88 -> #DE9556)
-      vec3 warpP = vec3(pDir.x * 5.8, pDir.y * 11.5, pDir.z * 5.8);
-      float dune = fbm3(warpP + vec3(fbm3(pDir * 3.6) * 0.9));
-      float crest = smoothstep(0.36, 0.72, dune);
-      float ripple = 0.5 + 0.5 * sin(dot(pDir, vec3(9.0, 20.0, 7.0)) + dune * 6.5);
-      vec3 sandLow = vec3(0.87, 0.58, 0.34);
-      vec3 sandHigh = vec3(0.96, 0.81, 0.53);
-      albedo = mix(sandLow, sandHigh, crest * 0.82 + ripple * 0.18);
-      albedo = mix(albedo, vec3(0.76, 0.45, 0.38), (1.0 - crest) * 0.16);
-      specStrength = 0.06;
-      shininess = 14.0;
-      rimColor = vec3(1.0, 0.84, 0.66);
+      // 1. Dunes dorées sculptées (Monument Valley / Journey : continues sur vLocalDir)
+      float macroBank = fbm3(pDir * 1.8);
+      float warp = fbm3(pDir * 4.5) * 1.35;
+      float wave = fract(dot(pDir, safeNormalize(vec3(0.82, 0.34, 0.46))) * 14.0 + warp);
+      // Pente longue au vent + revers court ombré
+      float ridge = smoothstep(0.0, 0.58, wave) * (1.0 - smoothstep(0.58, 1.0, wave));
+      vec3 sandShadow = vec3(0.80, 0.58, 0.37);    // #CC945E abricot-pêche doux
+      vec3 sandMid = vec3(0.91, 0.75, 0.49);       // #E7C07D sable miel doré
+      vec3 sandCrest = vec3(0.96, 0.87, 0.67);     // #F5DFAC crème-champagne chaud
+      albedo = mix(sandShadow, sandMid, smoothstep(0.05, 0.75, ridge));
+      albedo = mix(albedo, sandCrest, smoothstep(0.56, 0.96, ridge) * 0.78);
+      // Macro-variation continentale calme (bancs champagne vs miel/pêche)
+      albedo = mix(albedo, sandCrest, smoothstep(0.45, 0.82, macroBank) * 0.28);
+      albedo = mix(albedo, sandShadow, smoothstep(0.42, 0.14, macroBank) * 0.18);
+      specStrength = 0.12;
+      shininess = 22.0;
+      rimColor = vec3(1.0, 0.90, 0.72);
     } else if (vBiomeId < 1.5) {
       // 2. Lagons Cristallins Azur (eau + caustiques + écume pastel)
       float shore = smoothstep(0.56, 0.92, vEdgeFactor);
