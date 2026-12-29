@@ -50,7 +50,7 @@ export function QuickHelpModal({ open, onClose }: Props) {
               <HeatIcon className="w-3.5 h-3.5" /> Signature Thermique & Maintenance
             </div>
             <p className="text-[11px] leading-relaxed text-[#EAE4D3]/75">
-              Passé <strong className="text-[#EAE4D3]">80 °K</strong>, le rendement chute de 35 % et l’usure double. Les <strong className="text-[#EAE4D3]">Tours Cryo</strong> refroidissent leur hexagone et ses 6 voisins (×2 aux pôles).
+              Passé <strong className="text-[#EAE4D3]">80 °C</strong>, le rendement chute de 35 % et l’usure double. Les <strong className="text-[#EAE4D3]">Tours Cryo</strong> refroidissent leur hexagone et ses 6 voisins (×2 aux pôles).
             </p>
           </div>
 

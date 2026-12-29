@@ -77,7 +77,7 @@ export function stepDynamicOps(
         tileId: hotBuilding.tileId,
         kind: 'cool_tile',
         title: `Surcharge sur ${rName}`,
-        description: 'Ramener la température locale sous 60 °K avant dérive.',
+        description: 'Ramener la température locale sous 60 °C avant dérive.',
         targetValue: 60,
         progressValue: Math.round(hotBuilding.localHeat),
         expiresAtTick: state.tick + 240,

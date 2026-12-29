@@ -109,7 +109,7 @@ export function canDeliverContract(
   power?: PowerGridSnapshot
 ): { ok: boolean; reason?: string } {
   if (ctr.maxHeatConstraint !== undefined && state.globalHeat > ctr.maxHeatConstraint) {
-    return { ok: false, reason: `Chaleur > ${ctr.maxHeatConstraint} °K` };
+    return { ok: false, reason: `Chaleur globale > ${ctr.maxHeatConstraint} %` };
   }
   if (ctr.minSurplusMW !== undefined && power && power.netFlowMW < ctr.minSurplusMW) {
     return { ok: false, reason: `Surplus < ${ctr.minSurplusMW} MW` };
