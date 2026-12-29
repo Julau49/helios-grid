@@ -172,6 +172,23 @@ export function CampaignJournalModal() {
                     </span>
                   </div>
                   <p className="text-[11px] text-[#EAE4D3]/82 leading-snug">{done ? m.completionText : m.briefing}</p>
+                  {!done && m.actionLabel && (
+                    <div className="text-[10px] font-telemetry text-[#F2A65A] leading-snug">
+                      {m.actionLabel}
+                    </div>
+                  )}
+                  {active && m.howToSteps && m.howToSteps.length > 0 && (
+                    <ol className="text-[10px] text-[#EAE4D3]/82 space-y-0.5 list-decimal list-inside pt-0.5">
+                      {m.howToSteps.map((s, si) => (
+                        <li key={si} className="leading-snug">{s}</li>
+                      ))}
+                    </ol>
+                  )}
+                  {active && m.whyItMatters && (
+                    <div className="text-[9.5px] font-telemetry text-[#34D399] leading-snug">
+                      {m.whyItMatters}
+                    </div>
+                  )}
                   {active && (
                     <div className="space-y-1 pt-1">
                       {m.objectives.map((o, idx) => {
