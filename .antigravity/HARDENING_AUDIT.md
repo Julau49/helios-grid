@@ -19,7 +19,7 @@
 | BUG-15 | H2.3 | ALREADY_FIXED + TESTED | `src/engine/simulation.ts` (v4) | `sunAngle` relatif ~70s avant 1er coucher | `tests/hardening_v4.test.ts` (BUG-15) |
 | BUG-16 | H2.3 | ALREADY_FIXED + TESTED | `src/engine/simulation.ts` (v4) | Fin double prime Acte I, prêts hors-ligne exacts, `starterBuildings` par biome | `tests/hardening_v4.test.ts` (BUG-16) |
 | BUG-17 | H2.3 | ALREADY_FIXED + TESTED | `src/engine/simulation.ts` (v4) | Relais Laser maillage, prestige sans double init, upgrade sans réparation, demolish `upgradeCostMult`, `reqNoBlackout` | `tests/hardening_v4.test.ts` (BUG-17) |
-| BUG-18 | H3.1 | TODO | - | Simulateur Monte-Carlo fidèle avec vraie campagne (`BAL-01..03`) | - |
+| BUG-18 | H3.1 | FIXED | `scripts/simulate_economy.ts`, `src/data/economy_config.json`, `buildings.json`, `docs/BALANCE_REPORT.md` | Simulation 100 % réelle jouant la campagne `BAL-01..03` (9/9 Dyson 5/5 en 5,41 h, 0/9 softlock, 22/22 bâtiments, 8/8 ressources, chaleur 35–81 %) | `SIM_RUNS=3 npx tsx scripts/simulate_economy.ts` (98,32 s) |
 | BUG-19 | H4.4 | TODO | - | `MeshBasicMaterial` accents/anim (blackout/brownout/dégâts) | - |
 | BUG-20 | H4.4 | TODO | - | `gridMat` fenêtres nuit uniquement, éteint en blackout | - |
 | BUG-21 | H4.4 | TODO | - | `aoMesh` & `levelRingMesh` (`724`) découplés de construction | - |

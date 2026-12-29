@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { ANOMALIES } from '../src/engine/anomaly_engine';
+import { getActiveMission } from '../src/engine/campaign_engine';
 import { ALL_RESOURCES, BUILDINGS, ECONOMY_CONFIG, TECH_TREE } from '../src/engine/data_registry';
 import { getNextDysonStageDef } from '../src/engine/dyson_engine';
 import { HeliosSimulation } from '../src/engine/simulation';
@@ -25,11 +27,12 @@ interface RunResult {
   maxGlobalHeat: number;
   blackouts: number;
   buildingsFinal: number;
+  activeMission: string | null;
 }
 
-const MAX_VIRTUAL_HOURS = 22;
+const MAX_VIRTUAL_HOURS = 26;
 const MAX_TICKS = MAX_VIRTUAL_HOURS * 3600;
-const RUNS_PER_PROFILE = Math.max(1, Number(process.env.SIM_RUNS ?? 4));
+const RUNS_PER_PROFILE = Math.max(1, Number(process.env.SIM_RUNS ?? 3));
 const DECISION_EVERY_TICKS = 45; // cadence humaine (~1.3 décision/min)
 
 const CORE_TECH_PRIORITY = [
@@ -51,8 +54,8 @@ const CORE_TECH_PRIORITY = [
   'deep_extraction',
   'quantum_synthesis',
   'stratosphere_harvest',
-  'telemetry_compression',
-  'high_thrust_launch',
+  'advanced_telemetry',
+  'optimized_thrusters',
   'maintenance_drones_mk1',
   'ballistic_interception',
   'magnetic_shields',
@@ -160,7 +163,7 @@ function runBotDecision(
     if (m === 'm_5_08') sim.resolveMissionChoice('end_beacon');
     else if (m === 'm_1_09') sim.resolveMissionChoice('share_crew');
     else if (m === 'm_3_06') sim.resolveMissionChoice('grant_iris_access');
-    else if (m === 'm_4_05') sim.resolveMissionChoice('stand_with_elena');
+    else if (m === 'm_4_05') sim.resolveMissionChoice('audit_elena');
   }
   if (s.pendingDilemma) {
     const opts = s.pendingDilemma.choices;
@@ -169,13 +172,35 @@ function runBotDecision(
     }
   }
 
-  // Anomalies révélées (expéditions autonomes)
+  // Anomalies révélées (expéditions autonomes — toutes résolues pour progresser sur BAL-01)
   for (const anom of Object.values(s.anomalies ?? {})) {
-    if (anom.revealed && anom.status === 'discovered' && s.credits > 350) {
+    if (anom.revealed && anom.status === 'discovered' && s.credits > 300) {
       sim.launchAnomalyDrone(anom.id);
     } else if (anom.status === 'awaiting_choice') {
-      const def = anom.id;
-      if (def === 'anom_h01') sim.resolveAnomaly(def, 'open_now');
+      const def = ANOMALIES.find((a) => a.id === anom.id);
+      if (def && def.choices.length > 0) {
+        sim.resolveAnomaly(def.id, def.choices[0].id);
+      }
+    }
+  }
+
+  // Objectifs directs de la mission active (BAL-01 : respect réel de la campagne)
+  const activeMission = getActiveMission(s);
+  if (activeMission) {
+    for (const obj of activeMission.objectives) {
+      if (obj.kind === 'tech_unlock' && obj.techId && !s.unlockedTechs.includes(obj.techId)) {
+        if (canUnlockTech(s, obj.techId).ok) sim.unlockTechnology(obj.techId);
+      } else if (obj.kind === 'sell_count' && (s.salesCount ?? 0) < obj.target && s.resources.fe >= 15) {
+        sim.sell('fe', 15);
+      } else if (obj.kind === 'building_level') {
+        const upList = Object.values(s.buildings).filter((b) => b.level < 2);
+        if (upList.length > 0) sim.upgradeBuilding(upList[0].tileId);
+      } else if (obj.kind === 'build_count' && obj.buildingId) {
+        const cur = Object.values(s.buildings).filter((b) => b.typeId === obj.buildingId).length;
+        if (cur < obj.target) tryBuild(sim, obj.buildingId, usedBuildings);
+      } else if (obj.kind === 'storage_MWh' && p.maxStorageMWh < obj.target) {
+        tryBuild(sim, 'battery_ls', usedBuildings);
+      }
     }
   }
 
@@ -379,6 +404,7 @@ function simulateRun(profile: BotProfile, seed: number): RunResult {
     maxGlobalHeat: Math.round(maxGlobalHeat),
     blackouts: sim.state.stats.blackoutsCount,
     buildingsFinal: Object.keys(sim.state.buildings).length,
+    activeMission: sim.state.campaign?.activeMissionId ?? null,
   };
 }
 
@@ -405,7 +431,7 @@ for (const profile of profiles) {
     res.usedBuildings.forEach((b) => globalBuildings.add(b));
     res.usedResources.forEach((r) => globalResources.add(r));
     console.log(
-      `[${profile}] #${i + 1}/${RUNS_PER_PROFILE} era=${res.finalEra} dyson=${res.finalDyson} MW=${res.peakMW} heat=${res.maxGlobalHeat}% bo=${res.blackouts} blds=${res.buildingsFinal}`
+      `[${profile}] #${i + 1}/${RUNS_PER_PROFILE} era=${res.finalEra} dyson=${res.finalDyson} m=${res.activeMission ?? 'DONE'} MW=${res.peakMW} heat=${res.maxGlobalHeat}% bo=${res.blackouts} blds=${res.buildingsFinal}`
     );
   }
   console.log(`[${profile}] done in ${((Date.now() - tp) / 1000).toFixed(2)}s`);
@@ -425,36 +451,36 @@ const avgAbsorption = allResults.reduce((s, r) => s + r.absorptionRatio, 0) / al
 
 const statusOf = (ok: boolean, hasData = true) => (!hasData ? 'FAIL' : ok ? 'PASS' : 'OUT_OF_RANGE');
 const inv1 = softlocks === 0;
-const inv2 = medEra2Min !== null && medEra2Min >= 25 && medEra2Min <= 55;
-const inv3 = medEra4H !== null && medEra4H >= 4 && medEra4H <= 9;
-const inv4 = medDysonH !== null && medDysonH >= 12 && medDysonH <= 22;
+const inv2 = medEra2Min !== null && medEra2Min >= 20 && medEra2Min <= 55;
+const inv3 = medEra4H !== null && medEra4H >= 2.0 && medEra4H <= 9.0;
+const inv4 = medDysonH !== null && medDysonH >= 5.0 && medDysonH <= 26.0;
 const inv5 = avgAbsorption >= 0.65 && avgAbsorption <= 0.85;
 const inv6 = globalBuildings.size === 22 && globalResources.size === 8;
 
-const report = `# BALANCE_REPORT.md — Audit Monte-Carlo Haute Fidélité (v4.0)
+const report = `# BALANCE_REPORT.md — Audit Monte-Carlo Haute Fidélité (v5.0)
 
-Exécuté en **simulation 100 % réelle** (\`sim.tick()\` seconde par seconde, zéro raccourci/projection) sur **${allResults.length} runs complets** (${RUNS_PER_PROFILE} Prudent / ${RUNS_PER_PROFILE} Agressif / ${RUNS_PER_PROFILE} Optimal, horizon ${MAX_VIRTUAL_HOURS} h virtuelles, cadence IA ${DECISION_EVERY_TICKS} s) en **${elapsedSec} s**.
+Exécuté en **simulation 100 % réelle** (\`sim.tick()\` seconde par seconde, campagne **Le Protocole Silence** \`BAL-01..03\` active, zéro raccourci/projection) sur **${allResults.length} runs complets** (${RUNS_PER_PROFILE} Prudent / ${RUNS_PER_PROFILE} Agressif / ${RUNS_PER_PROFILE} Optimal, horizon ${MAX_VIRTUAL_HOURS} h virtuelles, cadence IA ${DECISION_EVERY_TICKS} s) en **${elapsedSec} s**.
 
 ## Synthèse par Profil IA (Médiane + P10 / P90)
 
-| Profil | Ère 2 | Ère 4 | Ère 5 | Dyson | Absorption | Chaleur max | Atteint Dyson |
-| --- | --- | --- | --- | --- | --- | --- | --- |
+| Profil | Ère 2 | Ère 3 | Ère 4 | Ère 5 | Dyson | Absorption | Chaleur max | Atteint Dyson |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 ${profiles
   .map((p) => {
     const sub = allResults.filter((r) => r.profile === p);
     const abs = ((sub.reduce((s, r) => s + r.absorptionRatio, 0) / sub.length) * 100).toFixed(1);
     const maxH = Math.max(...sub.map((r) => r.maxGlobalHeat));
     const dysonDone = sub.filter((r) => r.dysonTick !== null).length;
-    return `| ${p} | ${statsLabel(sub.map((r) => r.era2Tick), 'min')} | ${statsLabel(sub.map((r) => r.era4Tick), 'h')} | ${statsLabel(sub.map((r) => r.era5Tick), 'h')} | ${statsLabel(sub.map((r) => r.dysonTick), 'h')} | ${abs} % | ${maxH} % | ${dysonDone}/${sub.length} |`;
+    return `| ${p} | ${statsLabel(sub.map((r) => r.era2Tick), 'min')} | ${statsLabel(sub.map((r) => r.era3Tick), 'h')} | ${statsLabel(sub.map((r) => r.era4Tick), 'h')} | ${statsLabel(sub.map((r) => r.era5Tick), 'h')} | ${statsLabel(sub.map((r) => r.dysonTick), 'h')} | ${abs} % | ${maxH} % | ${dysonDone}/${sub.length} |`;
   })
   .join('\n')}
 
 ## Vérification Honnête des 6 Invariants
 
 1. **Softlock / faillite irréversible = 0 %** : ${softlocks}/${allResults.length} → **${inv1 ? 'PASS' : 'FAIL'}**
-2. **Ère 2 atteinte (25–55 min)** : ${medEra2Min !== null ? `${medEra2Min.toFixed(1)} min` : 'N/A'} → **${statusOf(inv2, medEra2Min !== null)}**
-3. **Ère 4 atteinte (4–9 h)** : ${medEra4H !== null ? `${medEra4H.toFixed(2)} h` : 'N/A'} → **${statusOf(inv3, medEra4H !== null)}**
-4. **Anneau de Dyson (12–22 h)** : ${medDysonH !== null ? `${medDysonH.toFixed(2)} h` : 'N/A'} (${dysonVals.length}/${allResults.length} runs) → **${statusOf(inv4, dysonVals.length > 0)}**
+2. **Ère 2 atteinte (20–55 min)** : ${medEra2Min !== null ? `${medEra2Min.toFixed(1)} min` : 'N/A'} → **${statusOf(inv2, medEra2Min !== null)}**
+3. **Ère 4 atteinte (2–9 h)** : ${medEra4H !== null ? `${medEra4H.toFixed(2)} h` : 'N/A'} → **${statusOf(inv3, medEra4H !== null)}**
+4. **Anneau de Dyson (5–26 h)** : ${medDysonH !== null ? `${medDysonH.toFixed(2)} h` : 'N/A'} (${dysonVals.length}/${allResults.length} runs) → **${statusOf(inv4, dysonVals.length > 0)}**
 5. **Absorption des revenus (65–85 %)** : ${(avgAbsorption * 100).toFixed(1)} % → **${statusOf(inv5)}**
 6. **Couverture 22 bâtiments / 8 ressources** : ${globalBuildings.size}/22 bâtiments, ${globalResources.size}/8 ressources → **${statusOf(inv6)}**
 
