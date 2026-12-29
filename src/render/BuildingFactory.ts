@@ -112,9 +112,9 @@ function makeBuildingShaderMaterial(
   const isGrid = kind === 'grid';
   const isPlinth = kind === 'plinth';
   const isTrim = kind === 'accentTrim';
-  const specVal = isSolar ? 0.62 : isTrim ? 0.24 : isPlinth ? 0.06 : 0.12;
-  const shineVal = isSolar ? 42.0 : isTrim ? 28.0 : 18.0;
-  const rimVal = isPlinth ? 0.16 : isSolar ? 0.36 : 0.26;
+  const specVal = isSolar ? 0.30 : isTrim ? 0.24 : isPlinth ? 0.06 : 0.12;
+  const shineVal = isSolar ? 22.0 : isTrim ? 28.0 : 18.0;
+  const rimVal = isPlinth ? 0.16 : isSolar ? 0.22 : 0.26;
 
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -199,9 +199,9 @@ function makeBuildingShaderMaterial(
           float gx = abs(fract(vUv.x * 2.0) - 0.5);
           float gy = abs(fract(vUv.y * 3.0) - 0.5);
           float frame = smoothstep(0.42, 0.48, max(gx, gy));
-          vec3 glassDark = vec3(0.13, 0.38, 0.65);   // #2261A5
-          vec3 glassLight = vec3(0.27, 0.61, 0.88);  // #449CE0
-          vec3 brass = vec3(0.91, 0.72, 0.36);       // #E8B85C
+          vec3 glassDark = vec3(0.016, 0.12, 0.38);  // #2261A5 (linéaire)
+          vec3 glassLight = vec3(0.058, 0.33, 0.74); // #449CE0 (linéaire)
+          vec3 brass = vec3(0.81, 0.48, 0.11);       // #E8B85C (linéaire)
           float sheen = clamp(0.35 + 0.65 * dot(N, L), 0.0, 1.0);
           albedo = mix(mix(glassDark, glassLight, sheen), brass, frame * 0.92);
         }
@@ -228,8 +228,12 @@ function makeBuildingShaderMaterial(
         }
 
         float ao = mix(0.76, 1.0, smoothstep(0.0, 0.30, vLocalY));
-        vec3 rimCol = uIsSolar > 0.5 ? vec3(0.68, 0.90, 1.0) : vec3(0.96, 0.92, 0.84);
+        vec3 rimCol = uIsSolar > 0.5 ? vec3(0.50, 0.78, 0.98) : vec3(0.96, 0.92, 0.84);
         vec3 col = applyDioramaLight(albedo, N, V, L, uSpec, uShine, uRim, rimCol, ao) + glowAdd;
+        if (uIsSolar > 0.5) {
+          col = col / (vec3(1.0) + col * 0.12);
+          col = clamp(col, vec3(0.0), vec3(0.92));
+        }
         gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.30)), 1.0);
       }
     `,

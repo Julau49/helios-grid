@@ -65,18 +65,18 @@ export class PowerConduitSystem {
           float phase = fract(vUv.x * 2.0 - uTime * speed);
           float pulse = smoothstep(0.25, 0.90, phase) * smoothstep(1.0, 0.92, phase);
 
-          // Base contrastée lisible sur socles clairs/sable ET lagons foncés + paquet lumineux net
-          vec3 col = mix(vec3(0.84, 0.24, 0.22), vec3(0.02, 0.32, 0.56), clamp(vLoad, 0.0, 1.0)); // #1E9AC4 (linéaire)
+          // Base contrastée lisible sur socles clairs/sable ET lagons foncés + perle lumineuse nette
+          vec3 col = mix(vec3(0.84, 0.24, 0.22), vec3(0.012, 0.285, 0.48), clamp(vLoad, 0.0, 1.0)); // #1D92B8 (linéaire)
           if (vFlowKind > 0.5 && vFlowKind < 1.5) {
-            col = vec3(0.02, 0.40, 0.20); // #28A97C charge batterie (linéaire)
+            col = vec3(0.018, 0.38, 0.19); // #25A67A charge batterie (linéaire)
           } else if (vFlowKind > 1.5 && vFlowKind < 2.5) {
-            col = vec3(0.66, 0.28, 0.03); // #D69128 décharge batterie (linéaire)
+            col = vec3(0.63, 0.26, 0.024); // #D18D2A décharge batterie (linéaire)
           } else if (vFlowKind > 2.5) {
-            col = vec3(0.04, 0.38, 0.46); // Relais laser
+            col = vec3(0.025, 0.34, 0.42); // Relais laser
           }
 
-          vec3 packetCol = mix(col * 1.45, vec3(0.95, 0.94, 0.88), 0.58);
-          vec3 beadCol = mix(col, packetCol, pulse);
+          vec3 packetCol = vec3(0.58, 0.92, 1.0); // #C8F6FF perle de lumière nette (linéaire)
+          vec3 beadCol = mix(col, packetCol, pulse * 0.62);
           float flicker = 1.0;
           if (uBrownout > 0.01) {
             float wave = abs(sin(uTime * 16.0 + vUv.x * 10.0) * cos(uTime * 6.5));
@@ -84,7 +84,7 @@ export class PowerConduitSystem {
             beadCol = mix(beadCol, vec3(0.78, 0.16, 0.16), uBrownout * 0.75);
           }
 
-          float alpha = clamp((0.58 + pulse * 0.34) * flicker, 0.24, 0.92);
+          float alpha = clamp((0.74 + pulse * 0.22) * flicker, 0.30, 0.96);
           gl_FragColor = vec4(clamp(beadCol, vec3(0.0), vec3(1.10)), alpha);
         }
       `,
