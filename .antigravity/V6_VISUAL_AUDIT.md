@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | V6-1 | FIXED | `src/render/StylizedShader.ts` | Noise 3D Dave Hoskins, rampe peinte anti-marron, `BIOME_PALETTE`, `createDioramaGlowTexture()` | Créé + typecheck/test/build verts |
 | V6-2 | FIXED | `src/render/PlanetMesh.ts` | Retrait `uSurfaceMap`/`uNormalMap`/`uRoughMap` & `sin*cos` magma, 6 shaders biome, ombres nuages, arêtes `0.06–0.11`, `aLocalPos` | Typecheck/test/build verts |
-| V6-3a | TODO | `src/render/AtmosphereMesh.ts` | Halo `edgeNv = sqrt(1 - ratio^2)` + voile `FrontSide`, nuages 3D `16×12` opaques `depthWrite: true`, aurores pastel | - |
+| V6-3a | FIXED | `src/render/AtmosphereMesh.ts` | Halo `edgeNv = sqrt(1 - ratio^2)` + voile `FrontSide`, nuages 3D `16×12` opaques `depthWrite: true`, aurores pastel | Typecheck/test/build verts |
 | V6-3b | TODO | `src/render/SceneManager.ts`, `src/render/ProceduralEnvMap.ts` | EnvMap indigo/crème/azur, couronne douce, `dispose()` de `haloTex`/`haloMat` | - |
 | V6-3c | TODO | `src/render/BiomePropsMesh.ts` | Retrait `Torus`/donuts, patates, escargot, pics acérés, bonhomme-de-neige, tige blanche ; miniatures `applyDioramaLight` | - |
 | V6-4a | TODO | `buildings/EnergyModels.ts`, `IndustryModels.ts`, `SupportModels.ts`, `HQCoreMesh.ts` | Retrait `hexFoundation` (22 modèles), modèles adoucis, Q.G. céramique/sarcelle/miel | - |
