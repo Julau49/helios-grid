@@ -139,7 +139,7 @@ export class BiomePropsMesh {
     this.syncBuildings({});
   }
 
-  public syncBuildings(buildings: Record<number, BuildingInstance>): void {
+  public syncBuildings(buildings: Record<number, BuildingInstance>, hqTileId?: number): void {
     let ci = 0;
     let pi = 0;
     let ii = 0;
@@ -148,7 +148,7 @@ export class BiomePropsMesh {
     this.ventSteamTiles.length = 0;
 
     for (const t of this.tiles) {
-      if (buildings[t.id]) continue;
+      if (buildings[t.id] || (hqTileId !== undefined && t.id === hqTileId)) continue;
       const r1 = hash(t.id * 1.7 + 3.1);
       const r2 = hash(t.id * 2.9 + 7.4);
       const r3 = hash(t.id * 4.3 + 1.9);

@@ -61,6 +61,18 @@ export function solvePowerGrid(
   let maxDischargeMW = 0;
   const batteryTiles: number[] = [];
 
+  // Noyau de Commandement (Q.G.) : ancre énergétique indestructible (15 MW + 10 MWh secours)
+  const hqTid = state.hqTileId !== undefined && state.hqTileId >= 0 && state.hqTileId < n ? state.hqTileId : -1;
+  if (hqTid >= 0) {
+    builtIds.push(hqTid);
+    tierArr[hqTid] = 1;
+    prodMW[hqTid] = 15;
+    totalBatteryCap += 10;
+    totalStored += Math.min(10, state.hqStoredMWh ?? 7);
+    maxChargeMW += 8;
+    maxDischargeMW += 10;
+  }
+
   for (const b of Object.values(state.buildings)) {
     const def = BUILDING_MAP[b.typeId];
     if (!def) continue;
@@ -159,11 +171,11 @@ export function solvePowerGrid(
 
   for (const tid of builtIds) {
     const b = state.buildings[tid];
-    const def = BUILDING_MAP[b.typeId];
+    const def = b ? BUILDING_MAP[b.typeId] : undefined;
     for (const nid of tiles[tid].neighbors) {
-      if (state.buildings[nid]) {
+      if (state.buildings[nid] || nid === hqTid) {
         const nb = state.buildings[nid];
-        const ndef = BUILDING_MAP[nb.typeId];
+        const ndef = nb ? BUILDING_MAP[nb.typeId] : undefined;
         const edgeLambda = Math.min(
           baseLambda,
           def?.transmissionLossOverride ?? baseLambda,
@@ -172,7 +184,7 @@ export function solvePowerGrid(
         adj.get(tid)!.push({ to: nid, lambda: edgeLambda, isLaser: false });
       }
     }
-    if (def?.isLaserRelay && b.enabled && b.integrity > 0 && b.linkedTileId !== undefined && state.buildings[b.linkedTileId]) {
+    if (b && def?.isLaserRelay && b.enabled && b.integrity > 0 && b.linkedTileId !== undefined && (state.buildings[b.linkedTileId] || b.linkedTileId === hqTid)) {
       const target = b.linkedTileId;
       adj.get(tid)!.push({ to: target, lambda: 0, isLaser: true });
       adj.get(target)!.push({ to: tid, lambda: 0, isLaser: true });
@@ -250,7 +262,7 @@ export function solvePowerGrid(
     const charge = Math.min(maxChargeMW, totalProductionMW) * (mods.batteryTechEff ? ECONOMY_CONFIG.powerGrid.batteryTechChargeEff : ECONOMY_CONFIG.powerGrid.batteryBaseChargeEff);
     if (mutateBatteries && totalBatteryCap > 0 && charge > 0) {
       totalStored = Math.min(totalBatteryCap, totalStored + charge / 3600 * 60);
-      distributeBatteryStorage(state, batteryTiles, totalStored, totalBatteryCap, mods);
+      distributeBatteryStorage(state, batteryTiles, totalStored, totalBatteryCap, mods, hqTid >= 0);
     }
     return {
       totalProductionMW,
@@ -291,8 +303,8 @@ export function solvePowerGrid(
     availableMW += dischargedMW;
   }
 
-  if (mutateBatteries && batteryTiles.length > 0) {
-    distributeBatteryStorage(state, batteryTiles, totalStored, totalBatteryCap, mods);
+  if (mutateBatteries && (batteryTiles.length > 0 || hqTid >= 0)) {
+    distributeBatteryStorage(state, batteryTiles, totalStored, totalBatteryCap, mods, hqTid >= 0);
   }
 
   // 6. Allocation finale (Délestage intelligent par PriorityTier ou uniforme)
@@ -423,10 +435,14 @@ function distributeBatteryStorage(
   batteryTiles: number[],
   totalStored: number,
   totalCap: number,
-  mods: TechModifiers
+  mods: TechModifiers,
+  hasHq = false
 ): void {
   if (totalCap <= 0) return;
   const ratio = Math.max(0, Math.min(1, totalStored / totalCap));
+  if (hasHq) {
+    state.hqStoredMWh = 10 * ratio;
+  }
   for (const tid of batteryTiles) {
     const b = state.buildings[tid];
     const def = BUILDING_MAP[b.typeId];

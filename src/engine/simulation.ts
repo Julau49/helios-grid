@@ -239,6 +239,9 @@ export class HeliosSimulation {
     if (!def) return { ok: false, reason: 'Bâtiment inconnu' };
     const tile = this.tiles[tileId];
     if (!tile) return { ok: false, reason: 'Tuile invalide' };
+    if (this.state.hqTileId !== undefined && tileId === this.state.hqTileId) {
+      return { ok: false, reason: 'Noyau Q.G. — secteur réservé' };
+    }
     if (this.state.buildings[tileId]) return { ok: false, reason: 'Tuile déjà occupée' };
     if (!isBuildingUnlocked(this.state, typeId)) return { ok: false, reason: 'Technologie requise' };
     if (def.allowedBiomes !== 'any' && !def.allowedBiomes.includes(tile.biome)) {
@@ -435,23 +438,48 @@ export class HeliosSimulation {
     this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 1, 0, 0, false);
   }
 
+  public getHQTileId(): number {
+    if (this.state.hqTileId !== undefined && this.tiles[this.state.hqTileId]) {
+      return this.state.hqTileId;
+    }
+    return this.getFirstBuildingTileId();
+  }
+
+  public getHQSunDot(sunAngleOverride?: number): number {
+    const tid = this.getHQTileId();
+    const tile = this.tiles[tid];
+    if (!tile) return 1;
+    const sunDir = getSunDirection(sunAngleOverride ?? this.state.sunAngle, this.state.planetModifier);
+    return tile.normal[0] * sunDir[0] + tile.normal[1] * sunDir[1] + tile.normal[2] * sunDir[2];
+  }
+
+  public hasBackupStorageBeyondHQ(): boolean {
+    for (const b of Object.values(this.state.buildings)) {
+      if (BUILDING_MAP[b.typeId]?.storageMWh || BUILDING_MAP[b.typeId]?.isLaserRelay) return true;
+    }
+    return false;
+  }
+
   public getFirstBuildingTileId(): number {
     const keys = Object.keys(this.state.buildings);
-    return keys.length > 0 ? Number(keys[0]) : 0;
+    if (keys.length > 0) return Number(keys[0]);
+    return this.getHQTileId();
   }
 
   public getSuggestedTileForOnboarding(): number | null {
+    const hqTid = this.state.hqTileId;
     const builtIds = Object.keys(this.state.buildings).map(Number);
+    if (hqTid !== undefined && !builtIds.includes(hqTid)) builtIds.push(hqTid);
     const adjacentFree: number[] = [];
     for (const id of builtIds) {
       for (const nid of this.tiles[id]?.neighbors ?? []) {
-        if (!this.state.buildings[nid] && !adjacentFree.includes(nid)) {
+        if (!this.state.buildings[nid] && nid !== hqTid && !adjacentFree.includes(nid)) {
           adjacentFree.push(nid);
         }
       }
     }
     if (adjacentFree.length === 0) {
-      return this.tiles.find((t) => !this.state.buildings[t.id])?.id ?? null;
+      return this.tiles.find((t) => !this.state.buildings[t.id] && t.id !== hqTid)?.id ?? null;
     }
     if (this.state.onboardingStep === 0) {
       const siTile = adjacentFree.find((id) => this.tiles[id].biome === 'silicon_crater');
@@ -461,6 +489,9 @@ export class HeliosSimulation {
   }
 
   public diagnoseBuilding(tileId: number): { status: 'ok' | 'warn' | 'err'; message: string } {
+    if (this.state.hqTileId !== undefined && tileId === this.state.hqTileId && !this.state.buildings[tileId]) {
+      return { status: 'ok', message: 'Noyau Q.G. opérationnel (+15 MW secours).' };
+    }
     const b = this.state.buildings[tileId];
     if (!b) return { status: 'ok', message: '' };
     const def = BUILDING_MAP[b.typeId];
@@ -588,21 +619,24 @@ function createNewGameState(
     lastSavedAtMs: Date.now(),
   };
 
-  // Placement groupé des bâtiments de départ côté jour pour garantir un démarrage connecté et sain
-  const starterSunDir = [Math.cos(0.4), 0.14, Math.sin(0.4)];
-  const dayTiles = tiles
-    .slice()
-    .sort((a, b) => {
-      const da = a.normal[0] * starterSunDir[0] + a.normal[1] * starterSunDir[1] + a.normal[2] * starterSunDir[2];
-      const db = b.normal[0] * starterSunDir[0] + b.normal[1] * starterSunDir[1] + b.normal[2] * starterSunDir[2];
-      return db - da;
-    });
+  // Placement groupé d'un Noyau Q.G. équatorial baigné de soleil matinal/après-midi
+  // glissant visiblement vers le premier crépuscule
+  const eqCandidates = tiles.filter(
+    (t) => Math.abs(t.normal[1]) < 0.34 && (t.biome === 'basalt_plateau' || t.biome === 'regolith')
+  );
+  const anchor = eqCandidates.length > 0 ? eqCandidates[rng.int(0, eqCandidates.length - 1)] : tiles[0];
+  const anchorLon = Math.atan2(anchor.normal[2], anchor.normal[0]);
+  // Placer le soleil ~0.48 rad avant le terminateur couchant pour voir l'ombre avancer vers la base
+  state.sunAngle = (anchorLon + 0.48 + Math.PI * 2) % (Math.PI * 2);
+  state.hqTileId = anchor.id;
+  state.hqStoredMWh = 8;
+  state.firstDuskWarned = false;
+  state.firstNightSurvived = false;
+  state.hasSeenFirstNight = false;
 
-  const anchor = dayTiles.find((t) => t.biome === 'basalt_plateau' || t.biome === 'regolith') ?? dayTiles[0];
-  const cluster: number[] = [anchor.id, ...anchor.neighbors];
-
+  const neighborIds = anchor.neighbors.filter((nid) => nid !== anchor.id);
   start.starterBuildings.forEach((sb, idx) => {
-    const tid = cluster[idx % cluster.length];
+    const tid = neighborIds[idx % neighborIds.length];
     const def = BUILDING_MAP[sb.typeId];
     if (!def || state.buildings[tid]) return;
     state.buildings[tid] = {

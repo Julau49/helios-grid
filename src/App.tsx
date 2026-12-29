@@ -13,6 +13,7 @@ import { ConstructionVFX } from './render/ConstructionVFX';
 import { computeDiegeticBadges } from './render/DiegeticBadges';
 import { DroneSwarmSystem } from './render/DroneSwarmSystem';
 import { DysonRingMesh } from './render/DysonRingMesh';
+import { HQCoreMesh } from './render/HQCoreMesh';
 import { PlanetMesh } from './render/PlanetMesh';
 import { PowerConduitSystem } from './render/PowerConduitSystem';
 import { SceneManager } from './render/SceneManager';
@@ -30,7 +31,7 @@ import { SettingsSaveModal } from './ui/SettingsSaveModal';
 import { TechTreeModal } from './ui/TechTreeModal';
 import { TileInspectorSheet } from './ui/TileInspectorSheet';
 import { TopTelemetryBar } from './ui/TopTelemetryBar';
-import { WelcomeOverlay } from './ui/WelcomeOverlay';
+import { TitleOverlay } from './ui/TitleOverlay';
 
 function DiegeticBadgeOverlay() {
   const badges = useGameStore((s) => s.badges);
@@ -71,6 +72,7 @@ function DiegeticBadgeOverlay() {
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeModal = useGameStore((s) => s.activeModal);
+  const titleVisible = useGameStore((s) => s.titleVisible);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -88,6 +90,10 @@ export function App() {
     let conduitSystem = new PowerConduitSystem(store.sim.tiles, planetRadius);
     let drones = new DroneSwarmSystem(planetRadius);
     let dysonRing = new DysonRingMesh(planetRadius);
+    let hqCore = new HQCoreMesh(store.sim.tiles, planetRadius, store.sim.getHQTileId(), () => {
+      cameraRig.triggerShake(0.18);
+      soundEngine.playSuccess();
+    });
     let weatherVfx = new WeatherVFX(store.sim.tiles, planetRadius, (shake) => {
       cameraRig.triggerShake(shake);
     });
@@ -97,6 +103,7 @@ export function App() {
       sceneMgr.planetGroup.add(planetMesh.mesh);
       sceneMgr.planetGroup.add(biomeProps.group);
       sceneMgr.planetGroup.add(atmosphere.group);
+      sceneMgr.planetGroup.add(hqCore.group);
       sceneMgr.planetGroup.add(buildingFactory.group);
       sceneMgr.planetGroup.add(constructionVfx.group);
       sceneMgr.planetGroup.add(conduitSystem.group);
@@ -118,30 +125,37 @@ export function App() {
     });
 
     mountPlanetAssets();
-    biomeProps.syncBuildings(store.sim.state.buildings);
+    biomeProps.syncBuildings(store.sim.state.buildings, store.sim.state.hqTileId);
     buildingFactory.syncBuildings(store.sim.state.buildings);
     conduitSystem.syncLinks(store.sim.lastPower.activeLinks);
     dysonRing.setStage(store.sim.state.dysonStage);
-    // Focaliser immédiatement la caméra sur la colonie de départ (jamais face à un hémisphère vide !)
-    cameraRig.focusTile(store.sim.getFirstBuildingTileId(), 13.6, 0.05);
+    // Sur l'écran titre live, cadrer bas sur le terminateur crépusculaire
+    cameraRig.setTitleDrift(store.titleVisible, store.sim.state.sunAngle);
 
     // Enregistrer les callbacks d'interaction UI -> 3D
     useGameStore.getState().setCallbacks({
       onBuildTrigger: (tileId) => {
         constructionVfx.trigger(tileId);
-        const bs = useGameStore.getState().sim.state.buildings;
-        biomeProps.syncBuildings(bs);
-        buildingFactory.syncBuildings(bs);
-        conduitSystem.syncLinks(useGameStore.getState().sim.lastPower.activeLinks);
+        const curSim = useGameStore.getState().sim;
+        biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
+        buildingFactory.syncBuildings(curSim.state.buildings);
+        conduitSystem.syncLinks(curSim.lastPower.activeLinks);
       },
       onWorldDirty: () => {
         const curSim = useGameStore.getState().sim;
-        biomeProps.syncBuildings(curSim.state.buildings);
+        biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
         buildingFactory.syncBuildings(curSim.state.buildings);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
       },
       onFocusTile: (tileId) => {
+        cameraRig.setTitleDrift(false);
         cameraRig.focusTile(tileId);
+      },
+      onLandingTrigger: () => {
+        const curSim = useGameStore.getState().sim;
+        cameraRig.setTitleDrift(false);
+        cameraRig.focusTile(curSim.getHQTileId(), 11.4, 1.1);
+        hqCore.triggerLanding();
       },
       onDysonStageUp: () => {
         const st = useGameStore.getState().sim.state.dysonStage;
@@ -156,18 +170,23 @@ export function App() {
         constructionVfx.dispose();
         conduitSystem.dispose();
         weatherVfx.dispose();
+        hqCore.dispose();
 
         planetMesh = new PlanetMesh(curSim.tiles, planetRadius);
         biomeProps = new BiomePropsMesh(curSim.tiles, planetRadius);
         buildingFactory = new BuildingFactory(curSim.tiles, planetRadius);
         constructionVfx = new ConstructionVFX(curSim.tiles, planetRadius);
         conduitSystem = new PowerConduitSystem(curSim.tiles, planetRadius);
+        hqCore = new HQCoreMesh(curSim.tiles, planetRadius, curSim.getHQTileId(), () => {
+          cameraRig.triggerShake(0.18);
+          soundEngine.playSuccess();
+        });
         weatherVfx = new WeatherVFX(curSim.tiles, planetRadius, (shake) => cameraRig.triggerShake(shake));
         cameraRig.setTiles(curSim.tiles);
         dysonRing.setStage(curSim.state.dysonStage);
         visualSunAngle = curSim.state.sunAngle;
         mountPlanetAssets();
-        biomeProps.syncBuildings(curSim.state.buildings);
+        biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
         buildingFactory.syncBuildings(curSim.state.buildings);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
       },
@@ -238,15 +257,15 @@ export function App() {
       const cur = useGameStore.getState();
       const sim = cur.sim;
 
-      // Avance fluide 60 FPS du soleil (fini l'effet "case par case" à 1 Hz)
-      if (cur.speed > 0 && sim.state.planetModifier !== 'tidally_locked') {
+      // Avance fluide 60 FPS du soleil (figé tant que l'écran titre est affiché)
+      if (!cur.titleVisible && cur.speed > 0 && sim.state.planetModifier !== 'tidally_locked') {
         visualSunAngle = (visualSunAngle + dt * cur.speed * sunRadPerSec) % (Math.PI * 2);
       } else {
         visualSunAngle = sim.state.sunAngle;
       }
 
-      // Simulation headless à pas fixe 1 Hz * speed
-      if (cur.speed > 0) {
+      // Simulation headless à pas fixe 1 Hz * speed (en pause sur l'écran titre)
+      if (!cur.titleVisible && cur.speed > 0) {
         simAccum += dt * cur.speed;
         let ticksThisFrame = 0;
         while (simAccum >= 1 && ticksThisFrame < 4) {
@@ -268,7 +287,7 @@ export function App() {
           }
         }
         if (ticksThisFrame > 0) {
-          biomeProps.syncBuildings(sim.state.buildings);
+          biomeProps.syncBuildings(sim.state.buildings, sim.state.hqTileId);
           buildingFactory.syncBuildings(sim.state.buildings);
           conduitSystem.syncLinks(sim.lastPower.activeLinks);
           dysonRing.setStage(sim.state.dysonStage);
@@ -291,6 +310,13 @@ export function App() {
       sceneMgr.updateSunDirection(sunDir, dt);
       planetMesh.update(sunDir, totalTime);
       biomeProps.update(totalTime);
+      const hqNight = sim.getHQSunDot(visualSunAngle) < -0.05;
+      const hqEmergency =
+        sim.lastPower.blackoutRemainingSec > 0 ||
+        sim.lastPower.globalEfficiency < 0.7 ||
+        (hqNight && !sim.hasBackupStorageBeyondHQ());
+      hqCore.setEmergency(hqEmergency);
+      hqCore.update(dt, totalTime);
       atmosphere.update(sunDir, totalTime, sim.lastEvents.auroraActive, sim.lastEvents.isStormActive);
       buildingFactory.update(totalTime, sunDir);
       constructionVfx.update(dt);
@@ -358,6 +384,7 @@ export function App() {
       conduitSystem.dispose();
       drones.dispose();
       dysonRing.dispose();
+      hqCore.dispose();
       weatherVfx.dispose();
       sceneMgr.dispose();
     };
@@ -382,27 +409,31 @@ export function App() {
       />
 
       {/* Stack haut en flux Flexbox : zéro chevauchement entre TopBar et EventBanner */}
-      <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right px-2 flex flex-col items-center gap-1.5 pointer-events-none">
-        <TopTelemetryBar />
-        <EventBanner />
-      </div>
+      {!titleVisible && (
+        <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right px-2 flex flex-col items-center gap-1.5 pointer-events-none">
+          <TopTelemetryBar />
+          <EventBanner />
+        </div>
+      )}
 
-      {/* Stack bas en flux Flexbox : TileInspectorSheet est TOUJOURS au-dessus de BottomDock, jamais coupé ! */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right px-2 pb-1 flex flex-col items-stretch gap-1.5 pointer-events-none">
-        <TileInspectorSheet />
-        <BottomDock />
-      </div>
+      {/* Stack bas en flux Flexbox : TileInspectorSheet est TOUJOURS au-dessus de BottomDock, jamais coupé */}
+      {!titleVisible && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right px-2 pb-1 flex flex-col items-stretch gap-1.5 pointer-events-none">
+          <TileInspectorSheet />
+          <BottomDock />
+        </div>
+      )}
 
-      {activeModal === 'tech' && <TechTreeModal />}
-      {activeModal === 'market' && <MarketModal />}
-      {activeModal === 'contracts' && <ContractsModal />}
-      {activeModal === 'doctrine' && <DoctrineEraModal />}
-      {activeModal === 'dyson' && <DysonModal />}
-      {activeModal === 'settings' && <SettingsSaveModal />}
+      {!titleVisible && activeModal === 'tech' && <TechTreeModal />}
+      {!titleVisible && activeModal === 'market' && <MarketModal />}
+      {!titleVisible && activeModal === 'contracts' && <ContractsModal />}
+      {!titleVisible && activeModal === 'doctrine' && <DoctrineEraModal />}
+      {!titleVisible && activeModal === 'dyson' && <DysonModal />}
+      {!titleVisible && activeModal === 'settings' && <SettingsSaveModal />}
 
-      <DilemmaModal />
-      <OfflineReportModal />
-      <WelcomeOverlay />
+      {!titleVisible && <DilemmaModal />}
+      {!titleVisible && <OfflineReportModal />}
+      <TitleOverlay />
     </div>
   );
 }

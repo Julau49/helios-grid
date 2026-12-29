@@ -84,11 +84,14 @@ interface GameStore {
   badges: ProjectedBadge[];
   offlineReport: OfflineReport | null;
   toast: { message: string; kind: 'info' | 'success' | 'error'; id: number } | null;
+  titleVisible: boolean;
+  hasSavedGame: boolean;
   onBuildTrigger?: (tileId: number) => void;
   onWorldDirty?: () => void;
   onFocusTile?: (tileId: number) => void;
   onDysonStageUp?: () => void;
   onPlanetReset?: () => void;
+  onLandingTrigger?: () => void;
 
   setCallbacks: (cbs: {
     onBuildTrigger?: (tileId: number) => void;
@@ -96,7 +99,10 @@ interface GameStore {
     onFocusTile?: (tileId: number) => void;
     onDysonStageUp?: () => void;
     onPlanetReset?: () => void;
+    onLandingTrigger?: () => void;
   }) => void;
+  startNewColony: () => void;
+  resumeColony: () => void;
   refreshSnapshot: () => void;
   setSpeed: (s: 0 | 1 | 2 | 4) => void;
   setOverlay: (o: OverlayMode) => void;
@@ -153,15 +159,15 @@ function saveMutedPref(m: boolean): void {
   }
 }
 
-function createInitialSim(): { sim: HeliosSimulation; offlineReport: OfflineReport | null } {
+function createInitialSim(): { sim: HeliosSimulation; offlineReport: OfflineReport | null; hasSavedGame: boolean } {
   const saved = loadGameState();
   if (saved) {
     const sim = new HeliosSimulation(saved);
     const elapsed = (Date.now() - (saved.lastSavedAtMs || Date.now())) / 1000;
     const offlineReport = sim.applyOfflineCatchUp(elapsed);
-    return { sim, offlineReport };
+    return { sim, offlineReport, hasSavedGame: true };
   }
-  return { sim: new HeliosSimulation(undefined, 2049, 'standard', 'balanced', 0), offlineReport: null };
+  return { sim: new HeliosSimulation(undefined, 2049, 'standard', 'balanced', 0), offlineReport: null, hasSavedGame: false };
 }
 
 function buildSnapshot(sim: HeliosSimulation, selectedTileId: number | null): HudSnapshot {
@@ -253,8 +259,36 @@ export const useGameStore = create<GameStore>()(
     badges: [],
     offlineReport: init.offlineReport,
     toast: null,
+    titleVisible: true,
+    hasSavedGame: init.hasSavedGame,
 
     setCallbacks: (cbs) => set(cbs),
+    startNewColony: () => {
+      soundEngine.unlock();
+      soundEngine.playBuildLaser();
+      clearSavedGame();
+      mwHistoryBuf.length = 0;
+      const freshSeed = ((Date.now() >>> 0) % 900_000) + 1000;
+      const newSim = new HeliosSimulation(undefined, freshSeed, 'standard', 'balanced', 0);
+      set({
+        sim: newSim,
+        titleVisible: false,
+        hasSavedGame: true,
+        selectedTileId: null,
+        activeModal: null,
+        offlineReport: null,
+        hud: buildSnapshot(newSim, null),
+      });
+      get().onPlanetReset?.();
+      get().onLandingTrigger?.();
+    },
+    resumeColony: () => {
+      soundEngine.unlock();
+      soundEngine.playClick();
+      const { sim, onFocusTile } = get();
+      set({ titleVisible: false });
+      onFocusTile?.(sim.getHQTileId());
+    },
     refreshSnapshot: () => {
       const { sim, selectedTileId } = get();
       set({ hud: buildSnapshot(sim, selectedTileId) });

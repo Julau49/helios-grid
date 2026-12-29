@@ -46,6 +46,7 @@ export function TileInspectorSheet() {
   const regionName = getRegionNameForTile(sim.tiles, tile.id, sim.state.seed);
   const building = hud.selectedBuilding;
   const def = building ? BUILDING_MAP[building.typeId] : null;
+  const isHQTile = sim.state.hqTileId !== undefined && tile.id === sim.state.hqTileId;
   const buildable = BUILDINGS.filter((b) => b.category === cat);
 
   return (
@@ -84,8 +85,31 @@ export function TileInspectorSheet() {
         </div>
       </div>
 
-      {/* Bâtiment installé */}
-      {building && def ? (
+      {/* Noyau Q.G. */}
+      {isHQTile && !building ? (
+        <div className="aero-card aero-card-amber p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="led-dot led-amber" />
+              <span className="text-xs font-bold uppercase tracking-wider text-[#EAE4D3]">
+                Noyau de Commandement (Q.G.)
+              </span>
+            </div>
+            <span className="text-[9.5px] font-telemetry px-1.5 py-0.5 bg-[#34D399]/15 border border-[#34D399]/45 text-[#34D399]">
+              INDESTRUCTIBLE
+            </span>
+          </div>
+          <p className="text-[11px] text-[#EAE4D3]/78 leading-relaxed">
+            Ancre énergétique de la colonie. Raccordez vos structures sur les hexagones voisins pour étendre la grille.
+          </p>
+          <div className="flex items-center gap-4 text-[10.5px] font-telemetry text-[#2CE6FF]">
+            <span>+15 MW SECOURS</span>
+            <span className="text-[#F2A65A]">
+              ACC {Math.round(sim.state.hqStoredMWh ?? 7)}/10 MWh
+            </span>
+          </div>
+        </div>
+      ) : building && def ? (
         <div className="space-y-2">
           <div className="aero-card aero-card-amber p-2.5">
             <div className="flex items-center justify-between gap-2">

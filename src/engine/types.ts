@@ -131,6 +131,11 @@ export interface GameState {
   dysonSustainedTicks: number;
   brownoutTimerSec?: number;
   blackoutRemainingSec?: number;
+  hqTileId?: number;
+  hqStoredMWh?: number;
+  firstDuskWarned?: boolean;
+  firstNightSurvived?: boolean;
+  hasSeenFirstNight?: boolean;
   onboardingStep: number;
   autoSellThresholds: Partial<Record<ResourceId, number>>;
   stats: {

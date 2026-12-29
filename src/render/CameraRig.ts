@@ -48,6 +48,7 @@ export class CameraRig {
   private slerpDuration = 0.7;
 
   private orbitTourTimer = 0;
+  private titleDriftActive = false;
   private shakeIntensity = 0;
 
   private pointers = new Map<number, { x: number; y: number }>();
@@ -114,8 +115,26 @@ export class CameraRig {
     this.targetRadius = 18.5;
   }
 
+  public setTitleDrift(active: boolean, sunAngle = 0): void {
+    this.titleDriftActive = active;
+    if (active) {
+      // Cadrer le terminateur crépusculaire bas sur la planète pour l'écran titre
+      this.theta = Math.atan2(Math.cos(sunAngle), Math.sin(sunAngle)) + 1.05;
+      this.phi = 1.32;
+      this.radius = 12.6;
+      this.targetRadius = 12.6;
+      this.slerpActive = false;
+      this.velTheta = 0;
+      this.velPhi = 0;
+    }
+  }
+
   public update(dt: number): void {
-    if (this.orbitTourTimer > 0) {
+    if (this.titleDriftActive) {
+      this.theta += dt * 0.08;
+      this.phi += (1.30 - this.phi) * Math.min(1, dt * 1.5);
+      this.radius += (12.6 - this.radius) * Math.min(1, dt * 2.0);
+    } else if (this.orbitTourTimer > 0) {
       this.orbitTourTimer = Math.max(0, this.orbitTourTimer - dt);
       this.theta += dt * 0.58;
       this.phi += (1.15 - this.phi) * Math.min(1, dt * 1.8);
