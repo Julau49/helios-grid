@@ -1,3 +1,13 @@
+import type {
+  AnomalyInstance,
+  CampaignState,
+  CrewTrust,
+  DynamicOpState,
+  EndingId,
+  HudThemeId,
+  PreviousColonyEcho,
+} from './narrative_types';
+
 export type ResourceId = 'fe' | 'si' | 'h2o' | 'tic' | 'micro' | 'd2' | 'qcore' | 'he3';
 export type BiomeId =
   | 'regolith'
@@ -145,6 +155,27 @@ export interface GameState {
   hasSeenFirstNight?: boolean;
   seenTransmissions?: string[];
   colonyLog?: ColonyLogEntry[];
+  campaign?: CampaignState;
+  masteryCompleted?: string[];
+  dynamicOps?: DynamicOpState[];
+  anomalies?: Record<string, AnomalyInstance>;
+  relicsUnlocked?: string[];
+  crewTrust?: CrewTrust;
+  loreUnlocked?: string[];
+  achievementsUnlocked?: string[];
+  activeTheme?: HudThemeId;
+  unlockedThemes?: HudThemeId[];
+  previousColonies?: PreviousColonyEcho[];
+  endingsSeen?: EndingId[];
+  equatorialLoopFormed?: boolean;
+  eclipseRemainingTicks?: number;
+  eclipseSurvivedCount?: number;
+  peakProdMW?: number;
+  heatAccumSum?: number;
+  heatAccumSamples?: number;
+  salesCount?: number;
+  salesAbove145Count?: number;
+  anomaliesResolvedCount?: number;
   onboardingStep: number;
   autoSellThresholds: Partial<Record<ResourceId, number>>;
   stats: {

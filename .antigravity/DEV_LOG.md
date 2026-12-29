@@ -18,3 +18,9 @@
 
 ## Phase 9 — DÉPLOIEMENT
 - Vérification `typecheck && test && build`, commit `release(v1.0.0)`, push `origin main`, activation GitHub Pages en mode GitHub Actions et vérification live.
+
+
+## Campagne v3.0 — « Le Protocole Silence » — Passe 0 VALIDÉE
+- Audit des 22 bâtiments, 54 techs, format de sauvegarde v4 et pipeline Atmosphère/3D.
+- Création de `src/engine/narrative_types.ts` et extension rétrocompatible optionnelle de `GameState`.
+- `typecheck` (0 erreur) et `vite build` (2,82 s) verts.
