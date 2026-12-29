@@ -112,8 +112,10 @@ export function resolveAnomalyChoice(
 
   const relicMods = getRelicModifiers(state);
   if (choice.creditsDelta) {
+    const prev = state.credits;
     state.credits = Math.max(0, state.credits + choice.creditsDelta);
     if (choice.creditsDelta > 0) state.stats.totalCreditsEarned += choice.creditsDelta;
+    else state.stats.totalCreditsSpent += Math.min(prev, -choice.creditsDelta);
   }
   if (choice.scienceDelta) {
     state.science += Math.round(choice.scienceDelta * relicMods.anomalyScienceMult);

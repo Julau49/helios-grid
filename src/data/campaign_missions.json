@@ -82,7 +82,7 @@
     "howToSteps": [
       "Ouvre l'onglet Marché dans la barre du bas.",
       "Choisis Fer (fe) ou Silicium (si) avec un gain net positif.",
-      "Appuie sur un bouton de vente (-25 ou 50 %) pour lancer le cargo."
+      "Appuie sur un bouton de vente (25 %, 50 % ou 100 %) pour lancer le cargo."
     ],
     "whyItMatters": "Le Marché transforme tes surplus physiques en Crédits (₡) pour financer ton expansion.",
     "hintContext": { "resourceId": "fe", "uiTarget": "market" },
@@ -234,7 +234,7 @@
       "Touche CIBLER pour choisir une case servant de pont réseau.",
       "Pose 1 Pylône HT depuis l'onglet Support."
     ],
-    "whyItMatters": "Divise par deux les pertes de transmission (4 % → 2 %) pour étendre la grille loin du Q.G.",
+    "whyItMatters": "Abaisse les pertes de ligne (4 % → 2 %, et 1,5 % via Pylône HT avec la tech) pour étendre la grille loin du Q.G.",
     "hintContext": { "techId": "hv_cabling", "buildingTypeId": "hv_pylon", "uiTarget": "tile" },
     "objectives": [
       { "kind": "tech_unlock", "techId": "hv_cabling", "target": 1, "label": "Tech Câblage HT" },
@@ -252,7 +252,7 @@
       "Sélectionne une case près de tes fonderies (ou sur une Calotte Polaire pour ×2 effet).",
       "Construis 1 Tour de Refroidissement Cryo (onglet Support)."
     ],
-    "whyItMatters": "Au-dessus de 80 °K locaux, un bâtiment perd 35 % de rendement et s'use deux fois plus vite.",
+    "whyItMatters": "Au-dessus de 80 °C locaux, un bâtiment perd 35 % de rendement et s'use deux fois plus vite.",
     "hintContext": { "techId": "cryo_active_cooling", "buildingTypeId": "cryo_tower", "biomeIds": ["cryo_pole", "basalt_plateau", "regolith"], "uiTarget": "tile" },
     "objectives": [
       { "kind": "tech_unlock", "techId": "cryo_active_cooling", "target": 1, "label": "Tech Refroid. Cryo-Actif" },
@@ -754,8 +754,8 @@
     "completionText": "Décision verrouillée. Le signal part en orbite haute.",
     "actionLabel": "Choisir la fin de la campagne",
     "howToSteps": [
-      "Ouvre la fiche de mission et compare les 3 fins possibles.",
-      "La Fin C (secrète) demande Elena ≥ 65 & I.R.I.S. ≥ 65, ou 5 Reliques."
+      "Ouvre la fiche de mission et compare les voies ouvertes pour la colonie.",
+      "Certaines alliances et reliques exhumées sous la croûte peuvent ouvrir une troisième issue."
     ],
     "whyItMatters": "Clôt l'arc d'Helios-Zero et grave ta colonie dans la mémoire des runs suivants (Prestige).",
     "triggerIrisAurora": true,

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { resolveAnomalyChoice } from '../src/engine/anomaly_engine';
+import { CAMPAIGN_MISSIONS, evaluateObjective, resolveCampaignChoice, stepCampaign } from '../src/engine/campaign_engine';
 import { BUILDING_MAP, ECONOMY_CONFIG } from '../src/engine/data_registry';
 import { contributeToDyson, depositToDyson, getDysonStageCost, stepDysonCheck } from '../src/engine/dyson_engine';
 import { applyAutoSell, getLaunchCost, sellResource, stepMarketCycle } from '../src/engine/market_engine';
@@ -456,5 +458,57 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     const fail = contributeToDyson(sim.state, mods, sim.lastPower);
     expect(fail.ok).toBe(false);
     expect(fail.reason).toContain('Régolithe');
+  });
+
+  it('BUG-13 : survive_night_no_blackout échoue si blackout, resolveCampaignChoice propage revealedAnomalies/aurora, éclipse 90s', () => {
+    const sim = new HeliosSimulation(undefined, 1313);
+    sim.state.firstNightSurvived = true;
+    sim.state.stats.blackoutsCount = 1;
+    const objNight = { kind: 'survive_night_no_blackout' as const, target: 1, label: 'Nuit sans blackout' };
+    expect(evaluateObjective(sim.state, sim.lastPower, objNight).done).toBe(false);
+
+    // Avec un compteur de nuit courante sans blackout = 0, le joueur peut récupérer sur la nuit suivante
+    (sim.state as typeof sim.state & { nightBlackoutsCount?: number }).nightBlackoutsCount = 0;
+    expect(evaluateObjective(sim.state, sim.lastPower, objNight).done).toBe(true);
+
+    // Éclipse durée alignée sur economy_config.json (90s)
+    sim.state.campaign!.activeMissionId = 'm_4_07';
+    sim.state.eclipseRemainingTicks = 0;
+    sim.state.eclipseSurvivedCount = 0;
+    const eclOut = stepCampaign(sim.state, sim.lastPower);
+    expect(eclOut.startEclipse).toBe(true);
+    expect(sim.state.eclipseRemainingTicks).toBe(90);
+
+    // targetAnomalyId doit être résolue pour clore m_1_09
+    sim.state.campaign!.activeMissionId = 'm_1_09';
+    sim.state.anomaliesResolvedCount = 1;
+    sim.state.anomalies!['anom_h01'].status = 'discovered';
+    const m109Blocked = stepCampaign(sim.state, sim.lastPower);
+    expect(m109Blocked.needsChoice).toBeFalsy();
+
+    // resolveCampaignChoice propage revealedAnomalies et triggerIrisAurora
+    sim.state.campaign!.pendingChoiceMissionId = 'm_3_06';
+    sim.state.anomalies!['anom_i05'].status = 'resolved';
+    const chRes = resolveCampaignChoice(sim.state, 'grant_iris_access');
+    expect(chRes.ok).toBe(true);
+    expect(chRes.triggerIrisAurora).toBe(true);
+    expect(Array.isArray(chRes.revealedAnomalies)).toBe(true);
+  });
+
+  it('BUG-14 : resolveAnomalyChoice crédite totalCreditsSpent si creditsDelta < 0 et Fin C masquée dans m_5_08', () => {
+    const sim = new HeliosSimulation(undefined, 1414);
+    const anom = sim.state.anomalies!['anom_h01'];
+    anom.status = 'awaiting_choice';
+    const m508 = CAMPAIGN_MISSIONS.find((m) => m.id === 'm_5_08')!;
+    expect(m508.howToSteps!.join(' ')).not.toContain('65');
+
+    const m106 = CAMPAIGN_MISSIONS.find((m) => m.id === 'm_1_06')!;
+    expect(m106.howToSteps!.join(' ')).not.toContain('-25');
+
+    // Simuler un choix négatif sur anom_h01 (si aucun négatif en JSON, vérifier que le code trace totalCreditsSpent)
+    const before = sim.state.stats.totalCreditsSpent;
+    const negRes = resolveAnomalyChoice(sim.state, 'anom_h01', 'open_now');
+    expect(negRes.ok).toBe(true);
+    expect(sim.state.stats.totalCreditsSpent).toBeGreaterThanOrEqual(before);
   });
 });

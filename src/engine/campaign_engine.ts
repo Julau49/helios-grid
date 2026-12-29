@@ -1,6 +1,7 @@
 import missionsRaw from '../data/campaign_missions.json';
 import radioNarrRaw from '../data/radio_narrative.json';
 import { ANOMALIES, applyTrustDelta, revealAnomaliesForAct } from './anomaly_engine';
+import { ECONOMY_CONFIG } from './data_registry';
 import type {
   CampaignMissionDef,
   EndingId,
@@ -136,9 +137,11 @@ export function evaluateObjective(
     case 'storage_MWh':
       current = Math.round(power.maxStorageMWh);
       break;
-    case 'survive_night_no_blackout':
-      current = state.firstNightSurvived && state.stats.blackoutsCount === 0 ? 1 : state.firstNightSurvived ? 1 : 0;
+    case 'survive_night_no_blackout': {
+      const nightBO = (state as GameState & { nightBlackoutsCount?: number }).nightBlackoutsCount ?? state.stats.blackoutsCount;
+      current = state.firstNightSurvived && nightBO === 0 ? 1 : 0;
       break;
+    }
     case 'max_heat_below':
       return {
         done: state.globalHeat < obj.target,
@@ -200,10 +203,15 @@ export function stepCampaign(state: GameState, power: PowerGridSnapshot): Campai
   const mission = getActiveMission(state);
   if (!mission) return out;
 
-  // Déclencher l'éclipse automatiquement à l'ouverture de AC-IV.07
+  // Déclencher l'éclipse automatiquement à l'ouverture de AC-IV.07 (durée depuis economy_config.json = 90s)
   if (mission.triggerEclipse && (state.eclipseRemainingTicks ?? 0) <= 0 && (state.eclipseSurvivedCount ?? 0) === 0) {
-    state.eclipseRemainingTicks = 75;
+    state.eclipseRemainingTicks = ECONOMY_CONFIG.events.eclipseDurationTicks ?? 90;
     out.startEclipse = true;
+  }
+
+  // Si la mission cible une anomalie précise (m_1_09, m_2_07, m_3_06), exiger qu'elle soit résolue
+  if (mission.targetAnomalyId && state.anomalies?.[mission.targetAnomalyId]?.status !== 'resolved') {
+    return out;
   }
 
   // Vérifier les objectifs hors sustain_ticks
@@ -284,21 +292,30 @@ function finishMission(state: GameState, mission: CampaignMissionDef, out: Campa
 export function resolveCampaignChoice(
   state: GameState,
   choiceId: string
-): { ok: boolean; ending?: EndingSummary; completedMission?: CampaignMissionDef; newAct?: 2 | 3 | 4 | 5 } {
+): {
+  ok: boolean;
+  ending?: EndingSummary;
+  completedMission?: CampaignMissionDef;
+  newAct?: 2 | 3 | 4 | 5;
+  revealedAnomalies: string[];
+  triggerIrisAurora?: boolean;
+} {
   const c = state.campaign;
-  if (!c || !c.pendingChoiceMissionId) return { ok: false };
+  if (!c || !c.pendingChoiceMissionId) return { ok: false, revealedAnomalies: [] };
   const mission = MISSION_MAP[c.pendingChoiceMissionId];
-  if (!mission || !mission.choices) return { ok: false };
+  if (!mission || !mission.choices) return { ok: false, revealedAnomalies: [] };
   const choice = mission.choices.find((ch) => ch.id === choiceId);
-  if (!choice) return { ok: false };
-  if (choice.requiresEndingC && !canUnlockEndingC(state)) return { ok: false };
+  if (!choice) return { ok: false, revealedAnomalies: [] };
+  if (choice.requiresEndingC && !canUnlockEndingC(state)) return { ok: false, revealedAnomalies: [] };
 
   c.missionChoices[mission.id] = choice.id;
   c.pendingChoiceMissionId = null;
 
   if (choice.creditsDelta) {
-    state.credits += choice.creditsDelta;
+    const prev = state.credits;
+    state.credits = Math.max(0, state.credits + choice.creditsDelta);
     if (choice.creditsDelta > 0) state.stats.totalCreditsEarned += choice.creditsDelta;
+    else state.stats.totalCreditsSpent += Math.min(prev, -choice.creditsDelta);
   }
   if (choice.scienceDelta) {
     state.science += choice.scienceDelta;
@@ -330,10 +347,18 @@ export function resolveCampaignChoice(
       ok: true,
       completedMission: out.completedMission,
       ending: buildEndingSummary(state, choice.endingId),
+      revealedAnomalies: out.revealedAnomalies,
+      triggerIrisAurora: out.triggerIrisAurora,
     };
   }
 
-  return { ok: true, completedMission: out.completedMission, newAct: out.newAct };
+  return {
+    ok: true,
+    completedMission: out.completedMission,
+    newAct: out.newAct,
+    revealedAnomalies: out.revealedAnomalies,
+    triggerIrisAurora: out.triggerIrisAurora,
+  };
 }
 
 export function buildEndingSummary(state: GameState, endingId: EndingId): EndingSummary {
