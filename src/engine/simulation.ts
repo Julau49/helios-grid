@@ -297,6 +297,16 @@ export class HeliosSimulation {
       }
     }
 
+    // BUG-35 : purger les availableContracts expirés après offline et régénérer un tableau frais (sans pénaliser activeContracts)
+    this.state.availableContracts = this.state.availableContracts.filter(
+      (c) => c.expiresAtTick > this.state.tick && isContractAchievable(this.state, c.requirements)
+    );
+    if (this.state.availableContracts.length < 4) {
+      this.state.availableContracts.push(
+        ...generateContractBoard(this.state, this.rng, mods, 4 - this.state.availableContracts.length)
+      );
+    }
+
     const resourcesDelta = {} as Record<ResourceId, number>;
     for (const k of Object.keys(startRes) as ResourceId[]) {
       resourcesDelta[k] = Math.round(this.state.resources[k] - startRes[k]);
@@ -562,12 +572,22 @@ export class HeliosSimulation {
     return depositToDyson(this.state, resource, maxAmount);
   }
 
-  public startPrestige(modifier: GameState['planetModifier'], newSeed?: number): void {
+  public startPrestige(
+    modifier: GameState['planetModifier'],
+    newSeed?: number,
+    explicitEndingId?: EndingId
+  ): boolean {
+    // BUG-36 : exiger une fin explicitement choisie (jamais de fallback silencieux ?? 'beacon')
+    const chosenEnding = explicitEndingId ?? this.state.campaign?.chosenEnding;
+    if (!chosenEnding) {
+      return false;
+    }
+
     const prevId = getPlanetIdentity(this.state.seed);
     const prevEcho: PreviousColonyEcho = {
       planetName: prevId.codeName,
       sectorName: prevId.sectorName,
-      endingId: (this.state.campaign?.chosenEnding ?? 'beacon') as EndingId,
+      endingId: chosenEnding,
       cycles: this.state.cycle,
       peakMW: Math.round(this.state.peakProdMW ?? 0),
       avgHeat: Math.round((this.state.heatAccumSum ?? 0) / Math.max(1, this.state.heatAccumSamples ?? 1)),
@@ -576,9 +596,12 @@ export class HeliosSimulation {
     };
     const prevColonies = [...(this.state.previousColonies ?? []), prevEcho];
     const prevEndings = [...(this.state.endingsSeen ?? [])];
+    if (!prevEndings.includes(chosenEnding)) prevEndings.push(chosenEnding);
     const prevThemes = [...(this.state.unlockedThemes ?? ['apollo'])];
     const prevRelics = [...(this.state.relicsUnlocked ?? [])];
     const prevAch = [...(this.state.achievementsUnlocked ?? [])];
+    // BUG-34 : reporter masteryCompleted pour empêcher le snowball mc_relic_6 à tick: 1 !
+    const prevMastery = [...(this.state.masteryCompleted ?? [])];
 
     const nextPrestige = this.state.prestigeLevel + 1;
     const seed = newSeed ?? ((this.state.seed * 1664525 + 1013904223) >>> 0);
@@ -590,6 +613,7 @@ export class HeliosSimulation {
     this.state.unlockedThemes = prevThemes;
     this.state.relicsUnlocked = prevRelics;
     this.state.achievementsUnlocked = prevAch;
+    this.state.masteryCompleted = prevMastery;
     initCampaignState(this.state);
     ensureAnomaliesSeeded(this.state, this.tiles);
     this.powerRuntime = {
@@ -597,7 +621,6 @@ export class HeliosSimulation {
       blackoutRemainingSec: this.state.blackoutRemainingSec ?? 0,
     };
     const mods = computeModifiers(this.state);
-    // Filtrer d'éventuels contrats hérités d'anciennes sauvegardes demandant des ressources non débloquées
     this.state.availableContracts = this.state.availableContracts.filter((c) =>
       isContractAchievable(this.state, c.requirements)
     );
@@ -607,6 +630,7 @@ export class HeliosSimulation {
       );
     }
     this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 1, 0, 0, false);
+    return true;
   }
 
   public getHQTileId(): number {
@@ -796,17 +820,39 @@ function createNewGameState(
     lastSavedAtMs: Date.now(),
   };
 
-  // Placement groupé d'un Noyau Q.G. équatorial baigné de soleil matinal/après-midi
-  // glissant visiblement vers le premier crépuscule
-  const eqCandidates = tiles.filter(
-    (t) => Math.abs(t.normal[1]) < 0.34 && (t.biome === 'basalt_plateau' || t.biome === 'regolith')
-  );
+  // Placement groupé d'un Noyau Q.G. équatorial ensoleillé (BUG-33 : face diurne obligatoire sur tidally_locked !)
+  let eqCandidates: TileData[];
+  if (planetModifier === 'tidally_locked') {
+    const fixedSun = getSunDirection(0, 'tidally_locked');
+    const sunDotOf = (t: TileData) =>
+      t.normal[0] * fixedSun[0] + t.normal[1] * fixedSun[1] + t.normal[2] * fixedSun[2];
+    eqCandidates = tiles.filter((t) => {
+      const d = sunDotOf(t);
+      return d >= 0.45 && d <= 0.85 && (t.biome === 'basalt_plateau' || t.biome === 'regolith');
+    });
+    if (eqCandidates.length === 0) {
+      eqCandidates = tiles.filter((t) => {
+        const d = sunDotOf(t);
+        return d >= 0.45 && d <= 0.85;
+      });
+    }
+    if (eqCandidates.length === 0) {
+      eqCandidates = tiles.slice().sort((a, b) => sunDotOf(b) - sunDotOf(a)).slice(0, 6);
+    }
+  } else {
+    eqCandidates = tiles.filter(
+      (t) => Math.abs(t.normal[1]) < 0.34 && (t.biome === 'basalt_plateau' || t.biome === 'regolith')
+    );
+  }
   const anchor = eqCandidates.length > 0 ? eqCandidates[rng.int(0, eqCandidates.length - 1)] : tiles[0];
   const anchorLon = Math.atan2(anchor.normal[2], anchor.normal[0]);
   // Placer le soleil ~70 s avant le premier coucher de soleil (selon ticksPerCycle)
   const ticksBeforeSunset = Math.min(70, Math.round(ECONOMY_CONFIG.ticksPerCycle * 0.39));
   const radBeforeSunset = (ticksBeforeSunset / ECONOMY_CONFIG.ticksPerCycle) * Math.PI * 2;
-  state.sunAngle = (anchorLon + Math.PI / 2 - radBeforeSunset + Math.PI * 4) % (Math.PI * 2);
+  state.sunAngle =
+    planetModifier === 'tidally_locked'
+      ? 0.35
+      : (anchorLon + Math.PI / 2 - radBeforeSunset + Math.PI * 4) % (Math.PI * 2);
   state.hqTileId = anchor.id;
   state.hqStoredMWh = 8;
   state.firstDuskWarned = false;

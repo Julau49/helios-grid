@@ -37,21 +37,52 @@ export function generateContractBoard(
   state: GameState,
   rng: SeededRNG,
   mods: TechModifiers,
-  count = 4
+  count = 4,
+  excludeKeys?: Set<string>
 ): ActiveContract[] {
   const list: ActiveContract[] = [];
+  const usedKeys = new Set<string>(excludeKeys ? Array.from(excludeKeys) : []);
+  for (const c of state.availableContracts) usedKeys.add(`${c.faction}::${c.title}`);
+  for (const c of state.activeContracts) usedKeys.add(`${c.faction}::${c.title}`);
+
   const factionIds: FactionId[] = ['helios', 'aegis', 'vespera'];
   const ticksPerCycle = ECONOMY_CONFIG.ticksPerCycle;
 
   for (let i = 0; i < count; i++) {
-    const fid = factionIds[i % factionIds.length];
-    const fdef = FACTIONS_CONFIG.factions[fid];
-    const maxTier = getMaxTierForFaction(fid, state, mods);
-    const pool = fdef.templates.filter(
+    let fid: FactionId = factionIds[i % factionIds.length];
+    let fdef = FACTIONS_CONFIG.factions[fid];
+    let maxTier = getMaxTierForFaction(fid, state, mods);
+    let pool = fdef.templates.filter(
       (t) => t.tier <= maxTier && isContractAchievable(state, t.requirements)
     );
-    const fallbackPool = fdef.templates.filter((t) => t.tier === 1);
-    const chosen = rng.pick(pool.length > 0 ? pool : fallbackPool.length > 0 ? fallbackPool : fdef.templates);
+    let fallbackPool = fdef.templates.filter((t) => t.tier === 1);
+    let basePool = pool.length > 0 ? pool : fallbackPool.length > 0 ? fallbackPool : fdef.templates;
+    let uniquePool = basePool.filter((t) => !usedKeys.has(`${fid}::${t.title}`));
+
+    // Si cette faction n'a plus de modèle inédit, piocher chez une autre faction avant tout doublon
+    if (uniquePool.length === 0) {
+      let foundAlt = false;
+      for (const altFid of factionIds) {
+        if (altFid === fid) continue;
+        const altDef = FACTIONS_CONFIG.factions[altFid];
+        const altMax = getMaxTierForFaction(altFid, state, mods);
+        const altPool = altDef.templates.filter(
+          (t) => t.tier <= altMax && isContractAchievable(state, t.requirements) && !usedKeys.has(`${altFid}::${t.title}`)
+        );
+        if (altPool.length > 0) {
+          fid = altFid;
+          fdef = altDef;
+          maxTier = altMax;
+          uniquePool = altPool;
+          foundAlt = true;
+          break;
+        }
+      }
+      if (!foundAlt) break; // aucun contrat inédit restant : ne jamais émettre de doublon
+    }
+
+    const chosen = rng.pick(uniquePool);
+    usedKeys.add(`${fid}::${chosen.title}`);
 
     const factionMult =
       fid === 'helios'

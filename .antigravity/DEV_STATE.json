@@ -1,27 +1,18 @@
 {
   "project": "helios-grid",
-  "spec_version": "4.0-studio-hardening",
+  "spec_version": "5.0-diorama-hardening",
   "github_repo": "Julau49/helios-grid",
   "pages_url": "https://julau49.github.io/helios-grid/",
-  "current_phase": 4,
-  "current_phase": 6,
-  "current_step": "v4.0-released",
-  "last_verified_commit": "e841300",
+  "current_phase": 2,
+  "current_step": "H2.5",
+  "last_verified_commit": "9ee813e",
   "last_build_status": "PASS",
-  "completed_steps": ["v3.1-release", "H1.1", "H1.2a", "H1.2b", "H1.3a", "H1.3b", "H2.1", "H2.2a", "H2.2b", "H2.3a", "H2.3b", "H3.1", "H3.2", "H4.1", "H4.2", "H4.3", "H5.1", "H5.2", "H5.3", "H6.1", "H6.2"],
-  "next_step_instructions": "Release v4.0.0 déployée et vérifiée sur GitHub Pages.",
+  "completed_steps": ["v4.0-release", "H1-verified", "H2.1-2.3-verified", "H2.4"],
+  "next_step_instructions": "H2.5 : verrous anti-skip (1 Ere = 1 Acte), climax dynamiques, reequilibrage multi-heures et tests BAL-01..04.",
   "verified_files": [
-    "UX_BREATHING_AND_MISSION_CLARITY.md",
-    "src/data/campaign_missions.json",
-    "src/ui/CampaignJournalModal.tsx",
-    "src/ui/TopTelemetryBar.tsx",
-    "src/ui/TopContextSlot.tsx",
-    "src/ui/TileInspectorSheet.tsx",
-    "src/ui/EventBanner.tsx",
-    "src/render/CameraRig.ts",
-    "src/render/PlanetMesh.ts",
-    "src/engine/mission_guidance.ts",
-    "src/store/useGameStore.ts",
-    "tests/mission_clarity.test.ts"
+    "HARDENING_V5_DIORAMA_AND_BALANCE.md",
+    "src/engine/simulation.ts",
+    "src/engine/contract_engine.ts",
+    "tests/hardening_v5.test.ts"
   ]
 }

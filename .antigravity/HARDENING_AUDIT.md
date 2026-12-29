@@ -1,36 +1,52 @@
-# HARDENING AUDIT v4.0 — HELIOS GRID (`BUG-01` à `BUG-32`)
+# HARDENING AUDIT v5.0 — HELIOS GRID (`BUG-01..38`, `BAL-01..04`, `ART-01..06`)
 
-| ID | Phase | Statut | Fichier(s) & lignes modifiées | Résumé du diff | Test / Vérification |
+| ID | Phase | Statut | Fichier(s) & lignes | Résumé du diff | Preuve de test / vérif |
 |---|---|---|---|---|---|
-| BUG-01 | H1.1 | FIXED | `src/engine/power_grid.ts:46,456-481` | `batteryNightMult` (`rel_zero_capacitor`) transmis à `distributeBatteryStorage` (zéro clipping) | `tests/hardening_v4.test.ts` (BUG-01) |
-| BUG-02 | H1.1 | FIXED | `src/engine/power_grid.ts:189-374` | Partition BFS en vraies composantes connexes isolées (Dijkstra, batteries, cogen, charge/décharge) | `tests/hardening_v4.test.ts` (BUG-02) |
-| BUG-03 | H1.1 | FIXED | `src/engine/power_grid.ts:11,303-321,419-443` | `smartLoadShed` déclenche blackout uniquement si Tier 1 en défaut ; `TICK_HOUR_SCALE = 1/30` unifié | `tests/hardening_v4.test.ts` (BUG-03) |
-| BUG-04 | H1.1 | FIXED | `src/engine/power_grid.ts:335-338,383-408` | `compIsCharging`/`compIsDischarging` calculés avant mutation + Q.G. inclus dans `isBatFlag`/`flowKind` | `tests/hardening_v4.test.ts` (BUG-04) |
-| BUG-05 | H1.2 | FIXED | `src/engine/production_engine.ts:22-71,182-194`, `src/engine/simulation.ts:154-174` | `allocateTokamakFuel` partagé D₂/He³, facteur `levelOutputMult` | `tests/hardening_v4.test.ts` (BUG-05) |
-| BUG-06 | H1.2 | FIXED | `src/engine/production_engine.ts:195-218`, `src/engine/simulation.ts:670-677` | `telemetry_lab` dégradé à 25 % sans `micro` + message `diagnoseBuilding` | `tests/hardening_v4.test.ts` (BUG-06) |
-| BUG-07 | H1.2 | FIXED | `src/engine/tech_engine.ts:2,237-285` | `getRepairCost` inclut `rel_alloy_stamp`, `getUpgradeCost` accepte `state`/`mods` | `tests/hardening_v4.test.ts` (BUG-07) |
-| BUG-08 | H1.2 | FIXED | `src/engine/production_engine.ts:73-145,253-279`, `src/engine/power_grid.ts:173-192` | Tri déterministe, drones (`integMult`/`heatMult`/coût ₡), Tokamak à sec 0.2x usure, demande proportionnelle `max(0.2, inputRatio)` | `tests/hardening_v4.test.ts` (BUG-08) |
-| BUG-09 | H1.3 | FIXED | `src/engine/thermal_engine.ts:25-120`, `src/data/economy_config.json`, `src/data/buildings.json` | RL-06 `heatMult`, Tour Cryo 0 MW = 0 froid, division sur tuiles bâties, `globalAmbientDecay` actif, calibration surchauffe cluster | `tests/hardening_v4.test.ts` (BUG-09) |
-| BUG-10 | H1.3 | FIXED | `src/data/economy_config.json`, `src/data/buildings.json`, `src/engine/power_grid.ts:216-220`, `src/engine/production_engine.ts:157,231-233`, `src/engine/types.ts` | `ticksPerCycle=180`, Ère 2 `10` cycles, `storm_condenser` `he3=0.0015` (×4 tempête), `hv_pylon` `0.032`→`0.015` après `hv_cabling` | `tests/hardening_v4.test.ts` (BUG-10) |
-| BUG-11 | H2.1 | FIXED | `src/engine/market_engine.ts:40-44,86-187`, `src/engine/simulation.ts:176,483-496` | Taxe D₂ dès `qty>=10`, surcoût réel si D₂=0, `launch_pad` alimenté, RL-07 unique dans `sellResource` (`applyAutoSell`), `satPenalty` lissé | `tests/hardening_v4.test.ts` (BUG-11) |
-| BUG-12 | H2.1 | FIXED | `src/engine/dyson_engine.ts:10-128`, `src/engine/simulation.ts:538-544` | RL-10 dans `getDysonStageCost`, retrait `*0.5` sur `minSurplusMW`, `depositToDyson` incrémental, blocage blackout, noms FR | `tests/hardening_v4.test.ts` (BUG-12) |
-| BUG-13 | H2.2 | FIXED | `src/engine/campaign_engine.ts:4,132-136,193-204,274-335` | `survive_night_no_blackout` corrigé, `resolveCampaignChoice` propage `revealedAnomalies`/`triggerIrisAurora`, éclipse `90s`, `targetAnomalyId` vérifié | `tests/hardening_v4.test.ts` (BUG-13) |
-| BUG-14 | H2.2 | FIXED | `src/engine/anomaly_engine.ts:114-119`, `src/data/campaign_missions.json`, `src/engine/narrative_types.ts:65`, `src/data/dilemmas.json`, `tests/mission_clarity.test.ts` | `totalCreditsSpent` anomalies, typos `m_1_06`/`m_2_04`/`m_2_05` (`°C`), Fin C discrète, `uiTarget: mission_choice`, `%` dans `dilemmas.json` | `tests/hardening_v4.test.ts` (BUG-14) + `tests/mission_clarity.test.ts` |
-| BUG-15 | H2.3 | FIXED | `src/engine/simulation.ts:144-156,796-805`, `src/engine/types.ts:156` | `sunAngle` relatif (fin saut tick 1), ~70s avant 1er coucher, `nightBlackoutsCount` suivi par nuit | `tests/hardening_v4.test.ts` (BUG-15) |
-| BUG-16 | H2.3 | FIXED | `src/engine/simulation.ts:253-286,808-830,854-872` | Fin double récompense onboarding, prêts hors-ligne exacts (`actual`), `starterBuildings` sur `preferredBiome` | `tests/hardening_v4.test.ts` (BUG-16) |
-| BUG-17 | H2.3 | FIXED | `src/engine/simulation.ts:365-450,584-592,684,739,842` | 3e relais laser préserve paire 1-2, fin double init prestige, upgrade sans réparation gratuite, demolish `upgradeCostMult`, `reqNoBlackout`, `°C` | `tests/hardening_v4.test.ts` (BUG-17) |
-| BUG-18 | H3.1 | FIXED | `scripts/simulate_economy.ts:1-405`, `docs/BALANCE_REPORT.md` | Simulation 100 % réelle (`sim.tick()` sans raccourci), bots honnêtes (`depositDyson`, `cryo_tower` 65°C/45%, `aggressive` vs `prudent`, priorité Si), vrai `exitCode=1` si softlock, médiane+P10/P90 | `SIM_RUNS=3 npx tsx scripts/simulate_economy.ts` (9/9 Dyson, 0/9 softlock, 22/22 blds, 8/8 res, 44.66s) |
-| BUG-19 | H4.1 | FIXED | `src/render/BuildingFactory.ts:212-238,379-443` | `accentMesh`/`animMesh` lumineux en `MeshBasicMaterial` (vraie extinction blackout, brownout flicker, dégâts) | `tests/hardening_v4.test.ts` (BUG-19) |
-| BUG-20 | H4.1 | FIXED | `src/render/BuildingFactory.ts:121-130,368-371,460-467` | `gridMat.emissiveIntensity` modulé selon nuit moyenne + `0` en blackout (safe iOS) | `tests/shader_safety.test.ts` + build |
-| BUG-21 | H4.1 | FIXED | `src/render/BuildingFactory.ts:9,185,303-313,469-475` | `rebuildAllStatic` préserve `aoMesh`/`levelRingMesh` pendant construction + capacité `724` | `tests/hardening_v4.test.ts` (BUG-19) + build |
-| BUG-22 | H4.1 | FIXED | `src/render/BuildingFactory.ts:398-445,477-527`, `src/render/buildings/IndustryModels.ts:168`, `src/render/buildings/EnergyModels.ts:9` | `lvlHeight` sur `animMesh`/`elevY`, base locale `(east,normal,north)`, `spinDrum`, `plumeMesh` 15 Hz, `.dispose()` complet | `tests/shader_safety.test.ts` + build |
-| BUG-23 | H4.2 | FIXED | `src/render/AtmosphereMesh.ts:15,51-69,165-193` | Halo Rayleigh en cloche (`outerFade * innerFade`), `dt` exponentiel `1-exp(-k*dt)` (60/120 Hz) | `tests/shader_safety.test.ts` + build |
-| BUG-24 | H4.2 | FIXED | `src/render/SceneManager.ts:102-128`, `src/render/PlanetMesh.ts:118-125` | Halo solaire additif OLED sans bloom sur iOS (`bloomMode==='direct'`), `vCenterNormal.y` anti-couture polaire | `tests/shader_safety.test.ts` + build |
-| BUG-25 | H4.3 | FIXED | `src/render/PowerConduitSystem.ts:5-6,133-143,189-203` | Arche orthogonale stable si `norme(a+b)<0.15`, teinte `nodeMat` brownout, `nodeMesh.dispose()` | `tests/shader_safety.test.ts` + build |
-| BUG-26 | H4.3 | FIXED | `src/render/CameraRig.ts:54-62,143-147,183-186,254-325` | Vélocité flick par vrai `dt` clampé, flag `justPinched` (no jump/tap), `offsetRatioY`, `clearViewOffset()` | `tests/shader_safety.test.ts` + build |
-| BUG-27 | H5.1 | FIXED | `src/index.css:3-185`, `src/ui/TopTelemetryBar.tsx` | Variables `--hg-*` / `--hg-amber-rgb` / `--hg-ivory-rgb` dans tous les panneaux (4 thèmes actifs) | `tests/shader_safety.test.ts` + build |
-| BUG-28 | H5.1 | FIXED | `src/ui/TopTelemetryBar.tsx:30-75,113-186` | `useRollingTextRef` via `ref.current.textContent` (0 re-render React 60 Hz), KPI compacts, tactile `30–40×36px` | `tests/shader_safety.test.ts` + build |
-| BUG-29 | H5.2 | FIXED | `src/ui/TileInspectorSheet.tsx:63-81,132-242` | `useEffect` `[selectedTileId]` seul, thèmes `--hg-*`, `°C`, boutons `40×40px`, prérequis `Extr. Prof.`, événement `helios:sheet-expanded` | `tests/shader_safety.test.ts` + build |
-| BUG-30 | H5.2 | FIXED | `src/ui/TopContextSlot.tsx:76-87,108-181,196-398` | `createPortal(..., document.body)`, multi-objectifs pilule, `--hg-*`, boutons `>= 36px`, `uiTarget: 'mission_choice'` | `tests/shader_safety.test.ts` + build |
-| BUG-31 | H5.3 | FIXED | `src/store/useGameStore.ts`, `src/ui/DysonModal.tsx`, `src/App.tsx:287-302,566` | Erreurs exactes `upgrade()`, timers/resets complets, mode chaîne sans fiche, `saveGameState` `setTheme`, teinte cargo thème, `revealedAnomalies`/`triggerIrisAurora`, `DysonModal` dépôt progressif & `minSurplusMW` exact, `helios:sheet-expanded` | `tests/hardening_v4.test.ts` + `tests/mission_clarity.test.ts` + build |
-| BUG-32 | H6.1 | FIXED | `package.json`, `package-lock.json`, `index.html`, `src/ui/ContractsModal.tsx`, `README.md` | Version `4.0.0`, fond `#090C10`/`#EAE4D3`, retrait `lucide-react` inutilisé (`npm uninstall`), derniers `°K`→`%` dans `ContractsModal`, icônes PWA 192/512 vérifiées | `typecheck && test && sim:balance && build` |
+| BUG-01 | H1.1 | ALREADY_FIXED + TESTED | `src/engine/power_grid.ts` (v4) | RL-02 `batteryNightMult` dans `distributeBatteryStorage` | `tests/hardening_v4.test.ts` (BUG-01) |
+| BUG-02 | H1.1 | ALREADY_FIXED + TESTED | `src/engine/power_grid.ts` (v4) | Vraies composantes connexes BFS/DFS isolées | `tests/hardening_v4.test.ts` (BUG-02) |
+| BUG-03 | H1.1 | ALREADY_FIXED + TESTED | `src/engine/power_grid.ts` (v4) | `smartLoadShed` Tier 1 + blackout recharge `1/30` | `tests/hardening_v4.test.ts` (BUG-03) |
+| BUG-04 | H1.1 | ALREADY_FIXED + TESTED | `src/engine/power_grid.ts` (v4) | Orientation batterie avant mutation + Q.G. inclus | `tests/hardening_v4.test.ts` (BUG-04) |
+| BUG-05 | H1.2 | ALREADY_FIXED + TESTED | `src/engine/production_engine.ts` (v4) | Réservation carburant Tokamak `d2`/`he3` + niveau | `tests/hardening_v4.test.ts` (BUG-05) |
+| BUG-06 | H1.2 | ALREADY_FIXED + TESTED | `src/engine/production_engine.ts`, `simulation.ts` (v4) | Anti-softlock `telemetry_lab` 25 % sans `micro` | `tests/hardening_v4.test.ts` (BUG-06) |
+| BUG-07 | H1.2 | ALREADY_FIXED + TESTED | `src/engine/tech_engine.ts` (v4) | RL-09 `repairMult` + `getUpgradeCost` mods | `tests/hardening_v4.test.ts` (BUG-07) |
+| BUG-08 | H1.2 | ALREADY_FIXED + TESTED | `src/engine/production_engine.ts`, `power_grid.ts` (v4) | Drones (`integMult`/`heatMult`/coût `₡`), Tokamak à sec, demande prop., ordre | `tests/hardening_v4.test.ts` (BUG-08) |
+| BUG-09 | H1.3 | ALREADY_FIXED + TESTED | `src/engine/thermal_engine.ts` (v4) | RL-06 `heatMult`, Tour Cryo 0 MW = 0 froid, tuiles bâties, calibration thermique | `tests/hardening_v4.test.ts` (BUG-09) |
+| BUG-10 | H1.3 | ALREADY_FIXED + TESTED | `src/data/economy_config.json`, `buildings.json` (v4) | `ticksPerCycle=180`, `storm_condenser`, `hv_pylon` vs `hv_cabling`, revenu passif | `tests/hardening_v4.test.ts` (BUG-10) |
+| BUG-11 | H2.1 | ALREADY_FIXED + TESTED | `src/engine/market_engine.ts` (v4) | Taxe `d2` dès `qty>=10`, surcoût D₂, `launch_pad` alimenté, RL-07 unique, saturation | `tests/hardening_v4.test.ts` (BUG-11) |
+| BUG-12 | H2.1 | ALREADY_FIXED + TESTED | `src/engine/dyson_engine.ts` (v4) | RL-10 Dyson, retrait `*0.5`, `depositToDyson`, blocage blackout, noms FR | `tests/hardening_v4.test.ts` (BUG-12) |
+| BUG-13 | H2.2 | ALREADY_FIXED + TESTED | `src/engine/campaign_engine.ts` (v4) | `survive_night_no_blackout`, `revealedAnomalies`/`triggerIrisAurora`, éclipse 90s, `targetAnomalyId` | `tests/hardening_v4.test.ts` (BUG-13) |
+| BUG-14 | H2.2 | ALREADY_FIXED + TESTED | `src/engine/anomaly_engine.ts`, `campaign_missions.json` (v4) | `totalCreditsSpent` anomalies, typos/cohérence missions, Fin C secrète, `°C`/`%` | `tests/hardening_v4.test.ts` (BUG-14) |
+| BUG-15 | H2.3 | ALREADY_FIXED + TESTED | `src/engine/simulation.ts` (v4) | `sunAngle` relatif ~70s avant 1er coucher | `tests/hardening_v4.test.ts` (BUG-15) |
+| BUG-16 | H2.3 | ALREADY_FIXED + TESTED | `src/engine/simulation.ts` (v4) | Fin double prime Acte I, prêts hors-ligne exacts, `starterBuildings` par biome | `tests/hardening_v4.test.ts` (BUG-16) |
+| BUG-17 | H2.3 | ALREADY_FIXED + TESTED | `src/engine/simulation.ts` (v4) | Relais Laser maillage, prestige sans double init, upgrade sans réparation, demolish `upgradeCostMult`, `reqNoBlackout` | `tests/hardening_v4.test.ts` (BUG-17) |
+| BUG-18 | H3.1 | TODO | - | Simulateur Monte-Carlo fidèle avec vraie campagne (`BAL-01..03`) | - |
+| BUG-19 | H4.4 | TODO | - | `MeshBasicMaterial` accents/anim (blackout/brownout/dégâts) | - |
+| BUG-20 | H4.4 | TODO | - | `gridMat` fenêtres nuit uniquement, éteint en blackout | - |
+| BUG-21 | H4.4 | TODO | - | `aoMesh` & `levelRingMesh` (`724`) découplés de construction | - |
+| BUG-22 | H4.4 | TODO | - | `lvlHeight`/`elevY`, `tiltSun` base locale, `plumeMesh`, `spinDrum`, `.dispose()` | - |
+| BUG-23 | H4.2 | TODO | - | Halo Rayleigh doux + `dt` exponentiel `AtmosphereMesh.update` | - |
+| BUG-24 | H4.1/H4.2 | TODO | - | Halo solaire OLED iOS sans HalfFloat + `vCenterNormal.y` polaire | - |
+| BUG-25 | H4.5 | TODO | - | Arcs laser antipodaux stables, conduits aqua-miel doux, `nodeMat` brownout, `.dispose()` | - |
+| BUG-26 | H4.5 | TODO | - | Vélocité flick vrai `dt`, `justPinched`, `offsetRatioY`, `clearViewOffset()` | - |
+| BUG-27 | H5.1 | TODO | - | Thèmes CSS `--hg-*` + palette Indigo doux & Crème | - |
+| BUG-28 | H5.1 | TODO | - | Tactile `>= 36px`, KPI compacts, `useRollingTextRef` DOM ref | - |
+| BUG-29 | H5.2 | TODO | - | `TileInspectorSheet` `[selectedTileId]` seul, thèmes, `°C`, `Extr. Prof.`, `offsetRatioY` | - |
+| BUG-30 | H5.2 | TODO | - | `TopContextSlot` `createPortal`, multi-objectifs, thèmes, `mission_choice` | - |
+| BUG-31 | H5.3 | TODO | - | `useGameStore` erreurs exactes, resets complets, mode chaîne, `saveGameState`, `DysonModal` | - |
+| BUG-32 | H6.1 | TODO | - | Version `5.0.0`, `index.html` indigo/crème, nettoyage dépendances, icônes PWA, audit final | - |
+| BUG-33 | H2.4 | FIXED | `src/engine/simulation.ts:816-845` | Spawn `tidally_locked` exclusivement sur la face ensoleillée (`dot 0.45..0.85`) | `tests/hardening_v5.test.ts` (BUG-33, 20 seeds >40 MW) |
+| BUG-34 | H2.4 | FIXED | `src/engine/simulation.ts:588-602` | Report `masteryCompleted` au Prestige (bloque `mc_relic_6` à `tick: 1`) | `tests/hardening_v5.test.ts` (BUG-34) |
+| BUG-35 | H2.4 | FIXED | `src/engine/simulation.ts:282-292`, `src/engine/contract_engine.ts:44-84` | Purge/regénération `availableContracts` expirés après offline + zéro doublon `(faction, title)` | `tests/hardening_v5.test.ts` (BUG-35) |
+| BUG-36 | H2.4 | FIXED | `src/engine/simulation.ts:563-595` | `startPrestige` exige fin explicite + enregistre toujours dans `endingsSeen` | `tests/hardening_v5.test.ts` (BUG-36) |
+| BUG-37 | H2.5 | TODO | - | Recalibrage global anti-fin en 25 min (`THALASSA-I`) | - |
+| BUG-38 | H2.4 | FIXED | `tests/hardening_v5.test.ts:1-79` | Tests de régression sauvegarde réelle Prestige 1 (`BUG-33..36`) | `tests/hardening_v5.test.ts` (4/4 PASS) |
+| BAL-01 | H2.5 | TODO | - | Verrou strict `1 Ère = 1 Acte` (zéro saut Ère 2 → Ère 4) | - |
+| BAL-02 | H2.5 | TODO | - | Climax dynamiques (`m_2_09`, `m_3_09`, `m_4_07`) déclenchés uniquement à l'entrée en mission | - |
+| BAL-03 | H2.5 | TODO | - | Courbe progression multi-heures (`tech_tree`, `buildings`, `economy_config`, `campaign_missions`) | - |
+| BAL-04 | H2.5 | TODO | - | Tests unitaires anti-skip & anti-25-min | - |
+| ART-01 | H4.1 | TODO | - | Ciel indigo velouté `#0F1D3A`, éclairage doux & textures gouache/céramique | - |
+| ART-02 | H4.2 | TODO | - | Biomes pastel-vibrants (dunes ocre, lagons azur, corail, neige nacrée, émeraude, lavande) + biseaux lumineux | - |
+| ART-03 | H4.2 | TODO | - | Halo atmosphérique azur rayonnant + **nuages blancs cotonneux 3D (`InstancedMesh`)** | - |
+| ART-04 | H4.3 | TODO | - | Décors miniatures arrondis (arbres, dunes, cristaux, icebergs, bassins) + planeurs/oiseaux | - |
+| ART-05 | H4.4 | TODO | - | Maquettes céramique crème / sarcelle / corail terracotta / sauge / laiton + ombres indigo + Ascenseur élégant | - |
+| ART-06 | H4.5 | TODO | - | Dézoom fort caméra (défaut `19.5` adaptatif portrait, `min 9.8`, `max 38.0`, `title 18.5`, `tour 25.0`) | - |
