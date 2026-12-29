@@ -203,12 +203,13 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     // 15 (HQ) + 340 (1 Tokamak) — jamais 15 + 680 !
     expect(snap.totalProductionMW).toBeCloseTo(15 + def.powerProdMW, 1);
 
-    // NV.3 consomme levelOutputMult (3.3x) D2
+    // NV.3 consomme levelOutputMult D2 exact défini dans buildings.json
+    const l3Mult = def.levelOutputMult[2];
     sim.state.buildings[n0].level = 3;
-    sim.state.resources.d2 = 0.08 * 3.3;
+    sim.state.resources.d2 = 0.08 * l3Mult;
     const allocL3 = allocateTokamakFuel(sim.state, false);
     expect(allocL3.grants.get(n0)).toBe(1);
-    expect(allocL3.fuelCost.get(n0)).toBeCloseTo(0.08 * 3.3, 4);
+    expect(allocL3.fuelCost.get(n0)).toBeCloseTo(0.08 * l3Mult, 4);
 
     // Mode He³ alternatif si D2 épuisé
     sim.state.unlockedTechs.push('doc_cryo_he3_fusion');
@@ -235,7 +236,7 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     sim.lastPower = snap;
     const rep = stepProduction(sim.state, sim.tiles, mods, snap, 1, false);
     expect(sim.state.buildings[n0].lastEfficiency).toBeCloseTo(0.25, 3);
-    expect(rep.sciencePerTick).toBeCloseTo(0.34 * 0.25, 3);
+    expect(rep.sciencePerTick).toBeCloseTo(BUILDING_MAP['telemetry_lab'].sciencePerTick! * 0.25, 3);
     expect(sim.diagnoseBuilding(n0).message).toContain('25 %');
   });
 
