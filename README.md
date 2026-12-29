@@ -12,7 +12,12 @@
 3. Choisir **Sur l'écran d'accueil** → **Ajouter**.
 4. Lancer l'icône **HELIOS GRID** : le jeu s'exécute en plein écran (`standalone`, gestion des *safe areas* iOS, sauvegarde automatique double slot avec migration transparente + hors-ligne jusqu'à 12 h).
 
-## Nouveautés majeures (v4.0 — Studio Hardening)
+## Nouveautés majeures (v5.0 — Diorama Peint & Doux, Anti-Skip & 38 Correctifs)
+- **Direction artistique « Diorama Peint & Doux »** : ciel indigo velouté (`#0F1D3A`), lumière crème chaude & remplissage ciel bleu, 6 biomes pastel-vibrants (dunes dorées, lagons azur, bassins corail fumants, neige nacrée, bosquets émeraude, crêtes lavande), arêtes translucides lumineuses, **nuages blancs cotonneux 3D**, 14 planeurs/oiseaux planants, maquettes céramique crème / sarcelle / terracotta / laiton et **dézoom caméra large** adaptatif mobile portrait.
+- **Courbe anti-skip `1 Ère = 1 Acte` & vrai rythme multi-heures** : aucune transition d'Ère possible sans achever le climax de l'Acte correspondant, événements climax réels déclenchés à l'entrée en mission, validation `firstNightSurvived` à l'aube, recalibrage `tech_tree.json` / `buildings.json` / `economy_config.json` / `campaign_missions.json` et simulation Monte-Carlo 100 % réelle jouant la campagne (Dyson 5/5 en 5,41 h, 0/9 softlock).
+- **Correctifs Prestige & sauvegarde** : départ `tidally_locked` exclusivement sur la face ensoleillée, report de `masteryCompleted` au Prestige, purge/déduplication des contrats après absence hors-ligne, choix explicite de fin avant transit Prestige et **HUD Indigo doux & Crème** sans `backdrop-filter`.
+
+## Hardening Studio (v4.0)
 - **Simulation physique & économique fiabilisée** : vraies composantes connexes électriques isolées, délestage intelligent Tier 1, gestion complète D₂/He³ des Tokamaks, thermodynamique réaliste (Tours Cryo actives uniquement alimentées), taxe orbitale D₂ proportionnelle, dépôt incrémental vers l'Anneau de Dyson, cycles de 180 s et 100 % des reliques branchées.
 - **Rendu 3D & tactile iOS durcis** : extinction réelle des bâtiments en blackout, hublots industriels jour/nuit, halo atmosphérique Rayleigh en cloche indépendant du taux de rafraîchissement, inertie caméra par vrai `dt`, anti-saut pinch, **4 thèmes HUD dynamiques** (`--hg-*`) et compteurs DOM sans re-render React.
 - **Qualité & vérifications** : simulateur Monte-Carlo 100 % réel (`sim.tick()` sans raccourci), suite de régression dédiée (`tests/hardening_v4.test.ts`), espace mobile aéré (`TopContextSlot` exclusif) et **44 missions guidées**.

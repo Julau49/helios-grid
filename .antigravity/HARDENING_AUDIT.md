@@ -33,7 +33,7 @@
 | BUG-29 | H5.2 | ALREADY_FIXED + TESTED | `src/ui/TileInspectorSheet.tsx` | `[selectedTileId]` seul, thèmes `--hg-*`, `°C`, `Extr. Prof.`, `offsetRatioY`, 0 hex sombre résiduel | Vérifié grep + build |
 | BUG-30 | H5.2 | ALREADY_FIXED + TESTED | `src/ui/TopContextSlot.tsx` | `createPortal`, multi-objectifs, thèmes `--hg-*`, `mission_choice`, 0 hex sombre résiduel | Vérifié grep + build |
 | BUG-31 | H5.3 | FIXED | `src/store/useGameStore.ts`, `src/ui/DysonModal.tsx` | Erreurs exactes, resets, mode chaîne, `saveGameState`, `THEME_ACCENT_HEX.apollo='#F4BE6B'`, choix de fin explicite avant Prestige (`BUG-36`) | Tests 10/10 (`56/56` PASS), build 4,62 s |
-| BUG-32 | H6.1 | TODO | - | Version `5.0.0`, `index.html` indigo/crème, nettoyage dépendances, icônes PWA, audit final | - |
+| BUG-32 | H6.1 | FIXED | `package.json`, `index.html`, `public/manifest.webmanifest`, `README.md`, `HARDENING_AUDIT.md` | Version `5.0.0`, `#0F1D3A`/`#F7F3EA` (`content="black"` préservé), icônes PWA OK, 48/48 IDs clos (`0 TODO`) | Tests 10/10 (`56/56` PASS), `typecheck` + `build` verts |
 | BUG-33 | H2.4 | FIXED | `src/engine/simulation.ts:816-845` | Spawn `tidally_locked` exclusivement sur la face ensoleillée (`dot 0.45..0.85`) | `tests/hardening_v5.test.ts` (BUG-33, 20 seeds >40 MW) |
 | BUG-34 | H2.4 | FIXED | `src/engine/simulation.ts:588-602` | Report `masteryCompleted` au Prestige (bloque `mc_relic_6` à `tick: 1`) | `tests/hardening_v5.test.ts` (BUG-34) |
 | BUG-35 | H2.4 | FIXED | `src/engine/simulation.ts:282-292`, `src/engine/contract_engine.ts:44-84` | Purge/regénération `availableContracts` expirés après offline + zéro doublon `(faction, title)` | `tests/hardening_v5.test.ts` (BUG-35) |
