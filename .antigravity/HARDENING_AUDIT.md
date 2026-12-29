@@ -24,7 +24,7 @@
 | BUG-20 | H4.4 | TODO | - | `gridMat` fenêtres nuit uniquement, éteint en blackout | - |
 | BUG-21 | H4.4 | TODO | - | `aoMesh` & `levelRingMesh` (`724`) découplés de construction | - |
 | BUG-22 | H4.4 | TODO | - | `lvlHeight`/`elevY`, `tiltSun` base locale, `plumeMesh`, `spinDrum`, `.dispose()` | - |
-| BUG-23 | H4.2 | TODO | - | Halo Rayleigh doux + `dt` exponentiel `AtmosphereMesh.update` | - |
+| BUG-23 | H4.2 | FIXED | `src/render/AtmosphereMesh.ts` | Halo Rayleigh doux + `dt` exponentiel `AtmosphereMesh.update` préservé | `tests/shader_safety.test.ts` + build 4,65 s |
 | BUG-24 | H4.1/H4.2 | FIXED | `src/render/SceneManager.ts`, `PlanetMesh.ts` | Halo solaire OLED iOS sans HalfFloat + `vCenterNormal.y` polaire préservés en style Diorama | `tests/shader_safety.test.ts` PASS |
 | BUG-25 | H4.5 | TODO | - | Arcs laser antipodaux stables, conduits aqua-miel doux, `nodeMat` brownout, `.dispose()` | - |
 | BUG-26 | H4.5 | TODO | - | Vélocité flick vrai `dt`, `justPinched`, `offsetRatioY`, `clearViewOffset()` | - |
@@ -45,8 +45,8 @@
 | BAL-03 | H2.5b/c | FIXED | `src/data/tech_tree.json`, `buildings.json`, `economy_config.json`, `campaign_missions.json` | Courbe multi-heures (`basePassiveCreditsPerCycle 20`, `eras` durcies, Dyson ×1.3, seuils missions Actes II–V) | `tests/hardening_v5.test.ts` (BAL-04) + `sim:balance` H3.1 |
 | BAL-04 | H2.5c | FIXED | `tests/hardening_v5.test.ts:85-145` | Tests unitaires anti-skip (2000 MW Acte I bloqué), climax uniques et 25 min (`era <= 2`, `dyson === 0`) | `tests/hardening_v5.test.ts` (6/6 PASS) |
 | ART-01 | H4.1 | FIXED | `src/render/ProceduralTextures.ts`, `src/render/SceneManager.ts` | Textures céramique/gouache, ciel indigo `#0F1D3A`, éclairage doux crème/azur, étoiles pastel & géante gazeuse peinte | Tests 10/10 (`56/56` PASS), build 6,23 s |
-| ART-02 | H4.2 | TODO | - | Biomes pastel-vibrants (dunes ocre, lagons azur, corail, neige nacrée, émeraude, lavande) + biseaux lumineux | - |
-| ART-03 | H4.2 | TODO | - | Halo atmosphérique azur rayonnant + **nuages blancs cotonneux 3D (`InstancedMesh`)** | - |
+| ART-02 | H4.2 | FIXED | `src/render/PlanetMesh.ts` | 6 biomes pastel-vibrants (sable doré, lagon azur, prune/corail, neige nacrée, émeraude, lavande), diffuse enveloppée, biseaux lumineux | `tests/shader_safety.test.ts` + build 4,65 s |
+| ART-03 | H4.2 | FIXED | `src/render/AtmosphereMesh.ts` | Halo Rayleigh azur éclatant + 22 grappes de nuages blancs cotonneux 3D (`InstancedMesh`) | `tests/shader_safety.test.ts` + build 4,65 s |
 | ART-04 | H4.3 | TODO | - | Décors miniatures arrondis (arbres, dunes, cristaux, icebergs, bassins) + planeurs/oiseaux | - |
 | ART-05 | H4.4 | TODO | - | Maquettes céramique crème / sarcelle / corail terracotta / sauge / laiton + ombres indigo + Ascenseur élégant | - |
 | ART-06 | H4.5 | TODO | - | Dézoom fort caméra (défaut `19.5` adaptatif portrait, `min 9.8`, `max 38.0`, `title 18.5`, `tour 25.0`) | - |

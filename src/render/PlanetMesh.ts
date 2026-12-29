@@ -125,23 +125,24 @@ export class PlanetMesh {
         }
 
         vec3 getBiomeColor(float bid, float m1, float m2) {
-          if (bid < 0.5) { // Régolithe Ferreux (Dune / Mars)
-            return mix(vec3(0.24, 0.125, 0.075), vec3(0.49, 0.285, 0.155), m1 * 0.65 + m2 * 0.35);
+          float b = m1 * 0.65 + m2 * 0.35;
+          if (bid < 0.5) { // Sable doré & abricot chaud (#E5B06B -> #C97E4B)
+            return mix(vec3(0.58, 0.25, 0.11), vec3(0.84, 0.52, 0.21), b);
           }
-          if (bid < 1.5) { // Cratère Silicium ardoise cristalline
-            return mix(vec3(0.085, 0.14, 0.22), vec3(0.24, 0.36, 0.49), m1 * 0.65 + m2 * 0.35);
+          if (bid < 1.5) { // Lagon azur & cristaux turquoise (#2D82C4 -> #68C7F0)
+            return mix(vec3(0.06, 0.28, 0.58), vec3(0.24, 0.62, 0.88), b);
           }
-          if (bid < 2.5) { // Faille Géothermique obsidienne sombre
-            return mix(vec3(0.045, 0.038, 0.038), vec3(0.16, 0.095, 0.075), m1);
+          if (bid < 2.5) { // Prune volcanique douce (#55426B)
+            return mix(vec3(0.11, 0.08, 0.19), vec3(0.22, 0.16, 0.32), m1);
           }
-          if (bid < 3.5) { // Calotte Cryo-Polaire bleutée maîtrisée
-            return mix(vec3(0.30, 0.48, 0.64), vec3(0.62, 0.74, 0.82), m1 * 0.72 + m2 * 0.28);
+          if (bid < 3.5) { // Neige nacrée & bleu poudré (#F2F8FE -> #8BD3F5)
+            return mix(vec3(0.38, 0.66, 0.88), vec3(0.84, 0.90, 0.96), m1 * 0.72 + m2 * 0.28);
           }
-          if (bid < 4.5) { // Plateau Basaltique acier sombre
-            return mix(vec3(0.075, 0.098, 0.138), vec3(0.165, 0.205, 0.27), m1 * 0.7 + m2 * 0.3);
+          if (bid < 4.5) { // Prairie mousse émeraude-sauge (#4E9E68 -> #7CC78A)
+            return mix(vec3(0.10, 0.34, 0.18), vec3(0.26, 0.58, 0.32), m1 * 0.7 + m2 * 0.3);
           }
-          // Pic Stratosphérique
-          return mix(vec3(0.16, 0.195, 0.25), vec3(0.35, 0.40, 0.47), m1 * 0.6 + m2 * 0.4);
+          // Crêtes lavande & sommets crème (#7486BA -> #F5E9E0)
+          return mix(vec3(0.22, 0.28, 0.52), vec3(0.80, 0.72, 0.68), m1 * 0.6 + m2 * 0.4);
         }
 
         vec3 heatGradient(float h) {
@@ -170,91 +171,93 @@ export class PlanetMesh {
           float roughTex = texture2D(uRoughMap, tileUv).r;
 
           vec3 Nbase = safeNorm(vNormal);
-          float bumpStrength = (vBiomeId > 2.5 && vBiomeId < 3.5) ? 0.32 : 0.58;
+          float bumpStrength = (vBiomeId > 2.5 && vBiomeId < 3.5) ? 0.16 : 0.28;
           vec3 N = perturbNormalAnalytic(Nbase, tileUv, bumpStrength);
           vec3 V = safeNorm(cameraPosition - vWorldPos);
           vec3 L = safeNorm(uSunDir);
           vec3 H = safeNorm(L + V);
 
           vec3 baseColor = getBiomeColor(vBiomeId, macroTex, surfaceTex);
-          baseColor *= (0.72 + surfaceTex * 0.54);
+          baseColor *= (0.84 + surfaceTex * 0.32);
 
-          float ao = vAo * (1.0 - smoothstep(0.82, 1.0, vEdgeFactor) * 0.42);
+          float ao = mix(0.62, 1.0, vAo) * (1.0 - smoothstep(0.84, 1.0, vEdgeFactor) * 0.18);
           float sunDotCenter = dot(safeNorm(vCenterNormal), L);
           float ndl = max(0.0, dot(N, L));
+          float wrappedNdl = ndl * 0.65 + 0.35;
           float ndv = max(0.001, dot(N, V));
-          float dayFactor = smoothstep(-0.20, 0.28, sunDotCenter);
-          float twilight = exp(-pow(sunDotCenter * 4.8, 2.0));
+          float dayFactor = smoothstep(-0.28, 0.36, sunDotCenter);
+          float twilight = exp(-pow(sunDotCenter * 3.8, 2.0));
 
-          float roughness = clamp(roughTex * (vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.42 : vBiomeId > 0.5 && vBiomeId < 1.5 ? 0.50 : 0.88), 0.22, 0.96);
-          float specPow = mix(64.0, 12.0, roughness);
-          float spec = pow(max(0.0001, dot(N, H)), specPow) * (1.0 - roughness * 0.82);
-          float fresnel = pow(max(0.0001, 1.0 - ndv), 4.0);
+          float roughness = clamp(roughTex * (vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.56 : vBiomeId > 0.5 && vBiomeId < 1.5 ? 0.40 : 0.85), 0.32, 0.96);
+          float specPow = mix(36.0, 10.0, roughness);
+          float spec = pow(max(0.0001, dot(N, H)), specPow) * (1.0 - roughness * 0.78);
+          float fresnel = pow(max(0.0001, 1.0 - ndv), 3.4);
 
-          // Nuit lisible façon ISS : remplissage stellaire bleu-ardoise #101D2E + rim crépusculaire chaud
-          vec3 skyAmbient = vec3(0.062, 0.114, 0.180) * ao;
-          vec3 sunDiffuse = baseColor * ndl * (0.15 + 0.88 * dayFactor) * ao;
-          vec3 sunWarmRim = vec3(0.98, 0.44, 0.14) * twilight * (0.36 + 0.48 * ndl) * ao;
-          vec3 spaceRim = vec3(0.14, 0.34, 0.56) * fresnel * (0.24 + 0.34 * dayFactor);
-          vec3 warmHorizon = vec3(0.95, 0.65, 0.35) * fresnel * twilight * 0.45;
+          // Ombres indigo veloutées + diffuse enveloppée façon gouache miniature
+          vec3 nightTint = vec3(0.16, 0.26, 0.48) * ao;
+          vec3 sunDiffuse = baseColor * wrappedNdl * (0.28 + 0.82 * dayFactor) * ao;
+          vec3 sunWarmRim = vec3(1.0, 0.66, 0.46) * twilight * (0.34 + 0.40 * ndl) * ao;
+          vec3 spaceRim = vec3(0.32, 0.74, 0.98) * fresnel * (0.34 + 0.40 * dayFactor);
+          vec3 warmHorizon = vec3(1.0, 0.76, 0.58) * fresnel * twilight * 0.42;
 
-          vec3 color = baseColor * skyAmbient * 2.15 + sunDiffuse + sunWarmRim + spaceRim + warmHorizon;
-          color += vec3(0.98, 0.90, 0.78) * spec * 0.30 * dayFactor;
+          vec3 color = baseColor * nightTint * 1.45 + sunDiffuse + sunWarmRim + spaceRim + warmHorizon;
+          color += vec3(1.0, 0.96, 0.88) * spec * 0.24 * dayFactor;
 
-          // Sub-surface scattering glacé contenu (cryo_pole)
+          // Reflet nacré sur la neige cryo_pole
           if (vBiomeId > 2.5 && vBiomeId < 3.5) {
-            float sss = pow(max(0.0001, dot(V, -L + N * 0.45)), 3.2) * 0.20 + twilight * 0.12;
-            color += vec3(0.18, 0.48, 0.74) * sss * ao;
+            float sss = pow(max(0.0001, dot(V, -L + N * 0.45)), 2.8) * 0.22 + twilight * 0.14;
+            color += vec3(0.46, 0.78, 0.98) * sss * ao;
           }
 
-          // Veines cristallines rapides (silicon_crater) via surfaceTex
+          // Reflets lagon azur sur silicon_crater
           if (vBiomeId > 0.5 && vBiomeId < 1.5) {
-            float vein = smoothstep(0.68, 0.88, surfaceTex);
-            color += vec3(0.16, 0.52, 0.85) * vein * (0.12 + 0.32 * spec + 0.16 * dayFactor);
+            float vein = smoothstep(0.62, 0.86, surfaceTex);
+            color += vec3(0.32, 0.76, 0.98) * vein * (0.14 + 0.28 * spec + 0.18 * dayFactor);
           }
 
-          // Fissures magmatiques animées rapides (geothermal_rift)
+          // Veines corail & miel lumineuses (geothermal_rift)
           if (vBiomeId > 1.5 && vBiomeId < 2.5) {
-            float f1 = sin(tileUv.x * 14.0 + macroTex * 6.0 + uTime * 0.4);
-            float f2 = cos(tileUv.y * 13.0 - surfaceTex * 5.0 - uTime * 0.3);
-            float crack = smoothstep(0.58, 0.86, f1 * f2);
-            float pulse = 0.80 + 0.20 * sin(uTime * 1.8 + vTileId * 1.3);
-            vec3 lavaCol = mix(vec3(1.0, 0.16, 0.0), vec3(1.65, 0.78, 0.12), smoothstep(0.74, 0.90, crack));
-            color += lavaCol * crack * pulse * (1.0 - smoothstep(0.78, 1.0, vEdgeFactor) * 0.5);
+            float f1 = sin(tileUv.x * 11.0 + macroTex * 5.0 + uTime * 0.35);
+            float f2 = cos(tileUv.y * 10.0 - surfaceTex * 4.5 - uTime * 0.28);
+            float crack = smoothstep(0.54, 0.84, f1 * f2);
+            float pulse = 0.82 + 0.18 * sin(uTime * 1.6 + vTileId * 1.3);
+            vec3 lavaCol = mix(vec3(1.0, 0.44, 0.24), vec3(1.25, 0.82, 0.36), smoothstep(0.72, 0.90, crack));
+            color += lavaCol * crack * pulse * (1.0 - smoothstep(0.78, 1.0, vEdgeFactor) * 0.45);
           }
 
-          // Activité nocturne industrielle (halo tungstène chaud + trace plasma sur tuiles bâties)
-          float nightFactor = smoothstep(0.18, -0.18, sunDotCenter);
+          // Villages nocturnes chaleureux miel & aqua sur les tuiles bâties
+          float nightFactor = smoothstep(0.20, -0.22, sunDotCenter);
           if (builtFlag > 0.5) {
-            float padGlow = smoothstep(0.45, 0.05, vEdgeFactor) * nightFactor;
-            color += vec3(0.12, 0.68, 0.88) * padGlow * 0.16;
-            color += vec3(0.95, 0.62, 0.24) * smoothstep(0.68, 0.9, vEdgeFactor) * (0.18 + 0.34 * nightFactor);
+            float padGlow = smoothstep(0.48, 0.06, vEdgeFactor) * nightFactor;
+            color += vec3(0.34, 0.82, 0.98) * padGlow * 0.18;
+            color += vec3(1.0, 0.78, 0.44) * smoothstep(0.66, 0.90, vEdgeFactor) * (0.20 + 0.36 * nightFactor);
           }
 
           // Lueur de surchauffe locale en mode standard
           if (uOverlayMode == 0 && heat > 0.52) {
-            color += vec3(1.35, 0.18, 0.05) * (heat - 0.52) * 0.75;
+            color += vec3(1.18, 0.32, 0.24) * (heat - 0.52) * 0.72;
           }
 
           // 4 Modes d'Overlay tactiques
           if (uOverlayMode == 1) {
-            color = mix(color * 0.22, heatGradient(heat), 0.84);
+            color = mix(color * 0.26, heatGradient(heat), 0.82);
           } else if (uOverlayMode == 2) {
             vec3 pCol = pEff < 0.05
-              ? vec3(0.12, 0.16, 0.22)
+              ? vec3(0.18, 0.25, 0.38)
               : pEff < 0.6
-                ? vec3(1.2, 0.28, 0.08)
+                ? vec3(1.12, 0.38, 0.26)
                 : pEff < 0.88
-                  ? vec3(1.05, 0.72, 0.06)
-                  : vec3(0.0, 1.0, 0.78);
-            color = mix(color * 0.22, pCol, 0.78);
+                  ? vec3(1.0, 0.78, 0.32)
+                  : vec3(0.22, 0.92, 0.68);
+            color = mix(color * 0.26, pCol, 0.76);
           } else if (uOverlayMode == 3) {
-            color = mix(getBiomeColor(vBiomeId, macroTex, 0.5) * 1.2, color, 0.25);
+            color = mix(getBiomeColor(vBiomeId, macroTex, 0.5) * 1.15, color, 0.28);
           }
 
-          // Liseré technique hexagonal très net entre tuiles
-          float gridLine = smoothstep(0.86, 0.985, vEdgeFactor);
-          color = mix(color, vec3(0.02, 0.035, 0.06), gridLine * 0.56);
+          // Arêtes facettées translucides & lumineuses (façon diorama de cristal/céramique)
+          float gridLine = smoothstep(0.84, 0.975, vEdgeFactor);
+          vec3 edgeTint = mix(vec3(0.62, 0.86, 0.98), vec3(0.98, 0.92, 0.82), dayFactor);
+          color = mix(color, edgeTint, gridLine * 0.30);
 
           // Surbrillance sélection / ciblage mission / portée / hover
           if (selectState > 0.85) {

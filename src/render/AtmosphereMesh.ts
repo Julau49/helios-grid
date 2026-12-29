@@ -1,11 +1,20 @@
 import * as THREE from 'three';
+import { mergeParts } from './buildings/EnergyModels';
 import { getProceduralTextures } from './ProceduralTextures';
 
+const _cUp = new THREE.Vector3(0, 1, 0);
+const _cNorm = new THREE.Vector3();
+const _cPos = new THREE.Vector3();
+const _cQuat = new THREE.Quaternion();
+const _cSpin = new THREE.Quaternion();
+const _cScale = new THREE.Vector3();
+const _cMat = new THREE.Matrix4();
+
 /**
- * Atmosphère cinématique ultra-rapide et 100 % anti-NaN (60 FPS garantis sur iPhone) :
- * 1. Diffusion Rayleigh + Mie contenue
- * 2. Nuages haute résolution pré-cuits (1 seul texture2D() au lieu de 16 noise3 par pixel !)
- * 3. Aurores boréales multi-rideaux légères et organiques
+ * Atmosphère Diorama peinte & douce (100 % anti-NaN, 60 FPS garantis sur iPhone) :
+ * 1. Halo atmosphérique azur Rayleigh en cloche éclatante (#5FD3FF -> #A8E8FF + pêche au crépuscule)
+ * 2. Voile nuageux doux + grappes de nuages blancs cotonneux 3D (InstancedMesh)
+ * 3. Aurores boréales pastel émeraude / lavande
  */
 export class AtmosphereMesh {
   public group: THREE.Group;
@@ -13,6 +22,9 @@ export class AtmosphereMesh {
   private cloudMat: THREE.ShaderMaterial;
   private auroraMat: THREE.ShaderMaterial;
   private cloudMesh: THREE.Mesh;
+  private cloudPuffMesh: THREE.InstancedMesh;
+  private cloudPuffMat: THREE.MeshStandardMaterial;
+  private cloudPuffGeo: THREE.BufferGeometry;
   private irisPulse = 0;
   private lastTimeSec = 0;
 
@@ -20,8 +32,8 @@ export class AtmosphereMesh {
     this.group = new THREE.Group();
     const atlas = getProceduralTextures();
 
-    // 1. Limbe atmosphérique Rayleigh + Mie fin et saturé
-    const atmoGeo = new THREE.SphereGeometry(planetRadius * 1.165, 44, 32);
+    // 1. Halo atmosphérique azur rayonnant (cloche douce, zéro coupure franche)
+    const atmoGeo = new THREE.SphereGeometry(planetRadius * 1.21, 44, 32);
     this.atmoMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       transparent: true,
@@ -63,15 +75,15 @@ export class AtmosphereMesh {
           float terminator = exp(-pow(sunDot * 4.2, 2.0));
           float mie = pow(max(0.0001, dot(-V, L)), 8.0) * 0.32;
 
-          vec3 nightCol = vec3(0.02, 0.06, 0.17);
-          vec3 dayCol = vec3(0.14, 0.56, 0.96);
-          vec3 sunsetCol = vec3(0.98, 0.42, 0.12);
+          vec3 nightCol = vec3(0.08, 0.20, 0.44);
+          vec3 dayCol = vec3(0.32, 0.78, 1.0);
+          vec3 sunsetCol = vec3(1.0, 0.68, 0.48);
           vec3 col = mix(nightCol, dayCol, day);
-          col = mix(col, sunsetCol, terminator * 0.62);
-          col += vec3(0.98, 0.62, 0.26) * mie;
+          col = mix(col, sunsetCol, terminator * 0.56);
+          col += vec3(0.95, 0.85, 0.72) * mie * 0.65;
 
-          float alpha = clamp(halo * (0.18 + day * 0.46 + mie * 0.18), 0.0, 0.72);
-          gl_FragColor = vec4(clamp(col * halo * 1.05, vec3(0.0), vec3(1.5)), alpha);
+          float alpha = clamp(halo * (0.28 + day * 0.56 + mie * 0.16), 0.0, 0.82);
+          gl_FragColor = vec4(clamp(col * halo * 1.18, vec3(0.0), vec3(1.5)), alpha);
         }
       `,
     });
@@ -110,27 +122,64 @@ export class AtmosphereMesh {
 
         void main() {
           vec4 c = texture2D(uCloudMap, vec2(vUv.x, vUv.y));
-          float alpha = c.a * (0.34 + uStormIntensity * 0.34);
+          float alpha = c.a * (0.20 + uStormIntensity * 0.28);
           vec3 N = vNormal / max(length(vNormal), 1e-5);
           vec3 L = uSunDir / max(length(uSunDir), 1e-5);
           float sunDot = dot(N, L);
-          float day = smoothstep(-0.22, 0.38, sunDot);
-          float twilight = exp(-pow(sunDot * 4.5, 2.0));
+          float day = smoothstep(-0.26, 0.40, sunDot);
+          float twilight = exp(-pow(sunDot * 4.0, 2.0));
 
-          vec3 col = mix(vec3(0.05, 0.09, 0.16), vec3(0.72, 0.78, 0.86), day);
-          col = mix(col, vec3(0.92, 0.48, 0.22), twilight * 0.46);
+          vec3 col = mix(vec3(0.28, 0.40, 0.64), vec3(0.96, 0.96, 0.94), day);
+          col = mix(col, vec3(1.0, 0.78, 0.66), twilight * 0.48);
 
           if (uStormIntensity > 0.2) {
             float flash = pow(max(0.0001, sin(uTime * 15.0 + vUv.x * 28.0) * cos(uTime * 11.0 + vUv.y * 19.0)), 16.0);
-            col += vec3(0.45, 1.15, 1.95) * flash * uStormIntensity;
+            col += vec3(0.55, 0.92, 1.35) * flash * uStormIntensity;
           }
 
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.6)), clamp(alpha, 0.0, 0.82));
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.4)), clamp(alpha, 0.0, 0.68));
         }
       `,
     });
     this.cloudMesh = new THREE.Mesh(cloudGeo, this.cloudMat);
     this.group.add(this.cloudMesh);
+
+    // 2b. ART-03 : Grappes de nuages blancs cotonneux 3D (InstancedMesh sculptural doux)
+    this.cloudPuffGeo = mergeParts([
+      new THREE.SphereGeometry(0.32, 10, 8).scale(1.25, 0.56, 1.0).translate(0, 0.04, 0),
+      new THREE.SphereGeometry(0.25, 10, 8).scale(1.15, 0.52, 0.95).translate(-0.26, -0.02, 0.06),
+      new THREE.SphereGeometry(0.24, 10, 8).scale(1.1, 0.5, 0.95).translate(0.27, -0.03, -0.05),
+      new THREE.SphereGeometry(0.19, 8, 6).scale(1.1, 0.48, 0.95).translate(0.06, 0.09, -0.14),
+    ]);
+    this.cloudPuffMat = new THREE.MeshStandardMaterial({
+      color: 0xfbf8f2,
+      emissive: new THREE.Color(0x3a5d96),
+      emissiveIntensity: 0.48,
+      roughness: 0.94,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const puffCount = 22;
+    this.cloudPuffMesh = new THREE.InstancedMesh(this.cloudPuffGeo, this.cloudPuffMat, puffCount);
+    this.cloudPuffMesh.frustumCulled = false;
+    for (let i = 0; i < puffCount; i++) {
+      const golden = i * 2.3999632;
+      const y = ((i / (puffCount - 1)) * 1.48 - 0.74) * 0.92;
+      const rXZ = Math.sqrt(Math.max(0.05, 1 - y * y));
+      _cNorm.set(Math.cos(golden) * rXZ, y, Math.sin(golden) * rXZ).normalize();
+      const alt = planetRadius * (1.105 + (i % 3) * 0.015);
+      _cPos.copy(_cNorm).multiplyScalar(alt);
+      _cQuat.setFromUnitVectors(_cUp, _cNorm);
+      _cSpin.setFromAxisAngle(_cUp, golden * 1.3);
+      _cQuat.multiply(_cSpin);
+      const sc = 0.78 + (i % 4) * 0.24;
+      _cScale.set(sc * 1.15, sc * 0.82, sc);
+      _cMat.compose(_cPos, _cQuat, _cScale);
+      this.cloudPuffMesh.setMatrixAt(i, _cMat);
+    }
+    this.cloudPuffMesh.instanceMatrix.needsUpdate = true;
+    this.group.add(this.cloudPuffMesh);
 
     // 3. Aurores boréales multi-rideaux légères
     const auroraGeo = new THREE.SphereGeometry(planetRadius * 1.125, 36, 24);
@@ -191,6 +240,7 @@ export class AtmosphereMesh {
     this.cloudMat.uniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
     this.cloudMat.uniforms.uTime.value = timeSec;
     this.cloudMesh.rotation.y = timeSec * 0.018;
+    this.cloudPuffMesh.rotation.y = timeSec * 0.014;
     const targetStorm = stormActive ? 0.85 : 0.0;
     const stormAlpha = 1 - Math.exp(-3.2 * frameDt);
     this.cloudMat.uniforms.uStormIntensity.value +=
@@ -208,8 +258,10 @@ export class AtmosphereMesh {
   }
 
   public dispose(): void {
+    this.cloudPuffGeo.dispose();
+    this.cloudPuffMat.dispose();
     for (const child of this.group.children) {
-      if (child instanceof THREE.Mesh) {
+      if (child instanceof THREE.Mesh && child !== this.cloudPuffMesh) {
         child.geometry.dispose();
         (child.material as THREE.Material).dispose();
       }
