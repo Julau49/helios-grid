@@ -308,20 +308,20 @@
   },
   {
     "id": "m_2_09", "act": 2, "order": 9, "code": "AC-II.09", "title": "Tempête de Classe X", "type": "climax", "speaker": "elena",
-    "briefing": "Pic de charge solaire annoncé. Monte à 260 MW et tiens 20 secondes sous 60 % de chaleur globale. Regarde où part l'excédent.",
+    "briefing": "Pic de charge solaire annoncé. Monte à 320 MW et tiens 30 secondes sous 60 % de chaleur globale. Regarde où part l'excédent.",
     "completionText": "On l'a tous vu sur l'oscillographe : 14 MW avalés droit par la croûte sud. Il y a un réseau enterré sous nos pieds.",
-    "actionLabel": "Tenir 260 MW sous 60 % chaleur (20 s)",
+    "actionLabel": "Tenir 320 MW sous 60 % chaleur (30 s)",
     "howToSteps": [
-      "Augmente ta production solaire ou géothermique jusqu'à 260 MW.",
+      "Augmente ta production solaire ou géothermique jusqu'à 320 MW.",
       "Ajoute une Tour Cryo si la chaleur globale approche de 60 %.",
-      "Maintiens ces deux valeurs simultanément pendant 20 secondes."
+      "Maintiens ces deux valeurs simultanément pendant 30 secondes."
     ],
     "whyItMatters": "Clôt l'Acte II, débloque l'Acte III (les pôles & la fusion) et attribue le Condensateur de Zéro.",
     "hintContext": { "buildingTypeId": "solar_panel", "uiTarget": "tile" },
     "objectives": [
-      { "kind": "power_MW", "target": 260, "label": "Production (MW)" },
+      { "kind": "power_MW", "target": 320, "label": "Production (MW)" },
       { "kind": "max_heat_below", "target": 60, "label": "Chaleur globale < 60 %" },
-      { "kind": "sustain_ticks", "target": 20, "label": "Maintien stable (s)" }
+      { "kind": "sustain_ticks", "target": 30, "label": "Maintien stable (s)" }
     ],
     "rewards": { "credits": 1250, "science": 90, "unlockLoreId": "lore_act2_climax", "unlockRelicId": "rel_zero_capacitor", "trustDelta": { "elena": 6, "kaelen": 6 } }
   },
@@ -461,10 +461,10 @@
     "rewards": { "credits": 1800, "science": 110, "trustDelta": { "elena": 5 } }
   },
   {
-    "id": "m_3_08", "act": 3, "order": 8, "code": "AC-III.08", "title": "Atteindre 10 Technologies", "type": "story", "speaker": "kaelen",
-    "briefing": "Valide 10 technologies au total. I.R.I.S. réclame des modèles thermiques précis avant de livrer ses journaux complets.",
+    "id": "m_3_08", "act": 3, "order": 8, "code": "AC-III.08", "title": "Atteindre 12 Technologies", "type": "story", "speaker": "kaelen",
+    "briefing": "Valide 12 technologies au total. I.R.I.S. réclame des modèles thermiques précis avant de livrer ses journaux complets.",
     "completionText": "Les archives défilent sans erreur CRC. Helios-Zero n'a pas échoué : ils ont coupé le courant exprès.",
-    "actionLabel": "Débloquer 10 technologies au total",
+    "actionLabel": "Débloquer 12 technologies au total",
     "howToSteps": [
       "Ouvre l'arbre Tech depuis la barre du bas.",
       "Privilégie les nœuds Thermo, Énergie ou Logistique abordables.",
@@ -472,26 +472,26 @@
     ],
     "whyItMatters": "Ouvre l'accès aux lignes supraconductrices et aux bâtiments Tier III de l'Acte IV.",
     "hintContext": { "uiTarget": "tech" },
-    "objectives": [{ "kind": "tech_unlock", "target": 10, "label": "Technologies débloquées" }],
+    "objectives": [{ "kind": "tech_unlock", "target": 12, "label": "Technologies débloquées" }],
     "rewards": { "credits": 1900, "science": 140, "trustDelta": { "kaelen": 6, "iris": 8 } }
   },
   {
     "id": "m_3_09", "act": 3, "order": 9, "code": "AC-III.09", "title": "Essaim Météoritique Orbital", "type": "climax", "speaker": "iris",
-    "briefing": "Météorites en approche. Garde la signature thermique sous 62 % avec 500 MW produits pendant 25 secondes.",
+    "briefing": "Météorites en approche. Garde la signature thermique sous 62 % avec 620 MW produits pendant 35 secondes.",
     "completionText": "Trajectoires passées. Et un transpondeur inconnu vient d'entrer en orbite haute : un vaisseau d'audit du Consortium.",
-    "actionLabel": "Tenir 500 MW sous 62 % chaleur (25 s)",
+    "actionLabel": "Tenir 620 MW sous 62 % chaleur (35 s)",
     "howToSteps": [
-      "Ajoute un second Tokamak ou des panneaux solaires pour dépasser 500 MW.",
+      "Ajoute un second Tokamak ou des panneaux solaires pour dépasser 620 MW.",
       "Renforce le refroidissement avec des Tours Cryo pour rester sous 62 %.",
-      "Maintiens cet équilibre 25 secondes pour ouvrir l'Acte IV."
+      "Maintiens cet équilibre 35 secondes pour ouvrir l'Acte IV."
     ],
     "whyItMatters": "Prouve que ta colonie peut soutenir l'industrie Tier III et résister aux essaims.",
     "triggerIrisAurora": true,
     "hintContext": { "buildingTypeId": "tokamak_fusion", "uiTarget": "tile" },
     "objectives": [
-      { "kind": "power_MW", "target": 500, "label": "Production (MW)" },
+      { "kind": "power_MW", "target": 620, "label": "Production (MW)" },
       { "kind": "max_heat_below", "target": 62, "label": "Chaleur globale < 62 %" },
-      { "kind": "sustain_ticks", "target": 25, "label": "Maintien stable (s)" }
+      { "kind": "sustain_ticks", "target": 35, "label": "Maintien stable (s)" }
     ],
     "rewards": { "credits": 2600, "science": 190, "unlockLoreId": "lore_act3_climax", "trustDelta": { "iris": 8, "elena": 6, "kaelen": 6 } }
   },
@@ -601,16 +601,16 @@
   },
   {
     "id": "m_4_06", "act": 4, "order": 6, "code": "AC-IV.06", "title": "Préparer la Grande Éclipse", "type": "story", "speaker": "elena",
-    "briefing": "I.R.I.S. confirme l'alignement orbital : une éclipse totale va frapper le méridien. Stocke 300 MWh avant le noir.",
+    "briefing": "I.R.I.S. confirme l'alignement orbital : une éclipse totale va frapper le méridien. Stocke 450 MWh avant le noir.",
     "completionText": "Accus pleins. On entre dans le tunnel les yeux ouverts.",
-    "actionLabel": "Porter le stockage à 300 MWh",
+    "actionLabel": "Porter le stockage à 450 MWh",
     "howToSteps": [
       "Pose de nouvelles Batteries Lithium-Soufre ou améliore les existantes.",
       "La technologie Cellules Haute Densité (+40 %) accélère fortement ce palier."
     ],
     "whyItMatters": "Pendant l'éclipse, le solaire chute à 10 % pendant plus d'une minute.",
     "hintContext": { "buildingTypeId": "battery_ls", "uiTarget": "tile" },
-    "objectives": [{ "kind": "storage_MWh", "target": 300, "label": "Stockage batterie (MWh)" }],
+    "objectives": [{ "kind": "storage_MWh", "target": 450, "label": "Stockage batterie (MWh)" }],
     "rewards": { "credits": 3500, "science": 180, "trustDelta": { "elena": 6 } }
   },
   {
@@ -631,18 +631,18 @@
   },
   {
     "id": "m_4_08", "act": 4, "order": 8, "code": "AC-IV.08", "title": "Autoriser le Projet Dyson", "type": "story", "speaker": "elena",
-    "briefing": "Assure 1 000 MW de production et valide 18 technologies. L'orbite équatoriale est dégagée : on passe à l'échelle stellaire.",
+    "briefing": "Assure 1 150 MW de production et valide 20 technologies. L'orbite équatoriale est dégagée : on passe à l'échelle stellaire.",
     "completionText": "Les plans de l'Anneau s'ouvrent sur toutes les consoles. Cette fois, personne ne nous ordonnera de tout éteindre.",
-    "actionLabel": "Atteindre 1 000 MW et 18 technologies",
+    "actionLabel": "Atteindre 1 150 MW et 20 technologies",
     "howToSteps": [
-      "Déploie un ou deux Tokamak supplémentaires pour franchir les 1 000 MW.",
-      "Débloque des nœuds complémentaires dans l'arbre Tech jusqu'à 18."
+      "Déploie un ou deux Tokamak supplémentaires pour franchir les 1 150 MW.",
+      "Débloque des nœuds complémentaires dans l'arbre Tech jusqu'à 20."
     ],
     "whyItMatters": "Ouvre l'Acte V et attribue la Diode de Phase Hélios (-8 % coût Dyson).",
     "hintContext": { "uiTarget": "tech" },
     "objectives": [
-      { "kind": "power_MW", "target": 1000, "label": "Production (MW)" },
-      { "kind": "tech_unlock", "target": 18, "label": "Technologies débloquées" }
+      { "kind": "power_MW", "target": 1150, "label": "Production (MW)" },
+      { "kind": "tech_unlock", "target": 20, "label": "Technologies débloquées" }
     ],
     "rewards": { "credits": 6500, "science": 400, "unlockRelicId": "rel_dyson_diode", "trustDelta": { "elena": 6, "kaelen": 6, "marek": 6, "iris": 6 } }
   },
@@ -706,17 +706,17 @@
     "rewards": { "credits": 13000, "science": 650, "trustDelta": { "marek": 8 } }
   },
   {
-    "id": "m_5_05", "act": 5, "order": 5, "code": "AC-V.05", "title": "Stabiliser 1 500 MW", "type": "story", "speaker": "elena",
-    "briefing": "Stabilise 1 500 MW produits sur la grille. Le moindre défaut de phase se paierait cash à l'allumage.",
+    "id": "m_5_05", "act": 5, "order": 5, "code": "AC-V.05", "title": "Stabiliser 1 800 MW", "type": "story", "speaker": "elena",
+    "briefing": "Stabilise 1 800 MW produits sur la grille. Le moindre défaut de phase se paierait cash à l'allumage.",
     "completionText": "Les aiguilles dorment toutes dans la zone nominale. J'ai presque envie de sourire.",
-    "actionLabel": "Atteindre 1 500 MW de production globale",
+    "actionLabel": "Atteindre 1 800 MW de production globale",
     "howToSteps": [
       "Améliore tes centrales Tokamak et Géothermiques au Niveau 2 ou 3.",
       "Vérifie que l'alimentation en Deutérium (d2) reste excédentaire."
     ],
     "whyItMatters": "Garantit la tenue électrique lors de l'activation finale de la mégastructure.",
     "hintContext": { "buildingTypeId": "tokamak_fusion", "uiTarget": "tile" },
-    "objectives": [{ "kind": "power_MW", "target": 1500, "label": "Production (MW)" }],
+    "objectives": [{ "kind": "power_MW", "target": 1800, "label": "Production (MW)" }],
     "rewards": { "credits": 12000, "science": 500, "trustDelta": { "elena": 6 } }
   },
   {

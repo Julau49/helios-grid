@@ -80,4 +80,65 @@ describe('Hardening v5.0 — Sauvegarde Prestige 1 & anti-régression', () => {
     expect(sim.state.endingsSeen).toContain('equation');
     expect(sim.state.previousColonies![0].endingId).toBe('equation');
   });
+
+  it('BAL-01 & BAL-02 : verrou strict 1 Ère = 1 Acte et événements climax déclenchés à l’entrée', () => {
+    const sim = new HeliosSimulation(undefined, 4040);
+    // Injecter 2000 MW virtuels, 20 techs, cycle 50, doctrine — toujours à Acte I (m_1_10 non faite)
+    sim.state.cycle = 50;
+    sim.state.doctrine = 'heavy_industry';
+    sim.state.unlockedTechs = [
+      'helio_trackers', 'high_density_cells', 'hv_cabling', 'smart_load_shed', 'deep_geothermal',
+      'storm_capacitors', 'tokamak_confinement', 'vibratory_drills', 'plasma_arc_furnaces', 'photovoltaic_lithography',
+      'cryo_distillation', 'slag_recycling', 'deep_extraction', 'quantum_synthesis', 'passive_heatsinks',
+      'cryo_active_cooling', 'regolith_armor', 'pressurized_silos', 'maintenance_drones_mk1', 'algo_brokerage',
+    ];
+    // Forcer plusieurs ticks avec grosse production simulée
+    sim.state.buildings = {};
+    const hq = sim.state.hqTileId!;
+    const nbrs = sim.tiles[hq].neighbors;
+    nbrs.slice(0, 6).forEach((nid, i) => {
+      sim.state.buildings[nid] = {
+        uid: `big_${i}`, typeId: 'tokamak_fusion', tileId: nid, level: 3, integrity: 100,
+        enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 10,
+      };
+    });
+    sim.state.resources.d2 = 5000;
+    sim.state.campaign!.activeMissionId = 'm_1_01'; // Pas fini m_1_10 !
+    for (let i = 0; i < 5; i++) sim.tick();
+    expect(sim.state.era).toBe(1);
+
+    // Même en plaçant m_2_09 alors que era === 2, l'événement climax se déclenche exactement à l'entrée
+    sim.state.era = 2;
+    sim.state.campaign!.completedMissionIds.push('m_1_10');
+    sim.state.campaign!.activeMissionId = 'm_2_09';
+    sim.state.activeEvents = [];
+    const out2 = sim.tick();
+    expect(out2.campaignOut?.climaxEventTriggered).toBe('solar_storm_class_x');
+    expect(sim.state.activeEvents.some((e) => e.id === 'solar_storm_class_x')).toBe(true);
+    // Et ne doit jamais se redéclencher si l'événement finit pendant la mission
+    sim.state.activeEvents = [];
+    const out2b = sim.tick();
+    expect(out2b.campaignOut?.climaxEventTriggered).toBeUndefined();
+
+    // Idem pour m_3_09 (essaim météoritique)
+    sim.state.era = 3;
+    sim.state.campaign!.activeMissionId = 'm_3_09';
+    sim.state.activeEvents = [];
+    const out3 = sim.tick();
+    expect(out3.campaignOut?.climaxEventTriggered).toBe('meteor_shower');
+    expect(sim.state.activeEvents.some((e) => e.id === 'meteor_shower')).toBe(true);
+  });
+
+  it('BAL-04 : progression réaliste de 25 min (1500 ticks) reste en début de partie (jamais Dyson)', () => {
+    const sim = new HeliosSimulation(undefined, 2525);
+    for (let t = 0; t < 1500; t++) {
+      sim.tick();
+      if (t % 120 === 0 && sim.state.credits > 150) {
+        const free = sim.tiles.find((tl) => !sim.state.buildings[tl.id] && tl.id !== sim.state.hqTileId);
+        if (free) sim.buildOnTile(free.id, 'solar_panel', true);
+      }
+    }
+    expect(sim.state.era).toBeLessThanOrEqual(2);
+    expect(sim.state.dysonStage).toBe(0);
+  });
 });

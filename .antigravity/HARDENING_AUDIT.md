@@ -40,10 +40,10 @@
 | BUG-36 | H2.4 | FIXED | `src/engine/simulation.ts:563-595` | `startPrestige` exige fin explicite + enregistre toujours dans `endingsSeen` | `tests/hardening_v5.test.ts` (BUG-36) |
 | BUG-37 | H2.5b | FIXED | `src/data/tech_tree.json`, `buildings.json`, `economy_config.json` | Recalibrage global multi-heures (T3–T6 ×2.2, T7–T9/Keystones/Doctrine ×2.8–3, labo `0.20`, coûts/chaleur T3, Dyson ×1.3) | Tests 10/10 (`53/53` PASS) + `sim:balance` en H3.1 |
 | BUG-38 | H2.4 | FIXED | `tests/hardening_v5.test.ts:1-79` | Tests de régression sauvegarde réelle Prestige 1 (`BUG-33..36`) | `tests/hardening_v5.test.ts` (4/4 PASS) |
-| BAL-01 | H2.5a | FIXED | `src/engine/simulation.ts:893-918`, `src/engine/campaign_engine.ts:195-210` | Verrou strict `1 Ère = 1 Acte` (climax requis `m_1_10..m_4_08` + `mission.act <= state.era`) | Tests 10/10 (`53/53` PASS) + `BAL-04` en H2.5c |
-| BAL-02 | H2.5a | FIXED | `src/engine/narrative_types.ts:99-103`, `src/engine/campaign_engine.ts:195-235` | Événements climax réels (`solar_storm_class_x` sur `m_2_09`, `meteor_shower` sur `m_3_09`, éclipse sur `m_4_07`) via `climaxTriggeredIds` | Tests 10/10 (`53/53` PASS) + `BAL-04` en H2.5c |
-| BAL-03 | H2.5b | FIXED | `src/data/tech_tree.json`, `buildings.json`, `economy_config.json` | Courbe multi-heures (`basePassiveCreditsPerCycle 20`, `eras` durcies, `tokamak`/`quantum`/`elevator` rééquilibrés) | Tests 10/10 (`53/53` PASS) + `sim:balance` en H3.1 |
-| BAL-04 | H2.5 | TODO | - | Tests unitaires anti-skip & anti-25-min | - |
+| BAL-01 | H2.5a | FIXED | `src/engine/simulation.ts:893-918`, `src/engine/campaign_engine.ts:195-210` | Verrou strict `1 Ère = 1 Acte` (climax requis `m_1_10..m_4_08` + `mission.act <= state.era`) | `tests/hardening_v5.test.ts` (BAL-01 & BAL-02) |
+| BAL-02 | H2.5a | FIXED | `src/engine/narrative_types.ts:99-103`, `src/engine/campaign_engine.ts:195-235` | Événements climax réels (`solar_storm_class_x` sur `m_2_09`, `meteor_shower` sur `m_3_09`, éclipse sur `m_4_07`) via `climaxTriggeredIds` | `tests/hardening_v5.test.ts` (BAL-01 & BAL-02) |
+| BAL-03 | H2.5b/c | FIXED | `src/data/tech_tree.json`, `buildings.json`, `economy_config.json`, `campaign_missions.json` | Courbe multi-heures (`basePassiveCreditsPerCycle 20`, `eras` durcies, Dyson ×1.3, seuils missions Actes II–V) | `tests/hardening_v5.test.ts` (BAL-04) + `sim:balance` H3.1 |
+| BAL-04 | H2.5c | FIXED | `tests/hardening_v5.test.ts:85-145` | Tests unitaires anti-skip (2000 MW Acte I bloqué), climax uniques et 25 min (`era <= 2`, `dyson === 0`) | `tests/hardening_v5.test.ts` (6/6 PASS) |
 | ART-01 | H4.1 | TODO | - | Ciel indigo velouté `#0F1D3A`, éclairage doux & textures gouache/céramique | - |
 | ART-02 | H4.2 | TODO | - | Biomes pastel-vibrants (dunes ocre, lagons azur, corail, neige nacrée, émeraude, lavande) + biseaux lumineux | - |
 | ART-03 | H4.2 | TODO | - | Halo atmosphérique azur rayonnant + **nuages blancs cotonneux 3D (`InstancedMesh`)** | - |
