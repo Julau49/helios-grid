@@ -95,6 +95,165 @@ export function TileInspectorSheet() {
   const isHQTile = sim.state.hqTileId !== undefined && tile.id === sim.state.hqTileId;
   const tileAnomaly = getAnomalyByTile(sim.state, tile.id);
   const mods = computeModifiers(sim.state);
+  const liveStats = isHQTile || building ? sim.getBuildingLiveStats(tile.id) : null;
+
+  const renderLiveStatsBlock = () => {
+    if (!liveStats) return null;
+    const isReducedPower =
+      liveStats.powerProdNominalMW > 0 && liveStats.powerProdMW < liveStats.powerProdNominalMW * 0.97;
+    const showPowerRow = liveStats.powerProdNominalMW > 0 || liveStats.powerDemandMW > 0;
+    const storagePct = liveStats.storage
+      ? Math.max(0, Math.min(100, (liveStats.storage.storedMWh / Math.max(0.1, liveStats.storage.capMWh)) * 100))
+      : 0;
+    const storageLabel =
+      liveStats.storage?.state === 'charge'
+        ? 'Charge'
+        : liveStats.storage?.state === 'discharge'
+          ? 'Décharge'
+          : 'Veille';
+
+    return (
+      <div className="aero-card p-2 space-y-1.5 border-[var(--hg-line-dim)]">
+        <div className="flex items-center justify-between gap-2 text-[9px] font-telemetry uppercase tracking-wider text-[var(--hg-muted)]">
+          <span>Production & Flux</span>
+          {liveStats.powerDemandMW > 0 && (
+            <span className={liveStats.transmissionEffPct < 75 ? 'text-[var(--hg-amber)]' : 'text-[var(--hg-ivory)]/80'}>
+              Rendu ligne {liveStats.transmissionEffPct}%
+            </span>
+          )}
+        </div>
+
+        {showPowerRow && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-telemetry">
+            {liveStats.powerProdNominalMW > 0 && (
+              <span className="text-[#2CE6FF] font-semibold">
+                +{liveStats.powerProdMW.toFixed(1)} MW
+                {isReducedPower && (
+                  <span className="text-[var(--hg-muted)] font-normal"> / {liveStats.powerProdNominalMW.toFixed(0)} nom.</span>
+                )}
+              </span>
+            )}
+            {liveStats.powerDemandMW > 0 && (
+              <span className="text-[var(--hg-ivory)]/85">
+                -{liveStats.powerDemandMW.toFixed(1)} MW
+              </span>
+            )}
+            {liveStats.lineLossMW > 0.05 && (
+              <span className="text-[var(--hg-amber)]">
+                Pertes -{liveStats.lineLossMW.toFixed(1)} MW
+              </span>
+            )}
+          </div>
+        )}
+
+        {liveStats.storage && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[9.5px] font-telemetry">
+              <span className="text-[#34D399]">
+                {liveStats.storage.storedMWh.toFixed(1)} / {liveStats.storage.capMWh.toFixed(1)} MWh
+              </span>
+              <span
+                className={
+                  liveStats.storage.state === 'charge'
+                    ? 'text-[#34D399]'
+                    : liveStats.storage.state === 'discharge'
+                      ? 'text-[var(--hg-amber)]'
+                      : 'text-[var(--hg-muted)]'
+                }
+              >
+                {storageLabel}
+              </span>
+            </div>
+            <div className="h-1.5 w-full bg-[var(--hg-bg)] border border-[var(--hg-line-dim)] overflow-hidden">
+              <div
+                className="h-full transition-all duration-300"
+                style={{
+                  width: `${storagePct}%`,
+                  backgroundColor:
+                    liveStats.storage.state === 'discharge' ? 'var(--hg-amber)' : '#34D399',
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {(liveStats.outputsPerMin.length > 0 || liveStats.sciencePerMin) && (
+          <div className="flex flex-wrap gap-1.5">
+            {liveStats.outputsPerMin.map((o) => {
+              const reduced = o.nominal > 0 && o.current < o.nominal * 0.96;
+              return (
+                <span
+                  key={o.resourceId}
+                  className="text-[9.5px] font-telemetry px-1.5 py-0.5 bg-[#34D399]/12 border border-[#34D399]/35 text-[#34D399]"
+                >
+                  +{o.current.toFixed(1)} {o.symbol}/min
+                  {reduced && <span className="text-[var(--hg-muted)]"> (nom. {o.nominal.toFixed(1)})</span>}
+                </span>
+              );
+            })}
+            {liveStats.sciencePerMin && (
+              <span
+                className={`text-[9.5px] font-telemetry px-1.5 py-0.5 border ${
+                  liveStats.sciencePerMin.degraded
+                    ? 'bg-[rgba(var(--hg-amber-rgb),0.14)] border-[rgba(var(--hg-amber-rgb),0.55)] text-[var(--hg-amber)]'
+                    : 'bg-[#2CE6FF]/12 border-[#2CE6FF]/35 text-[#2CE6FF]'
+                }`}
+              >
+                +{liveStats.sciencePerMin.current.toFixed(1)} Ω/min
+                {liveStats.sciencePerMin.degraded
+                  ? ' (ralenti 25 %)'
+                  : liveStats.sciencePerMin.current < liveStats.sciencePerMin.nominal * 0.96
+                    ? ` (nom. ${liveStats.sciencePerMin.nominal.toFixed(1)})`
+                    : ''}
+              </span>
+            )}
+          </div>
+        )}
+
+        {liveStats.inputsPerMin.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {liveStats.inputsPerMin.map((inp) => (
+              <span
+                key={inp.resourceId}
+                className={`text-[9.5px] font-telemetry px-1.5 py-0.5 border ${
+                  inp.starving
+                    ? 'bg-[#FF3B30]/14 border-[#FF3B30]/55 text-[#FFD1CE]'
+                    : 'bg-[var(--hg-panel)] border-[var(--hg-line-dim)] text-[var(--hg-ivory)]/82'
+                }`}
+              >
+                -{inp.rate.toFixed(1)} {inp.symbol}/min · stock {inp.stock.toFixed(0)}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {liveStats.specialEffects.length > 0 && (
+          <div className="flex flex-col gap-0.5 text-[9.5px] text-[var(--hg-ivory)]/80 leading-snug">
+            {liveStats.specialEffects.map((eff, idx) => (
+              <span key={idx}>• {eff}</span>
+            ))}
+          </div>
+        )}
+
+        {liveStats.multipliers.length > 0 && (
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            {liveStats.multipliers.map((m, idx) => (
+              <span
+                key={idx}
+                className={`text-[8.5px] font-telemetry px-1.5 py-0.5 border ${
+                  m.positive
+                    ? 'bg-[#34D399]/10 border-[#34D399]/35 text-[#34D399]'
+                    : 'bg-[#FF3B30]/12 border-[#FF3B30]/40 text-[#FFD1CE]'
+                }`}
+              >
+                {m.label} {m.value}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const buildable = BUILDINGS.filter((b) => b.category === cat).sort((a, b) => {
     if (a.id === missionBuildingId) return -1;
@@ -180,18 +339,21 @@ export function TileInspectorSheet() {
       )}
 
       {isHQTile && !building ? (
-        <div className="aero-card aero-card-amber p-2.5 space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--hg-ivory)] flex items-center gap-1.5">
-              <span className="led-dot led-amber" /> Noyau Q.G.
-            </span>
-            <span className="text-[9px] font-telemetry px-1.5 py-0.5 bg-[#34D399]/15 border border-[#34D399]/45 text-[#34D399]">
-              INDESTRUCTIBLE
-            </span>
+        <div className="space-y-2">
+          <div className="aero-card aero-card-amber p-2.5 space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--hg-ivory)] flex items-center gap-1.5">
+                <span className="led-dot led-amber" /> Noyau Q.G.
+              </span>
+              <span className="text-[9px] font-telemetry px-1.5 py-0.5 bg-[#34D399]/15 border border-[#34D399]/45 text-[#34D399]">
+                INDESTRUCTIBLE
+              </span>
+            </div>
+            <p className="text-[10px] text-[var(--hg-ivory)]/80 leading-snug">
+              Pose tes bâtiments côte à côte pour les relier automatiquement au Q.G.
+            </p>
           </div>
-          <p className="text-[10.5px] text-[var(--hg-ivory)]/80 leading-snug">
-            Ancre électrique (+15 MW / {Math.round(sim.state.hqStoredMWh ?? 7)}/10 MWh). Pose tes bâtiments côte à côte pour les relier.
-          </p>
+          {renderLiveStatsBlock()}
         </div>
       ) : building && def ? (
         <div className="space-y-2">
@@ -223,13 +385,15 @@ export function TileInspectorSheet() {
             })()}
           </div>
 
+          {renderLiveStatsBlock()}
+
           <div className="grid grid-cols-4 gap-1.5 text-[9.5px] font-telemetry uppercase">
             {(() => {
               const upCost = getUpgradeCost(def, building.level, sim.state, mods);
               const curLvl = building.level;
               const needsDeepTech =
                 curLvl === 2 && def.category === 'industry' && !mods.unlockLevel3Extractors;
-              const nextBonus = upCost && (curLvl === 1 || curLvl === 2) ? Math.round((def.levelOutputMult[curLvl] / def.levelOutputMult[curLvl - 1] - 1) * 100) : 0;
+              const nextLabel = liveStats?.nextLevelPreview?.gainLabel ?? '';
               const upResText = upCost ? Object.entries(upCost.resources).map(([r, a]) => `${a}${ECONOMY_CONFIG.resources[r as ResourceId].symbol}`).join(' ') : '';
               return (
                 <button
@@ -243,7 +407,7 @@ export function TileInspectorSheet() {
                   {needsDeepTech ? (
                     <span className="text-[7.5px] text-[#FFD1CE] text-center">Extr. Prof.</span>
                   ) : (
-                    upCost && <span className="text-[8px] text-[var(--hg-ivory)]/75 text-center">+{nextBonus}% {upResText}</span>
+                    upCost && <span className="text-[8px] text-[var(--hg-ivory)]/75 text-center">{nextLabel}{upResText ? ` · ${upResText}` : ''}</span>
                   )}
                 </button>
               );
