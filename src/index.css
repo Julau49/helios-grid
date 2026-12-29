@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="apollo"] {
   --hg-bg: #090c10;
   --hg-panel: #10161e;
   --hg-panel-deep: #0b1016;
@@ -12,6 +13,27 @@
   --hg-ok: #34d399;
   --hg-line: rgba(242, 166, 90, 0.28);
   --hg-line-dim: rgba(234, 228, 211, 0.14);
+}
+
+[data-theme="aegis"] {
+  --hg-panel: #0c171c;
+  --hg-amber: #7ce2b9;
+  --hg-ivory: #e4f2f7;
+  --hg-line: rgba(124, 226, 185, 0.30);
+}
+
+[data-theme="vespera"] {
+  --hg-panel: #17120e;
+  --hg-amber: #e5b567;
+  --hg-ivory: #f2eadb;
+  --hg-line: rgba(229, 181, 103, 0.32);
+}
+
+[data-theme="iris"] {
+  --hg-panel: #09131c;
+  --hg-amber: #5bf0ff;
+  --hg-ivory: #dcf7ff;
+  --hg-line: rgba(91, 240, 255, 0.32);
 }
 
 @layer base {
@@ -47,8 +69,8 @@
 /* Panneau d'instrumentation aérospatiale chanfreiné (zéro flou système iOS) */
 .hud-bar-crisp {
   position: relative;
-  background: linear-gradient(180deg, rgba(16, 22, 30, 0.96) 0%, rgba(9, 12, 16, 0.97) 100%);
-  border: 1px solid rgba(242, 166, 90, 0.28);
+  background: linear-gradient(180deg, var(--hg-panel) 0%, rgba(9, 12, 16, 0.97) 100%);
+  border: 1px solid var(--hg-line);
   box-shadow:
     0 8px 24px rgba(0, 0, 0, 0.62),
     inset 0 1px 0 rgba(234, 228, 211, 0.12),

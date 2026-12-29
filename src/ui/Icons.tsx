@@ -397,3 +397,32 @@ export function RadioIcon({ className = 'w-3.5 h-3.5' }: IconProps) {
     </svg>
   );
 }
+
+export function EyeIcon({ className = 'w-3.5 h-3.5' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M2 10C4.2 6 7 4.2 10 4.2C13 4.2 15.8 6 18 10C15.8 14 13 15.8 10 15.8C7 15.8 4.2 14 2 10Z" />
+      <circle cx="10" cy="10" r="2.4" />
+    </svg>
+  );
+}
+
+export function JournalIcon({ className = 'w-4 h-4' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M3.5 3.5H10V16.5H3.5V3.5Z" />
+      <path d="M10 3.5H16.5V16.5H10" />
+      <path d="M5.8 7H8M5.8 10H8M12 7H14.2M12 10H14.2" />
+    </svg>
+  );
+}
+
+export function RadarIcon({ className = 'w-3.5 h-3.5' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="10" cy="10" r="7.5" />
+      <circle cx="10" cy="10" r="4" />
+      <path d="M10 10L15.2 4.8" />
+    </svg>
+  );
+}

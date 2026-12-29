@@ -7,8 +7,10 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   CreditIcon,
+  EyeIcon,
   HeatIcon,
   HelpIcon,
+  JournalIcon,
   LogIcon,
   PauseIcon,
   PlayIcon,
@@ -66,6 +68,8 @@ export function TopTelemetryBar() {
   const setSpeed = useGameStore((s) => s.setSpeed);
   const toggleMute = useGameStore((s) => s.toggleMute);
   const openModal = useGameStore((s) => s.openModal);
+  const openJournal = useGameStore((s) => s.openJournal);
+  const toggleFreeOrbit = useGameStore((s) => s.toggleFreeOrbit);
   const [expanded, setExpanded] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -143,11 +147,11 @@ export function TopTelemetryBar() {
               <span>{expanded ? <ChevronUpIcon className="w-3 h-3" /> : <ChevronDownIcon className="w-3 h-3" />}</span>
             </button>
 
-            <div className="flex items-center gap-0.5 shrink-0">
+            <div className="flex items-center gap-0 sm:gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setSpeed(speed === 0 ? 1 : 0)}
-                className={`w-7 h-6 sm:h-7 aero-btn flex items-center justify-center transition ${
+                className={`w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center transition ${
                   speed === 0 ? 'bg-[#F2A65A]/22 text-[#F2A65A]' : 'text-[#EAE4D3]/80 hover:bg-white/5'
                 }`}
                 aria-label="Pause"
@@ -157,7 +161,7 @@ export function TopTelemetryBar() {
               <button
                 type="button"
                 onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}
-                className={`h-6 sm:h-7 px-1.5 aero-btn flex items-center gap-0.5 text-[10px] font-bold transition ${
+                className={`h-6 sm:h-7 px-1 sm:px-1.5 aero-btn flex items-center gap-0.5 text-[10px] font-bold transition ${
                   speed > 1
                     ? 'bg-[#F2A65A]/22 text-[#F2A65A] border border-[#F2A65A]/45'
                     : 'text-[#EAE4D3]/80 hover:bg-white/5'
@@ -170,15 +174,32 @@ export function TopTelemetryBar() {
               <button
                 type="button"
                 onClick={toggleMute}
-                className="w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
+                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
                 aria-label="Audio"
               >
                 {muted ? <SoundOffIcon className="w-3.5 h-3.5 text-[#FF3B30]" /> : <SoundOnIcon className="w-3.5 h-3.5" />}
               </button>
               <button
                 type="button"
+                onClick={() => openJournal('missions')}
+                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#F2A65A] hover:bg-white/5"
+                aria-label="Journal de campagne"
+              >
+                <JournalIcon className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleFreeOrbit}
+                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
+                aria-label="Mode orbite libre"
+                title="Masquer l'interface pour admirer la planète"
+              >
+                <EyeIcon className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setLogOpen(true)}
-                className="w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
+                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
                 aria-label="Carnet de colonie"
               >
                 <LogIcon className="w-3.5 h-3.5" />
@@ -186,7 +207,7 @@ export function TopTelemetryBar() {
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
-                className="w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#F2A65A]/90 hover:bg-white/5"
+                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#F2A65A]/90 hover:bg-white/5"
                 aria-label="Guide rapide"
               >
                 <HelpIcon className="w-3.5 h-3.5" />
@@ -194,7 +215,7 @@ export function TopTelemetryBar() {
               <button
                 type="button"
                 onClick={() => openModal('settings')}
-                className="w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
+                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
                 aria-label="Paramètres"
               >
                 <SettingsIcon className="w-3.5 h-3.5" />

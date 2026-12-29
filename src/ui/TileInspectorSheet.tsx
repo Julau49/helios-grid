@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ANOMALY_MAP, getAnomalyByTile } from '../engine/anomaly_engine';
 import { BIOME_LABELS, BUILDING_MAP, BUILDINGS, ECONOMY_CONFIG } from '../engine/data_registry';
 import { getBuildingCost, getRepairCost, getUpgradeCost, isBuildingUnlocked } from '../engine/tech_engine';
 import { getRegionNameForTile } from '../engine/toponymy';
@@ -33,6 +34,7 @@ export function TileInspectorSheet() {
   const chainBuildMode = useGameStore((s) => s.chainBuildMode);
   const lastBuiltTypeId = useGameStore((s) => s.lastBuiltTypeId);
   const toggleChainBuild = useGameStore((s) => s.toggleChainBuild);
+  const openAnomaly = useGameStore((s) => s.openAnomaly);
 
   const [cat, setCat] = useState<'energy' | 'industry' | 'support'>('energy');
   const [confirmDemolish, setConfirmDemolish] = useState(false);
@@ -51,6 +53,7 @@ export function TileInspectorSheet() {
   const building = hud.selectedBuilding;
   const def = building ? BUILDING_MAP[building.typeId] : null;
   const isHQTile = sim.state.hqTileId !== undefined && tile.id === sim.state.hqTileId;
+  const tileAnomaly = getAnomalyByTile(sim.state, tile.id);
   const buildable = BUILDINGS.filter((b) => b.category === cat);
 
   return (
@@ -92,6 +95,33 @@ export function TileInspectorSheet() {
           </button>
         </div>
       </div>
+
+      {/* Anomalie détectée sur cette tuile */}
+      {tileAnomaly && (
+        <button
+          type="button"
+          onClick={() => openAnomaly(tileAnomaly.id)}
+          className="w-full mb-2 aero-card p-2.5 border-[#5BF0FF]/55 flex items-center justify-between gap-2 text-left"
+        >
+          <div className="min-w-0">
+            <div className="text-[9.5px] font-telemetry uppercase text-[#5BF0FF]">
+              Anomalie // {ANOMALY_MAP[tileAnomaly.id]?.code}
+            </div>
+            <div className="text-xs font-bold text-[#EAE4D3]">
+              {ANOMALY_MAP[tileAnomaly.id]?.title}
+            </div>
+          </div>
+          <span className="text-[10px] font-telemetry uppercase text-[#5BF0FF] shrink-0">
+            {tileAnomaly.status === 'scanning'
+              ? 'Scan...'
+              : tileAnomaly.status === 'awaiting_choice'
+                ? 'Rapport prêt'
+                : tileAnomaly.status === 'resolved'
+                  ? 'Archive'
+                  : 'Explorer'}
+          </span>
+        </button>
+      )}
 
       {/* Noyau Q.G. */}
       {isHQTile && !building ? (

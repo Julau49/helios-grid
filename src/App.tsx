@@ -6,6 +6,7 @@ import { getTilesWithinRadius } from './engine/planet_generator';
 import { getSunDirection } from './engine/power_grid';
 import { saveGameState } from './engine/save_manager';
 import { AtmosphereMesh } from './render/AtmosphereMesh';
+import { AnomalyMarkers } from './render/AnomalyMarkers';
 import { BiomePropsMesh } from './render/BiomePropsMesh';
 import { BuildingFactory } from './render/BuildingFactory';
 import { CameraRig } from './render/CameraRig';
@@ -13,24 +14,31 @@ import { ConstructionVFX } from './render/ConstructionVFX';
 import { computeDiegeticBadges } from './render/DiegeticBadges';
 import { DroneSwarmSystem } from './render/DroneSwarmSystem';
 import { DysonRingMesh } from './render/DysonRingMesh';
+import { EclipseVFX } from './render/EclipseVFX';
+import { EquatorialRingVFX } from './render/EquatorialRingVFX';
 import { HQCoreMesh } from './render/HQCoreMesh';
 import { OrbitalEffects } from './render/OrbitalEffects';
+import { OrbitalTrafficSystem } from './render/OrbitalTrafficSystem';
 import { PlanetMesh } from './render/PlanetMesh';
 import { PowerConduitSystem } from './render/PowerConduitSystem';
 import { SceneManager } from './render/SceneManager';
 import { WeatherVFX } from './render/WeatherVFX';
 import { pushMwHistorySample, useGameStore } from './store/useGameStore';
+import { AnomalyExpeditionModal } from './ui/AnomalyExpeditionModal';
 import { BottomDock } from './ui/BottomDock';
+import { CampaignJournalModal } from './ui/CampaignJournalModal';
 import { ContractsModal } from './ui/ContractsModal';
 import { DilemmaModal } from './ui/DilemmaModal';
 import { DoctrineEraModal } from './ui/DoctrineEraModal';
 import { DysonModal } from './ui/DysonModal';
+import { EndingCinematicModal } from './ui/EndingCinematicModal';
 import { EventBanner } from './ui/EventBanner';
 import { MarketModal } from './ui/MarketModal';
 import { OfflineReportModal } from './ui/OfflineReportModal';
 import { RadioComms } from './ui/RadioComms';
 import { SettingsSaveModal } from './ui/SettingsSaveModal';
 import { TechTreeModal } from './ui/TechTreeModal';
+import { TerminatorClock } from './ui/TerminatorClock';
 import { TileInspectorSheet } from './ui/TileInspectorSheet';
 import { TopTelemetryBar } from './ui/TopTelemetryBar';
 import { TitleOverlay } from './ui/TitleOverlay';
@@ -117,6 +125,9 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeModal = useGameStore((s) => s.activeModal);
   const titleVisible = useGameStore((s) => s.titleVisible);
+  const freeOrbitMode = useGameStore((s) => s.freeOrbitMode);
+  const activeTheme = useGameStore((s) => s.activeTheme);
+  const toggleFreeOrbit = useGameStore((s) => s.toggleFreeOrbit);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -134,6 +145,10 @@ export function App() {
     let conduitSystem = new PowerConduitSystem(store.sim.tiles, planetRadius);
     let drones = new DroneSwarmSystem(planetRadius);
     let dysonRing = new DysonRingMesh(planetRadius);
+    let anomalyMarkers = new AnomalyMarkers(store.sim.tiles, planetRadius);
+    let trafficSystem = new OrbitalTrafficSystem(planetRadius);
+    let eqRing = new EquatorialRingVFX(planetRadius);
+    let eclipseFx = new EclipseVFX(planetRadius);
     let hqCore = new HQCoreMesh(store.sim.tiles, planetRadius, store.sim.getHQTileId(), () => {
       cameraRig.triggerShake(0.18);
       soundEngine.playSuccess();
@@ -148,11 +163,15 @@ export function App() {
       sceneMgr.planetGroup.add(planetMesh.mesh);
       sceneMgr.planetGroup.add(biomeProps.group);
       sceneMgr.planetGroup.add(atmosphere.group);
+      sceneMgr.planetGroup.add(eclipseFx.group);
+      sceneMgr.planetGroup.add(eqRing.group);
+      sceneMgr.planetGroup.add(anomalyMarkers.group);
       sceneMgr.planetGroup.add(hqCore.group);
       sceneMgr.planetGroup.add(buildingFactory.group);
       sceneMgr.planetGroup.add(constructionVfx.group);
       sceneMgr.planetGroup.add(conduitSystem.group);
       sceneMgr.planetGroup.add(orbitalFx.group);
+      sceneMgr.planetGroup.add(trafficSystem.group);
       sceneMgr.planetGroup.add(drones.mesh);
       sceneMgr.planetGroup.add(dysonRing.group);
       sceneMgr.planetGroup.add(weatherVfx.group);
@@ -175,6 +194,9 @@ export function App() {
     buildingFactory.syncBuildings(store.sim.state.buildings);
     orbitalFx.syncPlumes(store.sim.state.buildings);
     conduitSystem.syncLinks(store.sim.lastPower.activeLinks);
+    anomalyMarkers.syncAnomalies(store.sim.state.anomalies, store.sim.getHQTileId());
+    trafficSystem.setAct(store.sim.state.campaign?.currentAct ?? 1);
+    eqRing.setActive(Boolean(store.sim.state.equatorialLoopFormed));
     dysonRing.setStage(store.sim.state.dysonStage);
     cameraRig.setTitleDrift(store.titleVisible, store.sim.state.sunAngle);
 
@@ -194,6 +216,15 @@ export function App() {
         buildingFactory.syncBuildings(curSim.state.buildings);
         orbitalFx.syncPlumes(curSim.state.buildings);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
+        anomalyMarkers.syncAnomalies(curSim.state.anomalies, curSim.getHQTileId());
+        trafficSystem.setAct(curSim.state.campaign?.currentAct ?? 1);
+        eqRing.setActive(Boolean(curSim.state.equatorialLoopFormed));
+      },
+      onIrisAurora: () => {
+        atmosphere.triggerIrisAurora();
+      },
+      onFreeOrbitChange: (active) => {
+        cameraRig.setFreeOrbit(active);
       },
       onFocusTile: (tileId) => {
         cameraRig.setTitleDrift(false);
@@ -231,12 +262,14 @@ export function App() {
         weatherVfx.dispose();
         hqCore.dispose();
         orbitalFx.dispose();
+        anomalyMarkers.dispose();
 
         planetMesh = new PlanetMesh(curSim.tiles, planetRadius);
         biomeProps = new BiomePropsMesh(curSim.tiles, planetRadius);
         buildingFactory = new BuildingFactory(curSim.tiles, planetRadius);
         constructionVfx = new ConstructionVFX(curSim.tiles, planetRadius);
         conduitSystem = new PowerConduitSystem(curSim.tiles, planetRadius);
+        anomalyMarkers = new AnomalyMarkers(curSim.tiles, planetRadius);
         hqCore = new HQCoreMesh(curSim.tiles, planetRadius, curSim.getHQTileId(), () => {
           cameraRig.triggerShake(0.18);
           soundEngine.playSuccess();
@@ -245,12 +278,15 @@ export function App() {
         weatherVfx = new WeatherVFX(curSim.tiles, planetRadius, (shake) => cameraRig.triggerShake(shake));
         cameraRig.setTiles(curSim.tiles);
         dysonRing.setStage(curSim.state.dysonStage);
+        trafficSystem.setAct(curSim.state.campaign?.currentAct ?? 1);
+        eqRing.setActive(Boolean(curSim.state.equatorialLoopFormed));
         visualSunAngle = curSim.state.sunAngle;
         mountPlanetAssets();
         biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
         buildingFactory.syncBuildings(curSim.state.buildings);
         orbitalFx.syncPlumes(curSim.state.buildings);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
+        anomalyMarkers.syncAnomalies(curSim.state.anomalies, curSim.getHQTileId());
       },
     });
 
@@ -344,6 +380,46 @@ export function App() {
             cur.showToast(`Ère ${out.eraAdvancedTo} atteinte !`, 'success');
             cur.triggerRadio(`era_${out.eraAdvancedTo}`);
           }
+          if (out.campaignOut?.completedMission) {
+            soundEngine.playMissionComplete();
+            cur.pushSpeech(
+              out.campaignOut.completedMission.speaker,
+              out.campaignOut.completedMission.completionText
+            );
+            cur.showToast(`${out.campaignOut.completedMission.code} clos`, 'success');
+          }
+          if (out.campaignOut?.newAct) {
+            cur.showCinematicTitle(`ACTE 0${out.campaignOut.newAct}`, 'LE PROTOCOLE SILENCE');
+            cur.triggerRadio(`act_${out.campaignOut.newAct}_open`);
+          }
+          if (out.campaignOut?.triggerIrisAurora) {
+            atmosphere.triggerIrisAurora();
+            soundEngine.playIrisSignature();
+          }
+          if (out.campaignOut?.startEclipse) {
+            cur.triggerRadio('eclipse_start');
+            cur.triggerRadio('iris_eclipse');
+          }
+          if (out.eclipseEnded) {
+            cur.triggerRadio('eclipse_end');
+          }
+          if (out.readyAnomalies && out.readyAnomalies.length > 0) {
+            soundEngine.playAnomalySonar();
+            cur.showToast('Rapport d’anomalie prêt', 'success');
+          }
+          if (out.equatorialLoopJustFormed) {
+            eqRing.setActive(true);
+            atmosphere.triggerIrisAurora();
+            soundEngine.playMissionComplete();
+            cur.showCinematicTitle('BOUCLE ÉQUATORIALE', 'PERTES RÉDUITES DE 25 %');
+            cur.triggerRadio('equatorial_loop');
+          }
+          if (out.newMastery && out.newMastery.length > 0) {
+            cur.triggerRadio('mastery_completed');
+            cur.showToast('Défi d’ingénierie validé', 'success');
+          }
+          if (out.opSpawned) cur.triggerRadio('dynamic_op_spawn');
+          if (out.opCompleted) cur.triggerRadio('dynamic_op_done');
           if (out.newDilemma) {
             soundEngine.playAlert();
           }
@@ -405,6 +481,9 @@ export function App() {
           buildingFactory.syncBuildings(sim.state.buildings);
           orbitalFx.syncPlumes(sim.state.buildings);
           conduitSystem.syncLinks(sim.lastPower.activeLinks);
+          anomalyMarkers.syncAnomalies(sim.state.anomalies, sim.getHQTileId());
+          trafficSystem.setAct(sim.state.campaign?.currentAct ?? 1);
+          eqRing.setActive(Boolean(sim.state.equatorialLoopFormed));
           dysonRing.setStage(sim.state.dysonStage);
 
           let hubs = 0;
@@ -418,17 +497,23 @@ export function App() {
       }
 
       // Mise à jour caméra & visuels 60 FPS (zéro allocation React, soleil 100 % fluide)
+      const eclipseActive = (sim.state.eclipseRemainingTicks ?? 0) > 0;
       cameraRig.update(dt);
       soundEngine.updateCameraDistance(cameraRig.getDistance());
       soundEngine.updateMood(
         sim.state.era,
-        sim.lastPower.blackoutRemainingSec > 0 || sim.lastPower.brownoutTimerSec > 2 || sim.lastEvents.isStormActive
+        sim.lastPower.blackoutRemainingSec > 0 || sim.lastPower.brownoutTimerSec > 2 || sim.lastEvents.isStormActive,
+        eclipseActive
       );
 
+      eclipseFx.update(dt, totalTime, eclipseActive);
       const sunDir = getSunDirection(visualSunAngle, sim.state.planetModifier);
-      sceneMgr.updateSunDirection(sunDir, dt);
+      sceneMgr.updateSunDirection(sunDir, dt, eclipseFx.getDimFactor());
       planetMesh.update(sunDir, totalTime);
       biomeProps.update(totalTime);
+      eqRing.update(dt, totalTime);
+      anomalyMarkers.update(totalTime, sim.state.tick);
+      trafficSystem.update(totalTime);
       const hqNight = sim.getHQSunDot(visualSunAngle) < -0.05;
       const hqEmergency =
         sim.lastPower.blackoutRemainingSec > 0 ||
@@ -463,7 +548,8 @@ export function App() {
         cur.activeModal === 'market' ||
         cur.activeModal === 'contracts' ||
         cur.activeModal === 'doctrine' ||
-        cur.activeModal === 'dyson';
+        cur.activeModal === 'dyson' ||
+        cur.activeModal === 'journal';
 
       if (!modalOpaque) {
         sceneMgr.render();
@@ -510,6 +596,10 @@ export function App() {
       conduitSystem.dispose();
       drones.dispose();
       dysonRing.dispose();
+      anomalyMarkers.dispose();
+      trafficSystem.dispose();
+      eqRing.dispose();
+      eclipseFx.dispose();
       hqCore.dispose();
       orbitalFx.dispose();
       weatherVfx.dispose();
@@ -518,7 +608,7 @@ export function App() {
   }, []);
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#090C10]">
+    <div data-theme={activeTheme} className="relative w-full h-full overflow-hidden bg-[#090C10]">
       <canvas
         ref={canvasRef}
         className="w-full h-full block touch-none outline-none"
@@ -527,9 +617,9 @@ export function App() {
 
       <div className="fixed inset-0 z-[5] grain-overlay" />
 
-      <DiegeticBadgeOverlay />
-      <FloatingCalloutsOverlay />
-      <CinematicBannerOverlay />
+      {!freeOrbitMode && <DiegeticBadgeOverlay />}
+      {!freeOrbitMode && <FloatingCalloutsOverlay />}
+      {!freeOrbitMode && <CinematicBannerOverlay />}
 
       {/* Bande opaque solide sous la barre de statut iOS (zéro flou PWA standalone) */}
       <div
@@ -537,31 +627,48 @@ export function App() {
         style={{ height: 'env(safe-area-inset-top)' }}
       />
 
-      {/* Stack haut en flux Flexbox : zéro chevauchement entre TopBar, Radio et EventBanner */}
-      {!titleVisible && (
+      {/* Mode Orbite Libre (Diorama) : 1 tap n'importe où restaure le HUD */}
+      {freeOrbitMode && !titleVisible && (
+        <button
+          type="button"
+          onClick={toggleFreeOrbit}
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 safe-bottom hud-bar-crisp px-4 py-2 text-[10px] font-telemetry uppercase tracking-[0.2em] text-[#EAE4D3]/90"
+        >
+          Toucher pour afficher l&apos;interface
+        </button>
+      )}
+
+      {/* Stack haut en flux Flexbox : zéro chevauchement entre TopBar, Horloge, Radio et EventBanner */}
+      {!titleVisible && !freeOrbitMode && (
         <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right px-2 flex flex-col items-center gap-1.5 pointer-events-none">
           <TopTelemetryBar />
+          <div className="w-full max-w-3xl flex flex-wrap items-start justify-between gap-1.5 pointer-events-none">
+            <TerminatorClock />
+          </div>
           <RadioComms />
           <EventBanner />
         </div>
       )}
 
-      {/* Stack bas en flux Flexbox : TileInspectorSheet est TOUJOURS au-dessus de BottomDock, jamais coupé */}
-      {!titleVisible && (
+      {/* Stack bas en flux Flexbox : TileInspectorSheet est TOUJOURS au-dessus de BottomDock */}
+      {!titleVisible && !freeOrbitMode && (
         <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right px-2 pb-1 flex flex-col items-stretch gap-1.5 pointer-events-none">
           <TileInspectorSheet />
           <BottomDock />
         </div>
       )}
 
-      {!titleVisible && activeModal === 'tech' && <TechTreeModal />}
-      {!titleVisible && activeModal === 'market' && <MarketModal />}
-      {!titleVisible && activeModal === 'contracts' && <ContractsModal />}
-      {!titleVisible && activeModal === 'doctrine' && <DoctrineEraModal />}
-      {!titleVisible && activeModal === 'dyson' && <DysonModal />}
-      {!titleVisible && activeModal === 'settings' && <SettingsSaveModal />}
+      {!titleVisible && !freeOrbitMode && activeModal === 'tech' && <TechTreeModal />}
+      {!titleVisible && !freeOrbitMode && activeModal === 'market' && <MarketModal />}
+      {!titleVisible && !freeOrbitMode && activeModal === 'contracts' && <ContractsModal />}
+      {!titleVisible && !freeOrbitMode && activeModal === 'doctrine' && <DoctrineEraModal />}
+      {!titleVisible && !freeOrbitMode && activeModal === 'dyson' && <DysonModal />}
+      {!titleVisible && !freeOrbitMode && activeModal === 'settings' && <SettingsSaveModal />}
+      {!titleVisible && !freeOrbitMode && activeModal === 'journal' && <CampaignJournalModal />}
 
-      {!titleVisible && <DilemmaModal />}
+      {!titleVisible && !freeOrbitMode && <DilemmaModal />}
+      {!titleVisible && !freeOrbitMode && <AnomalyExpeditionModal />}
+      {!titleVisible && <EndingCinematicModal />}
       {!titleVisible && <OfflineReportModal />}
       <TitleOverlay />
     </div>

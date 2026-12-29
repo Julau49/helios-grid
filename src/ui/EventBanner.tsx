@@ -1,25 +1,15 @@
-import { useState } from 'react';
 import { EVENTS } from '../engine/data_registry';
 import { getRegionNameForTile } from '../engine/toponymy';
 import { useGameStore } from '../store/useGameStore';
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, InfoIcon, WarnIcon, WrenchIcon } from './Icons';
-
-const ONBOARDING_STEPS = [
-  { text: 'Elena : « Foreuse silicium sur un cratère voisin, et vite. » (+80 ₡)', action: 'tile' as const },
-  { text: 'Elena : « Pose un Labo Télémétrie pour ouvrir nos brevets. » (+15 Ω)', action: 'tile' as const },
-  { text: 'Elena : « Valide notre première techno dans le bureau d’études. » (+140 ₡)', action: 'tech' as const },
-  { text: 'Marek : « Signe et expédie ton premier contrat orbital. » (+25 Ω)', action: 'contracts' as const },
-  { text: 'Elena : « Étends la grille à 7 structures avant la prochaine nuit. » (+220 ₡)', action: 'tile' as const },
-];
+import { CheckIcon, InfoIcon, WarnIcon, WrenchIcon } from './Icons';
+import { MissionTrackerHUD } from './MissionTrackerHUD';
 
 export function EventBanner() {
   const hud = useGameStore((s) => s.hud);
   const sim = useGameStore((s) => s.sim);
   const toast = useGameStore((s) => s.toast);
-  const openModal = useGameStore((s) => s.openModal);
   const focusAlertTile = useGameStore((s) => s.focusAlertTile);
   const repairAll = useGameStore((s) => s.repairAll);
-  const [missionCollapsed, setMissionCollapsed] = useState(false);
 
   const activeEv = hud.activeEvents[0];
   const evDef = activeEv ? EVENTS.find((e) => e.id === activeEv.id) : null;
@@ -30,21 +20,17 @@ export function EventBanner() {
 
   const repairSum = sim.getGlobalRepairSummary();
   const canRepairAll = hud.credits >= repairSum.credits && hud.resources.tic >= repairSum.tic;
-  const showOnboarding = hud.era === 1 && hud.onboardingStep < 5;
-  const step = ONBOARDING_STEPS[hud.onboardingStep];
-
-  const handleGuideClick = () => {
-    if (!step) return;
-    if (step.action === 'tech') openModal('tech');
-    else if (step.action === 'contracts') openModal('contracts');
-    else {
-      const tid = sim.getSuggestedTileForOnboarding();
-      if (tid !== null) focusAlertTile(tid);
-    }
-  };
+  const eclipseLeft = sim.state.eclipseRemainingTicks ?? 0;
 
   return (
     <div className="w-full pointer-events-none flex flex-col items-center gap-1.5 px-1">
+      {eclipseLeft > 0 && (
+        <div className="hud-bar-crisp border-[#5BF0FF]/75 bg-[#091522] text-[#DCF7FF] px-3 py-1 text-[10.5px] font-telemetry uppercase tracking-wider flex items-center gap-1.5 animate-pulse">
+          <i className="led-dot led-plasma" />
+          <span>Grande Éclipse — Soleil occulté ({eclipseLeft}s)</span>
+        </div>
+      )}
+
       {hud.blackoutSec > 0 && (
         <div className="hud-bar-crisp border-[#FF3B30]/75 bg-[#2A0E0C] text-[#FFD1CE] px-3 py-1 text-[10.5px] font-telemetry uppercase tracking-wider flex items-center gap-1.5 animate-pulse">
           <WarnIcon className="w-3.5 h-3.5 text-[#FF3B30] shrink-0" />
@@ -82,42 +68,7 @@ export function EventBanner() {
         </button>
       )}
 
-      {/* Carnet de mission organique repliable porté par Elena Vance (multi-lignes complet) */}
-      {!evDef && showOnboarding && step && (
-        <div className="pointer-events-auto hud-bar-crisp border-[#F2A65A]/45 w-full max-w-md px-2.5 py-1.5">
-          <div className="flex items-start gap-1.5">
-            <button
-              type="button"
-              onClick={() => setMissionCollapsed((c) => !c)}
-              className="text-[#8C96A4] hover:text-[#EAE4D3] p-0.5 shrink-0 mt-0.5"
-              aria-label={missionCollapsed ? "Afficher l'objectif" : "Replier l'objectif"}
-            >
-              {missionCollapsed ? (
-                <ChevronRightIcon className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDownIcon className="w-3.5 h-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleGuideClick}
-              className="flex-1 min-w-0 text-left flex items-start justify-between gap-2 text-[10.5px] font-telemetry text-[#EAE4D3] active:scale-[0.99] transition"
-            >
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <span className="text-[#F2A65A] font-bold uppercase tracking-wider inline-block mr-2">
-                  NOTE {hud.onboardingStep + 1}/5
-                </span>
-                {!missionCollapsed && (
-                  <p className="text-[#EAE4D3]/92 leading-snug whitespace-normal break-words">
-                    {step.text}
-                  </p>
-                )}
-              </div>
-              <ChevronRightIcon className="w-3.5 h-3.5 text-[#F2A65A] shrink-0 mt-0.5" />
-            </button>
-          </div>
-        </div>
-      )}
+      <MissionTrackerHUD />
 
       {toast && (
         <div

@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { soundEngine } from '../audio/SoundEngine';
+import { getAnomalyByTile } from '../engine/anomaly_engine';
 import { canDeliverContract } from '../engine/contract_engine';
 import { TECH_TREE } from '../engine/data_registry';
+import type { EndingSummary, HudThemeId } from '../engine/narrative_types';
 import {
+  pushCustomRadio,
   resetRadioCooldowns,
   triggerRadioTransmission,
   type ActiveRadioMessage,
@@ -11,6 +14,7 @@ import {
 import { HeliosSimulation, type OfflineReport } from '../engine/simulation';
 import { clearSavedGame, exportSaveBase64, importSaveBase64, loadGameState, saveGameState } from '../engine/save_manager';
 import { canUnlockTech } from '../engine/tech_engine';
+import type { JournalTabId } from '../ui/CampaignJournalModal';
 import type {
   ActiveContract,
   ActiveDilemma,
@@ -34,7 +38,8 @@ export type ModalId =
   | 'contracts'
   | 'doctrine'
   | 'dyson'
-  | 'settings';
+  | 'settings'
+  | 'journal';
 
 export interface HudSnapshot {
   tick: number;
@@ -97,6 +102,11 @@ interface GameStore {
   cinematicTitle: { eyebrow: string; title: string; id: number } | null;
   chainBuildMode: boolean;
   lastBuiltTypeId: string | null;
+  freeOrbitMode: boolean;
+  activeJournalTab: JournalTabId;
+  activeAnomalyId: string | null;
+  endingSummary: EndingSummary | null;
+  activeTheme: HudThemeId;
   titleVisible: boolean;
   hasSavedGame: boolean;
   onBuildTrigger?: (tileId: number) => void;
@@ -107,6 +117,8 @@ interface GameStore {
   onLandingTrigger?: () => void;
   onCargoLaunch?: (label: string, color?: string) => void;
   onTechPulse?: () => void;
+  onIrisAurora?: () => void;
+  onFreeOrbitChange?: (active: boolean) => void;
 
   setCallbacks: (cbs: {
     onBuildTrigger?: (tileId: number) => void;
@@ -117,6 +129,8 @@ interface GameStore {
     onLandingTrigger?: () => void;
     onCargoLaunch?: (label: string, color?: string) => void;
     onTechPulse?: () => void;
+    onIrisAurora?: () => void;
+    onFreeOrbitChange?: (active: boolean) => void;
   }) => void;
   startNewColony: () => void;
   resumeColony: () => void;
@@ -138,6 +152,15 @@ interface GameStore {
   showCinematicTitle: (eyebrow: string, title: string) => void;
   toggleChainBuild: () => void;
   repairAll: () => void;
+  toggleFreeOrbit: () => void;
+  openJournal: (tab: JournalTabId) => void;
+  openAnomaly: (anomalyId: string | null) => void;
+  launchAnomalyDrone: (anomalyId: string) => void;
+  resolveAnomaly: (anomalyId: string, choiceId: string) => void;
+  resolveMissionChoice: (choiceId: string) => void;
+  setTheme: (theme: HudThemeId) => void;
+  dismissEnding: () => void;
+  pushSpeech: (speaker: 'elena' | 'kaelen' | 'marek' | 'iris', text: string) => void;
   focusAlertTile: (tileId: number) => void;
 
   // Actions métier
@@ -327,6 +350,11 @@ export const useGameStore = create<GameStore>()(
     cinematicTitle: null,
     chainBuildMode: false,
     lastBuiltTypeId: null,
+    freeOrbitMode: false,
+    activeJournalTab: 'missions',
+    activeAnomalyId: null,
+    endingSummary: null,
+    activeTheme: init.sim.state.activeTheme ?? 'apollo',
     titleVisible: true,
     hasSavedGame: init.hasSavedGame,
 
@@ -412,6 +440,12 @@ export const useGameStore = create<GameStore>()(
         set({ selectedTileId: tileId, hud: buildSnapshot(sim, tileId) });
         return;
       }
+      const anom = tileId !== null ? getAnomalyByTile(sim.state, tileId) : null;
+      if (anom && (anom.status === 'discovered' || anom.status === 'awaiting_choice' || anom.status === 'scanning')) {
+        soundEngine.playAnomalySonar();
+        set({ selectedTileId: tileId, activeAnomalyId: anom.id, hud: buildSnapshot(sim, tileId) });
+        return;
+      }
       soundEngine.playClick();
       set({ selectedTileId: tileId, hud: buildSnapshot(sim, tileId) });
     },
@@ -430,12 +464,25 @@ export const useGameStore = create<GameStore>()(
       }, 2800);
     },
     triggerRadio: (trigger, opts) => {
-      const { sim } = get();
+      const { sim, onIrisAurora } = get();
       const msg = triggerRadioTransmission(sim.state, sim.tiles, trigger, opts);
       if (msg) {
-        soundEngine.playRadioSquelch();
+        if (msg.speaker === 'iris') soundEngine.playIrisSignature();
+        else soundEngine.playRadioSquelch();
+        if (msg.irisAurora) onIrisAurora?.();
         set({ activeRadio: msg });
       }
+    },
+    pushSpeech: (speaker, text) => {
+      const { sim, onIrisAurora } = get();
+      const msg = pushCustomRadio(sim.state, speaker, text, speaker === 'iris');
+      if (speaker === 'iris') {
+        soundEngine.playIrisSignature();
+        onIrisAurora?.();
+      } else {
+        soundEngine.playRadioSquelch();
+      }
+      set({ activeRadio: msg });
     },
     dismissRadio: (seq) => {
       const cur = get().activeRadio;
@@ -466,6 +513,84 @@ export const useGameStore = create<GameStore>()(
         soundEngine.playError();
         showToast('Crédits ou TiC insuffisants pour tout réparer', 'error');
       }
+    },
+    toggleFreeOrbit: () => {
+      const next = !get().freeOrbitMode;
+      soundEngine.playClick();
+      set({ freeOrbitMode: next, activeModal: null });
+      get().onFreeOrbitChange?.(next);
+      if (next) get().triggerRadio('free_orbit_first');
+    },
+    openJournal: (tab) => {
+      soundEngine.playClick();
+      set({ activeModal: 'journal', activeJournalTab: tab });
+    },
+    openAnomaly: (anomalyId) => {
+      if (anomalyId) soundEngine.playAnomalySonar();
+      set({ activeAnomalyId: anomalyId });
+    },
+    launchAnomalyDrone: (anomalyId) => {
+      const { sim, showToast, refreshSnapshot, onWorldDirty } = get();
+      const res = sim.launchAnomalyDrone(anomalyId);
+      if (res.ok) {
+        haptic(12);
+        soundEngine.playAnomalySonar();
+        onWorldDirty?.();
+        showToast('Drone d’exploration en route', 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast(res.reason ?? 'Expédition impossible', 'error');
+      }
+    },
+    resolveAnomaly: (anomalyId, choiceId) => {
+      const { sim, showToast, refreshSnapshot, pushSpeech, triggerRadio, onWorldDirty } = get();
+      const res = sim.resolveAnomaly(anomalyId, choiceId);
+      if (res.ok && res.choice) {
+        haptic(12);
+        soundEngine.playMissionComplete();
+        onWorldDirty?.();
+        set({ activeAnomalyId: null });
+        showToast(res.unlockedRelic ? 'Relique récupérée !' : 'Archive consignée', 'success');
+        pushSpeech('kaelen', res.choice.resultText);
+        if (res.unlockedRelic) triggerRadio('relic_unlocked');
+        else triggerRadio('anomaly_resolved');
+        refreshSnapshot();
+      }
+    },
+    resolveMissionChoice: (choiceId) => {
+      const { sim, refreshSnapshot, showToast, pushSpeech, onIrisAurora } = get();
+      const res = sim.resolveMissionChoice(choiceId);
+      if (res.ok) {
+        haptic(14);
+        onWorldRefresh();
+        if (res.ending) {
+          soundEngine.playEndingTheme(res.ending.endingId);
+          onIrisAurora?.();
+          set({ endingSummary: res.ending, activeTheme: sim.state.activeTheme ?? get().activeTheme });
+        } else {
+          soundEngine.playMissionComplete();
+          if (res.completedMission) {
+            pushSpeech(res.completedMission.speaker, res.completedMission.completionText);
+          }
+          showToast('Décision enregistrée', 'success');
+        }
+        refreshSnapshot();
+      }
+      function onWorldRefresh() {
+        get().onWorldDirty?.();
+      }
+    },
+    setTheme: (theme) => {
+      const s = get().sim.state;
+      if (!(s.unlockedThemes ?? ['apollo']).includes(theme)) return;
+      soundEngine.playClick();
+      s.activeTheme = theme;
+      set({ activeTheme: theme });
+    },
+    dismissEnding: () => {
+      soundEngine.playClick();
+      set({ endingSummary: null });
     },
     focusAlertTile: (tileId) => {
       get().onFocusTile?.(tileId);
@@ -675,8 +800,12 @@ export const useGameStore = create<GameStore>()(
       sim.startPrestige(modifier);
       saveGameState(sim.state);
       onPlanetReset?.();
-      set({ activeModal: null, selectedTileId: null });
+      set({ activeModal: null, selectedTileId: null, endingSummary: null });
       showToast('Nouvelle exoplanète initialisée (+10 % rendement ancestral)', 'success');
+      if (sim.state.previousColonies && sim.state.previousColonies.length > 0) {
+        setTimeout(() => get().triggerRadio('prestige_echo'), 1400);
+        setTimeout(() => get().triggerRadio('prestige_echo_iris'), 8500);
+      }
       refreshSnapshot();
     },
     saveNow: () => {

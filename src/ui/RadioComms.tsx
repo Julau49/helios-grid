@@ -33,6 +33,13 @@ function RadarPortrait({ speaker, color }: { speaker: SpeakerId; color: string }
           <path d="M14.5 14H25.5" strokeWidth="2" />
         </g>
       )}
+      {speaker === 'iris' && (
+        <g stroke={color} strokeWidth="1.2" fill="none">
+          <polygon points="20,6 32,20 20,34 8,20" fill={color} fillOpacity="0.12" />
+          <path d="M6 20H13L16 14L20 26L24 12L27 20H34" strokeWidth="1.5" />
+          <circle cx="20" cy="20" r="2.2" fill={color} />
+        </g>
+      )}
     </svg>
   );
 }
@@ -44,6 +51,7 @@ function RadarPortrait({ speaker, color }: { speaker: SpeakerId; color: string }
 export function RadioComms() {
   const radio = useGameStore((s) => s.activeRadio);
   const dismissRadio = useGameStore((s) => s.dismissRadio);
+  const openJournal = useGameStore((s) => s.openJournal);
   const [oscActive, setOscActive] = useState(false);
 
   useEffect(() => {
@@ -101,7 +109,16 @@ export function RadioComms() {
               <CloseIcon className="w-3 h-3" />
             </button>
           </div>
-          <p className="text-[11px] leading-snug text-[#EAE4D3]/92">{radio.text}</p>
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <p className="text-[11px] leading-snug text-[#EAE4D3]/92 flex-1">{radio.text}</p>
+            <button
+              type="button"
+              onClick={() => openJournal('archives')}
+              className="text-[8.5px] font-telemetry uppercase text-[#8C96A4] hover:text-[#F2A65A] shrink-0"
+            >
+              Archive
+            </button>
+          </div>
         </div>
       </div>
     </div>
