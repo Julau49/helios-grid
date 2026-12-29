@@ -24,8 +24,8 @@
 | BUG-20 | H4.1 | FIXED | `src/render/BuildingFactory.ts:121-130,368-371,460-467` | `gridMat.emissiveIntensity` modulé selon nuit moyenne + `0` en blackout (safe iOS) | `tests/shader_safety.test.ts` + build |
 | BUG-21 | H4.1 | FIXED | `src/render/BuildingFactory.ts:9,185,303-313,469-475` | `rebuildAllStatic` préserve `aoMesh`/`levelRingMesh` pendant construction + capacité `724` | `tests/hardening_v4.test.ts` (BUG-19) + build |
 | BUG-22 | H4.1 | FIXED | `src/render/BuildingFactory.ts:398-445,477-527`, `src/render/buildings/IndustryModels.ts:168`, `src/render/buildings/EnergyModels.ts:9` | `lvlHeight` sur `animMesh`/`elevY`, base locale `(east,normal,north)`, `spinDrum`, `plumeMesh` 15 Hz, `.dispose()` complet | `tests/shader_safety.test.ts` + build |
-| BUG-23 | H4.2 | TODO | - | Fresnel Rayleigh atmosphère corrigé + `dt` exponentiel dans `AtmosphereMesh.update` | - |
-| BUG-24 | H4.2 | TODO | - | Halos additifs iOS sans bloom + `vCenterNormal` dans `perturbNormalAnalytic` + `°C` | - |
+| BUG-23 | H4.2 | FIXED | `src/render/AtmosphereMesh.ts:15,51-69,165-193` | Halo Rayleigh en cloche (`outerFade * innerFade`), `dt` exponentiel `1-exp(-k*dt)` (60/120 Hz) | `tests/shader_safety.test.ts` + build |
+| BUG-24 | H4.2 | FIXED | `src/render/SceneManager.ts:102-128`, `src/render/PlanetMesh.ts:118-125` | Halo solaire additif OLED sans bloom sur iOS (`bloomMode==='direct'`), `vCenterNormal.y` anti-couture polaire | `tests/shader_safety.test.ts` + build |
 | BUG-25 | H4.3 | TODO | - | Arcs laser antipodaux stables, teinte `nodeMat` brownout, `nodeMesh.dispose()` | - |
 | BUG-26 | H4.3 | TODO | - | Vélocité flick par vrai `dt`, flag `justPinched`, `offsetRatioY` dynamique, `clearViewOffset()` | - |
 | BUG-27 | H5.1 | TODO | - | Variables CSS `--hg-*` dans `index.css` et `TopTelemetryBar.tsx` (4 thèmes actifs) | - |

@@ -115,10 +115,10 @@ export class PlanetMesh {
           return v / max(length(v), 1e-5);
         }
 
-        // Base tangente analytique stable (0 dérivée écran, 0 NaN sur les chanfreins rasants iOS)
+        // Base tangente analytique stable (bascule sur vCenterNormal constant par tuile : zéro couture polaire)
         vec3 perturbNormalAnalytic(vec3 N, vec2 uv, float strength) {
           vec3 mapN = texture2D(uNormalMap, uv).xyz * 2.0 - 1.0;
-          vec3 ref = abs(N.y) < 0.88 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+          vec3 ref = abs(vCenterNormal.y) < 0.88 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
           vec3 T = safeNorm(cross(ref, N));
           vec3 B = safeNorm(cross(N, T));
           return safeNorm(N + (T * mapN.x + B * mapN.y) * strength);

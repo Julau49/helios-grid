@@ -14,6 +14,7 @@ export class AtmosphereMesh {
   private auroraMat: THREE.ShaderMaterial;
   private cloudMesh: THREE.Mesh;
   private irisPulse = 0;
+  private lastTimeSec = 0;
 
   constructor(planetRadius: number) {
     this.group = new THREE.Group();
@@ -52,21 +53,25 @@ export class AtmosphereMesh {
           vec3 L = uSunDir / max(length(uSunDir), 1e-5);
           vec3 N = vWorldNormal / max(length(vWorldNormal), 1e-5);
 
-          float fresnel = pow(max(0.0001, 0.68 - dot(-N, V)), 3.6);
+          float nv = clamp(dot(-N, V), 0.0, 1.0);
+          // Halo Rayleigh en cloche : 0 sur le bord externe (pas de coupure franche), pic à l'horizon
+          float outerFade = smoothstep(0.0, 0.36, nv);
+          float innerFade = smoothstep(0.95, 0.28, nv);
+          float halo = pow(max(0.0001, outerFade * innerFade), 1.35);
           float sunDot = dot(N, L);
           float day = smoothstep(-0.36, 0.52, sunDot);
           float terminator = exp(-pow(sunDot * 4.2, 2.0));
-          float mie = pow(max(0.0001, dot(-V, L)), 8.0) * 0.30;
+          float mie = pow(max(0.0001, dot(-V, L)), 8.0) * 0.32;
 
-          vec3 nightCol = vec3(0.015, 0.055, 0.16);
-          vec3 dayCol = vec3(0.11, 0.52, 0.92);
-          vec3 sunsetCol = vec3(0.95, 0.38, 0.10);
+          vec3 nightCol = vec3(0.02, 0.06, 0.17);
+          vec3 dayCol = vec3(0.14, 0.56, 0.96);
+          vec3 sunsetCol = vec3(0.98, 0.42, 0.12);
           vec3 col = mix(nightCol, dayCol, day);
-          col = mix(col, sunsetCol, terminator * 0.60);
-          col += vec3(0.95, 0.58, 0.24) * mie * fresnel;
+          col = mix(col, sunsetCol, terminator * 0.62);
+          col += vec3(0.98, 0.62, 0.26) * mie;
 
-          float alpha = clamp(fresnel * (0.16 + day * 0.42 + mie * 0.20), 0.0, 0.72);
-          gl_FragColor = vec4(clamp(col * fresnel * 0.92, vec3(0.0), vec3(1.5)), alpha);
+          float alpha = clamp(halo * (0.18 + day * 0.46 + mie * 0.18), 0.0, 0.72);
+          gl_FragColor = vec4(clamp(col * halo * 1.05, vec3(0.0), vec3(1.5)), alpha);
         }
       `,
     });
@@ -172,20 +177,34 @@ export class AtmosphereMesh {
     this.irisPulse = 1.0;
   }
 
-  public update(sunDir: [number, number, number], timeSec: number, auroraActive: boolean, stormActive: boolean): void {
+  public update(
+    sunDir: [number, number, number],
+    timeSec: number,
+    auroraActive: boolean,
+    stormActive: boolean,
+    dt?: number
+  ): void {
+    const frameDt = dt !== undefined ? Math.max(0, Math.min(0.1, dt)) : Math.max(0.001, Math.min(0.1, timeSec - this.lastTimeSec));
+    this.lastTimeSec = timeSec;
+
     this.atmoMat.uniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
     this.cloudMat.uniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
     this.cloudMat.uniforms.uTime.value = timeSec;
     this.cloudMesh.rotation.y = timeSec * 0.018;
     const targetStorm = stormActive ? 0.85 : 0.0;
-    this.cloudMat.uniforms.uStormIntensity.value += (targetStorm - this.cloudMat.uniforms.uStormIntensity.value) * 0.05;
+    const stormAlpha = 1 - Math.exp(-3.2 * frameDt);
+    this.cloudMat.uniforms.uStormIntensity.value +=
+      (targetStorm - this.cloudMat.uniforms.uStormIntensity.value) * stormAlpha;
 
     this.auroraMat.uniforms.uTime.value = timeSec;
     if (this.irisPulse > 0.001) {
-      this.irisPulse = Math.max(0, this.irisPulse - 0.006);
+      this.irisPulse *= Math.exp(-0.42 * frameDt);
+      if (this.irisPulse < 0.002) this.irisPulse = 0;
     }
     const targetAurora = Math.max(auroraActive ? 0.78 : 0.22, 0.22 + this.irisPulse * 0.82);
-    this.auroraMat.uniforms.uIntensity.value += (targetAurora - this.auroraMat.uniforms.uIntensity.value) * 0.08;
+    const auroraAlpha = 1 - Math.exp(-5.0 * frameDt);
+    this.auroraMat.uniforms.uIntensity.value +=
+      (targetAurora - this.auroraMat.uniforms.uIntensity.value) * auroraAlpha;
   }
 
   public dispose(): void {

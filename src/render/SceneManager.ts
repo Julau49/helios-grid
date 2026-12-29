@@ -106,6 +106,33 @@ export class SceneManager {
 
     this.setQuality('quality');
     this.initPostProcessing();
+    // Compensation OLED / sans HalfFloat bloom sur iOS Safari : exposition légère + halo additif solaire doux
+    if (this.bloomMode === 'direct') {
+      this.renderer.toneMappingExposure = 1.06;
+      const haloCanvas = document.createElement('canvas');
+      haloCanvas.width = 128;
+      haloCanvas.height = 128;
+      const hCtx = haloCanvas.getContext('2d');
+      if (hCtx) {
+        const g = hCtx.createRadialGradient(64, 64, 4, 64, 64, 64);
+        g.addColorStop(0, 'rgba(255, 224, 168, 0.55)');
+        g.addColorStop(0.35, 'rgba(255, 160, 74, 0.22)');
+        g.addColorStop(1, 'rgba(255, 110, 20, 0.0)');
+        hCtx.fillStyle = g;
+        hCtx.fillRect(0, 0, 128, 128);
+      }
+      const haloTex = new THREE.CanvasTexture(haloCanvas);
+      const haloMat = new THREE.SpriteMaterial({
+        map: haloTex,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.72,
+      });
+      const haloSprite = new THREE.Sprite(haloMat);
+      haloSprite.scale.set(64, 64, 1);
+      this.sunGroup.add(haloSprite);
+    }
     this.resize();
     this.bindContextEvents();
   }
