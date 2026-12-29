@@ -26,9 +26,15 @@ export function TopTelemetryBar() {
   const mwMax = Math.max(20, ...hud.mwHistory.map((v) => Math.abs(v)));
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right pointer-events-none px-2">
-      <div className="max-w-3xl mx-auto pointer-events-auto">
-        <div className="hud-bar-crisp rounded-2xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs tabular-nums">
+    <>
+      {/* Bande opaque solide sous la barre de statut iOS (élimine définitivement tout flou système en mode PWA accueil) */}
+      <div
+        className="fixed top-0 left-0 right-0 z-50 bg-[#05070C] pointer-events-none"
+        style={{ height: 'env(safe-area-inset-top)' }}
+      />
+      <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right pointer-events-none px-2">
+        <div className="max-w-3xl mx-auto pointer-events-auto">
+          <div className="hud-bar-crisp rounded-2xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs tabular-nums">
           {/* 4 KPIs cliquables */}
           <button
             type="button"
@@ -173,5 +179,6 @@ export function TopTelemetryBar() {
         )}
       </div>
     </div>
+    </>
   );
 }

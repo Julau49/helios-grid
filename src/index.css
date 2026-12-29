@@ -32,7 +32,7 @@
   isolation: isolate;
 }
 
-/* Surface nette sans backdrop-filter pour la barre supérieure fixe iOS */
+/* Surface nette sans flou système pour la barre supérieure fixe iOS */
 .hud-bar-crisp {
   background: linear-gradient(180deg, rgba(10, 16, 27, 0.94) 0%, rgba(6, 10, 18, 0.96) 100%);
   border: 1px solid rgba(56, 189, 248, 0.28);

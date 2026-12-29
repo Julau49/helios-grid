@@ -19,7 +19,7 @@ export function MarketModal() {
   const launch50 = getLaunchCost(sim.state, 50, mods);
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#05070C]/90 backdrop-blur-md flex flex-col safe-top safe-bottom">
+    <div className="fixed inset-0 z-40 bg-[#05070C]/96 flex flex-col safe-top safe-bottom">
       <div className="flex items-center justify-between px-4 py-3 border-b border-cyan-500/20">
         <div>
           <h2 className="text-sm font-bold tracking-wider uppercase text-amber-300">Marché Orbital</h2>

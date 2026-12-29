@@ -19,9 +19,11 @@ const OVERLAY_MAP: Record<OverlayMode, number> = {
 };
 
 /**
- * Maillage planétaire Goldberg haute précision :
- * prismes biseautés fermés + normal mapping PBR (derivative tangent frame)
- * + fissures magmatiques ridged-FBM + SSS cryo-polaire + AO de chanfrein + DataTexture 512x1 RGBA.
+ * Maillage planétaire Goldberg haute performance & 100 % sans NaN (iOS Safari / Metal safe) :
+ * - Aucune dérivée écran instable (source de rectangles noirs sur GPU Apple TBDR)
+ * - Zéro fbm 3D coûteux par pixel : exploite directement les textures PBR 512×512 pré-cuites
+ * - Normale perturbée analytiquement dans la base tangente locale de chaque tuile
+ * - Toutes les fonctions pow/normalize protégées + clamp de sortie anti-propagation bloom
  */
 export class PlanetMesh {
   public mesh: THREE.Mesh;
@@ -72,8 +74,10 @@ export class PlanetMesh {
         varying float vAo;
 
         void main() {
-          vNormal = normalize(mat3(modelMatrix) * normal);
-          vCenterNormal = normalize(mat3(modelMatrix) * aCenterNormal);
+          vec3 n = mat3(modelMatrix) * normal;
+          vec3 cn = mat3(modelMatrix) * aCenterNormal;
+          vNormal = n / max(length(n), 1e-5);
+          vCenterNormal = cn / max(length(cn), 1e-5);
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWorldPos = wp.xyz;
           vUv = uv;
@@ -104,80 +108,44 @@ export class PlanetMesh {
         varying float vEdgeFactor;
         varying float vAo;
 
-        // Hash & noise 3D rapide pour fissures volcaniques & micro-variations organiques
-        float hash31(vec3 p) {
-          p = fract(p * 0.1031);
-          p += dot(p, p.yzx + 33.33);
-          return fract((p.x + p.y) * p.z);
+        vec3 safeNorm(vec3 v) {
+          return v / max(length(v), 1e-5);
         }
 
-        float noise3(vec3 p) {
-          vec3 i = floor(p);
-          vec3 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(mix(hash31(i + vec3(0,0,0)), hash31(i + vec3(1,0,0)), f.x),
-                mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y),
-            mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x),
-                mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y),
-            f.z
-          );
-        }
-
-        float ridgedFbm(vec3 p) {
-          float sum = 0.0;
-          float amp = 0.5;
-          for (int i = 0; i < 4; i++) {
-            float n = 1.0 - abs(noise3(p) * 2.0 - 1.0);
-            sum += amp * n * n;
-            p *= 2.15;
-            amp *= 0.5;
-          }
-          return sum;
-        }
-
-        // Perturbation de normale tangent-space sans attribut tangent CPU (screen-space derivatives)
-        vec3 perturbNormal(vec3 N, vec3 worldPos, vec2 uv, float strength) {
+        // Base tangente analytique stable (0 dérivée écran, 0 NaN sur les chanfreins rasants iOS)
+        vec3 perturbNormalAnalytic(vec3 N, vec2 uv, float strength) {
           vec3 mapN = texture2D(uNormalMap, uv).xyz * 2.0 - 1.0;
-          mapN.xy *= strength;
-          vec3 dp1 = dFdx(worldPos);
-          vec3 dp2 = dFdy(worldPos);
-          vec2 duv1 = dFdx(uv);
-          vec2 duv2 = dFdy(uv);
-          vec3 dp2perp = cross(dp2, N);
-          vec3 dp1perp = cross(N, dp1);
-          vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
-          vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
-          float invmax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-6));
-          mat3 TBN = mat3(T * invmax, B * invmax, N);
-          return normalize(TBN * mapN);
+          vec3 ref = abs(N.y) < 0.88 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+          vec3 T = safeNorm(cross(ref, N));
+          vec3 B = safeNorm(cross(N, T));
+          return safeNorm(N + (T * mapN.x + B * mapN.y) * strength);
         }
 
-        vec3 getBiomeColor(float bid, float nMacro, float nDetail) {
-          if (bid < 0.5) { // Régolithe Ferreux riche et profond (Dune / Mars)
-            return mix(vec3(0.24, 0.13, 0.08), vec3(0.46, 0.27, 0.15), nMacro * 0.7 + nDetail * 0.3);
+        vec3 getBiomeColor(float bid, float m1, float m2) {
+          if (bid < 0.5) { // Régolithe Ferreux (Dune / Mars)
+            return mix(vec3(0.24, 0.125, 0.075), vec3(0.49, 0.285, 0.155), m1 * 0.65 + m2 * 0.35);
           }
-          if (bid < 1.5) { // Cratère Silicium ardoise sombre + reflets bleus
-            return mix(vec3(0.09, 0.14, 0.21), vec3(0.24, 0.35, 0.46), nMacro * 0.65 + nDetail * 0.35);
+          if (bid < 1.5) { // Cratère Silicium ardoise cristalline
+            return mix(vec3(0.085, 0.14, 0.22), vec3(0.24, 0.36, 0.49), m1 * 0.65 + m2 * 0.35);
           }
-          if (bid < 2.5) { // Faille Géothermique obsidienne noire/basalte chaud
-            return mix(vec3(0.05, 0.04, 0.04), vec3(0.16, 0.10, 0.08), nMacro);
+          if (bid < 2.5) { // Faille Géothermique obsidienne sombre
+            return mix(vec3(0.045, 0.038, 0.038), vec3(0.16, 0.095, 0.075), m1);
           }
-          if (bid < 3.5) { // Calotte Cryo-Polaire calibrée (bleuté/gris-glace, zéro blanc brûlé)
-            return mix(vec3(0.32, 0.50, 0.64), vec3(0.62, 0.72, 0.80), nMacro * 0.75 + nDetail * 0.25);
+          if (bid < 3.5) { // Calotte Cryo-Polaire bleutée maîtrisée
+            return mix(vec3(0.30, 0.48, 0.64), vec3(0.62, 0.74, 0.82), m1 * 0.72 + m2 * 0.28);
           }
-          if (bid < 4.5) { // Plateau Basaltique acier sombre structuré
-            return mix(vec3(0.08, 0.10, 0.14), vec3(0.16, 0.20, 0.26), nMacro * 0.7 + nDetail * 0.3);
+          if (bid < 4.5) { // Plateau Basaltique acier sombre
+            return mix(vec3(0.075, 0.098, 0.138), vec3(0.165, 0.205, 0.27), m1 * 0.7 + m2 * 0.3);
           }
-          // Pic Stratosphérique roche grise haute altitude
-          return mix(vec3(0.16, 0.19, 0.24), vec3(0.34, 0.39, 0.46), nMacro * 0.6 + nDetail * 0.4);
+          // Pic Stratosphérique
+          return mix(vec3(0.16, 0.195, 0.25), vec3(0.35, 0.40, 0.47), m1 * 0.6 + m2 * 0.4);
         }
 
         vec3 heatGradient(float h) {
           vec3 cold = vec3(0.05, 0.18, 0.52);
           vec3 mid = vec3(0.0, 0.78, 0.88);
           vec3 warm = vec3(1.0, 0.72, 0.06);
-          vec3 hot = vec3(1.35, 0.10, 0.18);
+          vec3 hot = vec3(1.25, 0.10, 0.18);
           if (h < 0.33) return mix(cold, mid, h * 3.0);
           if (h < 0.66) return mix(mid, warm, (h - 0.33) * 3.0);
           return mix(warm, hot, (h - 0.66) * 3.0);
@@ -190,62 +158,63 @@ export class PlanetMesh {
           float selectState = td.b;
           float builtFlag = td.a;
 
-          vec3 pSample = normalize(vWorldPos) * 4.5;
-          vec2 tileUv = vUv * 1.45 + vec2(fract(vTileId * 0.173), fract(vTileId * 0.317));
+          vec2 tileOff = vec2(fract(vTileId * 0.173), fract(vTileId * 0.317));
+          vec2 tileUv = vUv * 1.35 + tileOff;
+          vec2 macroUv = vUv * 0.45 + tileOff * 0.7;
+
           float surfaceTex = texture2D(uSurfaceMap, tileUv).r;
+          float macroTex = texture2D(uSurfaceMap, macroUv).r;
           float roughTex = texture2D(uRoughMap, tileUv).r;
-          float nMacro = noise3(pSample * 1.6);
-          float nDetail = surfaceTex;
 
-          // Normale perturbée PBR plus ciselée pour micro-relief rasante
-          vec3 N = perturbNormal(normalize(vNormal), vWorldPos, tileUv, vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.68 : 1.18);
-          vec3 V = normalize(cameraPosition - vWorldPos);
-          vec3 L = normalize(uSunDir);
-          vec3 H = normalize(L + V);
+          vec3 Nbase = safeNorm(vNormal);
+          float bumpStrength = (vBiomeId > 2.5 && vBiomeId < 3.5) ? 0.32 : 0.58;
+          vec3 N = perturbNormalAnalytic(Nbase, tileUv, bumpStrength);
+          vec3 V = safeNorm(cameraPosition - vWorldPos);
+          vec3 L = safeNorm(uSunDir);
+          vec3 H = safeNorm(L + V);
 
-          vec3 baseColor = getBiomeColor(vBiomeId, nMacro, nDetail);
-          baseColor *= (0.74 + surfaceTex * 0.52);
+          vec3 baseColor = getBiomeColor(vBiomeId, macroTex, surfaceTex);
+          baseColor *= (0.72 + surfaceTex * 0.54);
 
-          // Occlusion ambiante chanfrein + jupes hexagonales
           float ao = vAo * (1.0 - smoothstep(0.82, 1.0, vEdgeFactor) * 0.42);
-
-          // Éclairage PBR calibré ACES (contraste franc, zéro hautes lumières saturées)
-          float sunDotCenter = dot(vCenterNormal, L);
+          float sunDotCenter = dot(safeNorm(vCenterNormal), L);
           float ndl = max(0.0, dot(N, L));
           float ndv = max(0.001, dot(N, V));
-          float dayFactor = smoothstep(-0.20, 0.26, sunDotCenter);
+          float dayFactor = smoothstep(-0.20, 0.28, sunDotCenter);
           float twilight = exp(-pow(sunDotCenter * 4.8, 2.0));
 
           float roughness = clamp(roughTex * (vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.42 : vBiomeId > 0.5 && vBiomeId < 1.5 ? 0.50 : 0.88), 0.22, 0.96);
-          float specPow = mix(72.0, 14.0, roughness);
-          float spec = pow(max(0.0, dot(N, H)), specPow) * (1.0 - roughness * 0.82);
-          float fresnel = pow(1.0 - ndv, 4.2);
+          float specPow = mix(64.0, 12.0, roughness);
+          float spec = pow(max(0.0001, dot(N, H)), specPow) * (1.0 - roughness * 0.82);
+          float fresnel = pow(max(0.0001, 1.0 - ndv), 4.0);
 
-          vec3 skyAmbient = vec3(0.042, 0.068, 0.115) * ao;
-          vec3 sunDiffuse = baseColor * ndl * (0.14 + 0.86 * dayFactor) * ao;
+          vec3 skyAmbient = vec3(0.045, 0.072, 0.125) * ao;
+          vec3 sunDiffuse = baseColor * ndl * (0.14 + 0.88 * dayFactor) * ao;
           vec3 sunWarmRim = vec3(0.95, 0.40, 0.12) * twilight * (0.28 + 0.42 * ndl) * ao;
-          vec3 spaceRim = vec3(0.10, 0.36, 0.58) * fresnel * (0.18 + 0.35 * dayFactor);
+          vec3 spaceRim = vec3(0.11, 0.38, 0.62) * fresnel * (0.16 + 0.32 * dayFactor);
 
           vec3 color = baseColor * skyAmbient * 1.9 + sunDiffuse + sunWarmRim + spaceRim;
-          color += vec3(0.95, 0.88, 0.78) * spec * 0.30 * dayFactor;
+          color += vec3(0.96, 0.89, 0.78) * spec * 0.28 * dayFactor;
 
           // Sub-surface scattering glacé contenu (cryo_pole)
           if (vBiomeId > 2.5 && vBiomeId < 3.5) {
-            float sss = pow(max(0.0, dot(V, -L + N * 0.45)), 3.2) * 0.22 + twilight * 0.14;
-            color += vec3(0.20, 0.52, 0.76) * sss * ao;
+            float sss = pow(max(0.0001, dot(V, -L + N * 0.45)), 3.2) * 0.20 + twilight * 0.12;
+            color += vec3(0.18, 0.48, 0.74) * sss * ao;
           }
 
-          // Reflets cristallins iridescents (silicon_crater)
+          // Veines cristallines rapides (silicon_crater) via surfaceTex
           if (vBiomeId > 0.5 && vBiomeId < 1.5) {
-            float vein = smoothstep(0.68, 0.86, ridgedFbm(pSample * 2.6));
-            color += vec3(0.18, 0.56, 0.88) * vein * (0.14 + 0.35 * spec + 0.18 * dayFactor);
+            float vein = smoothstep(0.68, 0.88, surfaceTex);
+            color += vec3(0.16, 0.52, 0.85) * vein * (0.12 + 0.32 * spec + 0.16 * dayFactor);
           }
 
-          // Fissures magmatiques ridged-FBM vivantes (geothermal_rift)
+          // Fissures magmatiques animées rapides (geothermal_rift)
           if (vBiomeId > 1.5 && vBiomeId < 2.5) {
-            float crack = smoothstep(0.64, 0.86, ridgedFbm(pSample * 3.0 + vec3(0.0, uTime * 0.05, uTime * 0.03)));
-            float pulse = 0.78 + 0.22 * sin(uTime * 1.9 + vTileId * 1.3);
-            vec3 lavaCol = mix(vec3(1.1, 0.16, 0.0), vec3(1.9, 0.92, 0.14), smoothstep(0.76, 0.92, crack));
+            float f1 = sin(tileUv.x * 14.0 + macroTex * 6.0 + uTime * 0.4);
+            float f2 = cos(tileUv.y * 13.0 - surfaceTex * 5.0 - uTime * 0.3);
+            float crack = smoothstep(0.58, 0.86, f1 * f2);
+            float pulse = 0.80 + 0.20 * sin(uTime * 1.8 + vTileId * 1.3);
+            vec3 lavaCol = mix(vec3(1.0, 0.16, 0.0), vec3(1.65, 0.78, 0.12), smoothstep(0.74, 0.90, crack));
             color += lavaCol * crack * pulse * (1.0 - smoothstep(0.78, 1.0, vEdgeFactor) * 0.5);
           }
 
@@ -253,13 +222,13 @@ export class PlanetMesh {
           float nightFactor = smoothstep(0.16, -0.18, sunDotCenter);
           if (builtFlag > 0.5) {
             float padGlow = smoothstep(0.45, 0.05, vEdgeFactor) * nightFactor;
-            color += vec3(0.0, 0.65, 0.85) * padGlow * 0.22;
-            color += vec3(1.0, 0.68, 0.18) * smoothstep(0.72, 0.9, vEdgeFactor) * (0.18 + 0.24 * nightFactor);
+            color += vec3(0.0, 0.58, 0.78) * padGlow * 0.22;
+            color += vec3(0.95, 0.62, 0.14) * smoothstep(0.72, 0.9, vEdgeFactor) * (0.16 + 0.22 * nightFactor);
           }
 
           // Lueur de surchauffe locale en mode standard
           if (uOverlayMode == 0 && heat > 0.52) {
-            color += vec3(1.65, 0.20, 0.06) * (heat - 0.52) * 0.85;
+            color += vec3(1.35, 0.18, 0.05) * (heat - 0.52) * 0.75;
           }
 
           // 4 Modes d'Overlay tactiques
@@ -269,28 +238,28 @@ export class PlanetMesh {
             vec3 pCol = pEff < 0.05
               ? vec3(0.12, 0.16, 0.22)
               : pEff < 0.6
-                ? vec3(1.3, 0.28, 0.08)
+                ? vec3(1.2, 0.28, 0.08)
                 : pEff < 0.88
-                  ? vec3(1.15, 0.76, 0.06)
-                  : vec3(0.0, 1.15, 0.86);
+                  ? vec3(1.05, 0.72, 0.06)
+                  : vec3(0.0, 1.0, 0.78);
             color = mix(color * 0.22, pCol, 0.78);
           } else if (uOverlayMode == 3) {
-            color = mix(getBiomeColor(vBiomeId, nMacro, 0.5) * 1.25, color, 0.25);
+            color = mix(getBiomeColor(vBiomeId, macroTex, 0.5) * 1.2, color, 0.25);
           }
 
           // Liseré technique hexagonal très net entre tuiles
           float gridLine = smoothstep(0.86, 0.985, vEdgeFactor);
-          color = mix(color, vec3(0.02, 0.04, 0.07), gridLine * 0.58);
+          color = mix(color, vec3(0.02, 0.035, 0.06), gridLine * 0.56);
 
-          // Surbrillance sélection / hover HDR nette
+          // Surbrillance sélection / hover
           if (selectState > 0.75) {
-            float pulse = 0.75 + 0.25 * sin(uTime * 5.2);
-            color += vec3(0.0, 1.75, 2.0) * (0.14 + gridLine * 0.88) * pulse;
+            float pulse = 0.78 + 0.22 * sin(uTime * 5.0);
+            color += vec3(0.0, 1.15, 1.35) * (0.12 + gridLine * 0.78) * pulse;
           } else if (selectState > 0.35) {
-            color += vec3(0.0, 1.1, 1.35) * (0.08 + gridLine * 0.42);
+            color += vec3(0.0, 0.72, 0.92) * (0.06 + gridLine * 0.35);
           }
 
-          gl_FragColor = vec4(color, 1.0);
+          gl_FragColor = vec4(clamp(color, vec3(0.0), vec3(2.2)), 1.0);
         }
       `,
     });
@@ -360,7 +329,6 @@ export class PlanetMesh {
         const a0 = (i / k) * Math.PI * 2;
         const a1 = ((i + 1) / k) * Math.PI * 2;
 
-        // Face supérieure (AO maximal au centre, léger assombrissement en périphérie)
         pushVertex(cx, cy, cz, cn[0], cn[1], cn[2], 0.5, 0.5, tile.id, bid, 0.0, cn, 1.0);
         pushVertex(
           innerVerts[i][0], innerVerts[i][1], innerVerts[i][2],
@@ -375,7 +343,6 @@ export class PlanetMesh {
           tile.id, bid, 0.85, cn, 0.92
         );
 
-        // Chanfrein biseauté (capte un beau liseré de soleil)
         const b1 = innerVerts[i];
         const b2 = innerVerts[ni];
         const o1 = outerVerts[i];
@@ -389,7 +356,6 @@ export class PlanetMesh {
         pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.62);
         pushVertex(b2[0], b2[1], b2[2], bn[0], bn[1], bn[2], 1, 0, tile.id, bid, 0.9, cn, 0.88);
 
-        // Jupe latérale fermée (AO profond en bas)
         const d1 = bottomVerts[i];
         const d2 = bottomVerts[ni];
         const sn = computeFaceNormal(o1, d1, d2);

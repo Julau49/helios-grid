@@ -36,7 +36,7 @@ export function SettingsSaveModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#05070C]/90 backdrop-blur-md flex items-center justify-center p-4 safe-top safe-bottom">
+    <div className="fixed inset-0 z-40 bg-[#05070C]/95 flex items-center justify-center p-4 safe-top safe-bottom">
       <div className="glass-tactical rounded-2xl max-w-md w-full p-4 space-y-3 max-h-[85vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold uppercase tracking-wider text-cyan-200">Paramètres & Sauvegarde</h2>

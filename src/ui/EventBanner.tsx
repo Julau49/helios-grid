@@ -47,7 +47,7 @@ export function EventBanner() {
 
       {toast && (
         <div
-          className={`pointer-events-auto px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 shadow-lg border backdrop-blur-md transition ${
+          className={`pointer-events-auto px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 shadow-lg border transition ${
             toast.kind === 'error'
               ? 'bg-rose-950/90 border-rose-500/50 text-rose-100'
               : toast.kind === 'success'

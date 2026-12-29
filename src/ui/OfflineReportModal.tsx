@@ -13,7 +13,7 @@ export function OfflineReportModal() {
   const deltas = Object.entries(report.resourcesDelta).filter(([, v]) => Math.abs(v) >= 1);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-4">
       <div className="glass-tactical rounded-2xl max-w-sm w-full p-4 space-y-3 border-cyan-400/50">
         <div className="flex items-center gap-2 text-cyan-300">
           <Clock className="w-5 h-5" />

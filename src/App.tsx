@@ -44,7 +44,7 @@ function DiegeticBadgeOverlay() {
           type="button"
           onClick={() => focusAlertTile(b.tileId)}
           style={{ transform: `translate(${b.x - 14}px, ${b.y - 14}px)` }}
-          className={`pointer-events-auto absolute top-0 left-0 w-7 h-7 rounded-full flex items-center justify-center border shadow-lg backdrop-blur-sm ${
+          className={`pointer-events-auto absolute top-0 left-0 w-7 h-7 rounded-full flex items-center justify-center border shadow-lg ${
             b.kind === 'power'
               ? 'bg-rose-950/85 border-rose-400 text-rose-200 animate-pulse'
               : b.kind === 'heat'

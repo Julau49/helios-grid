@@ -144,7 +144,7 @@ export class DysonRingMesh {
           float wave = 0.5 + 0.5 * sin(vUv.x * 36.0 - uTime * 5.0);
           float pulse = 0.72 + 0.28 * sin(uTime * 2.6 + vUv.y * 12.0);
           vec3 col = mix(vec3(0.0, 1.45, 2.0), vec3(2.2, 1.45, 0.18), wave);
-          gl_FragColor = vec4(col * pulse, 0.42 + 0.35 * wave);
+          gl_FragColor = vec4(clamp(col * pulse, vec3(0.0), vec3(2.0)), clamp(0.42 + 0.35 * wave, 0.0, 0.92));
         }
       `,
     });

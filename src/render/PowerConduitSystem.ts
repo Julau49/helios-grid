@@ -75,7 +75,7 @@ export class PowerConduitSystem {
           }
 
           float alpha = 0.20 + packet * 0.62;
-          gl_FragColor = vec4(col * (0.28 + packet * 0.95), clamp(alpha, 0.0, 0.95));
+          gl_FragColor = vec4(clamp(col * (0.28 + packet * 0.95), vec3(0.0), vec3(2.0)), clamp(alpha, 0.0, 0.95));
         }
       `,
     });

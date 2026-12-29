@@ -70,6 +70,8 @@ export class BuildingFactory {
   private plumeGeo: THREE.ConeGeometry;
   private plumeMat: THREE.MeshBasicMaterial;
   private plumeTiles: Array<{ tileId: number; isCool: boolean }> = [];
+  private staticDirty = true;
+  private colorUpdateAccum = 0;
 
   constructor(tiles: TileData[], planetRadius: number) {
     this.tiles = tiles;
@@ -264,52 +266,62 @@ export class BuildingFactory {
       if (bucket.animMesh) bucket.animMesh.count = count;
     }
     this.plumeMesh.count = this.plumeTiles.length;
+    this.staticDirty = true;
   }
 
   public update(timeSec: number, sunDir: [number, number, number]): void {
     _sunVec.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
     let aoIdx = 0;
+    let anyBuildingUp = false;
+    this.colorUpdateAccum += 1;
+    const refreshColors = this.staticDirty || this.colorUpdateAccum >= 6; // ~10 Hz au lieu de 60 Hz
+    if (refreshColors) this.colorUpdateAccum = 0;
 
     for (const [typeId, bucket] of this.buckets) {
       const count = bucket.tiles.length;
       if (count === 0) continue;
+
+      const hasAnim = Boolean(bucket.animMesh);
+      let bucketStaticChanged = this.staticDirty;
 
       for (let i = 0; i < count; i++) {
         const tid = bucket.tiles[i];
         const tile = this.tiles[tid];
         if (!tile) continue;
 
-        const r = this.planetRadius + tile.altitude - 0.018;
-        _normal.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
-        _pos.copy(_normal).multiplyScalar(r);
-        _quat.setFromUnitVectors(_up, _normal);
-
-        const lvlScale = 0.94 + (bucket.levels[i] - 1) * 0.14;
         const bp = Math.max(0.05, Math.min(1, bucket.progress[i]));
-        _scale.set(lvlScale, lvlScale * bp, lvlScale);
-        _mat4.compose(_pos, _quat, _scale);
-        bucket.staticMesh.setMatrixAt(i, _mat4);
-        if (bucket.titaniumMesh) bucket.titaniumMesh.setMatrixAt(i, _mat4);
-
-        // Ombre de contact AO ancrée pile sur la surface de la tuile
-        if (aoIdx < 362) {
-          _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.008);
-          _scale.set(lvlScale * (0.8 + bp * 0.2), 1, lvlScale * (0.8 + bp * 0.2));
-          _mat4.compose(_pos, _quat, _scale);
-          this.aoMesh.setMatrixAt(aoIdx++, _mat4);
-          // Restaurer _pos et _scale pour la suite
-          _pos.copy(_normal).multiplyScalar(r);
-          _scale.set(lvlScale, lvlScale * bp, lvlScale);
+        if (bp < 1) {
+          anyBuildingUp = true;
+          bucketStaticChanged = true;
         }
 
-        const integrity = bucket.integrities[i];
+        const r = this.planetRadius + tile.altitude - 0.018;
+        _normal.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
+        const lvlScale = 0.94 + (bucket.levels[i] - 1) * 0.14;
+
+        if (bucketStaticChanged) {
+          _pos.copy(_normal).multiplyScalar(r);
+          _quat.setFromUnitVectors(_up, _normal);
+          _scale.set(lvlScale, lvlScale * bp, lvlScale);
+          _mat4.compose(_pos, _quat, _scale);
+          bucket.staticMesh.setMatrixAt(i, _mat4);
+          if (bucket.titaniumMesh) bucket.titaniumMesh.setMatrixAt(i, _mat4);
+          if (bucket.accentMesh) bucket.accentMesh.setMatrixAt(i, _mat4);
+
+          if (aoIdx < 362) {
+            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.008);
+            _scale.set(lvlScale * (0.8 + bp * 0.2), 1, lvlScale * (0.8 + bp * 0.2));
+            _mat4.compose(_pos, _quat, _scale);
+            this.aoMesh.setMatrixAt(aoIdx++, _mat4);
+          }
+        }
+
         const sunDot = _normal.dot(_sunVec);
         const nightFactor = Math.max(0, Math.min(1, (0.16 - sunDot) / 0.34));
         const eff = bucket.efficiencies[i];
 
-        if (bucket.accentMesh) {
-          _mat4.compose(_pos, _quat, _scale);
-          bucket.accentMesh.setMatrixAt(i, _mat4);
+        if (bucket.accentMesh && refreshColors) {
+          const integrity = bucket.integrities[i];
           const glowBoost = (0.42 + nightFactor * 0.95) * (0.35 + eff * 0.72);
           if (integrity < 45) {
             _color.setHex(0xff1e42).multiplyScalar(0.8 + 0.35 * Math.sin(timeSec * 8.5 + tid));
@@ -319,7 +331,10 @@ export class BuildingFactory {
           bucket.accentMesh.setColorAt(i, _color);
         }
 
-        if (bucket.animMesh) {
+        if (hasAnim && bucket.animMesh) {
+          _pos.copy(_normal).multiplyScalar(r);
+          _quat.setFromUnitVectors(_up, _normal);
+          _scale.set(lvlScale, lvlScale * bp, lvlScale);
           const at = bucket.spec.animType;
           if (at === 'spinY') {
             _spinQuat.setFromAxisAngle(_up, timeSec * (0.9 + eff * 1.15) + tid);
@@ -335,7 +350,6 @@ export class BuildingFactory {
             const elevY = cycle <= 1 ? cycle * 7.2 : (2 - cycle) * 7.2;
             _pos.addScaledVector(_normal, elevY);
           } else if (at === 'tiltSun') {
-            // Orientation solaire 3D réelle dans le repère tangent local de la tuile
             _refAxis.set(Math.abs(_normal.y) < 0.9 ? 0 : 1, Math.abs(_normal.y) < 0.9 ? 1 : 0, 0);
             _east.crossVectors(_refAxis, _normal).normalize();
             _north.crossVectors(_normal, _east).normalize();
@@ -348,7 +362,7 @@ export class BuildingFactory {
           }
           _mat4.compose(_pos, _quat, _scale);
           bucket.animMesh.setMatrixAt(i, _mat4);
-          if (typeId !== 'solar_panel') {
+          if (typeId !== 'solar_panel' && refreshColors) {
             const glowBoost = (0.48 + nightFactor * 1.05) * (0.42 + eff * 0.75);
             _color.setHex(bucket.spec.accentColor).multiplyScalar(glowBoost);
             bucket.animMesh.setColorAt(i, _color);
@@ -356,20 +370,25 @@ export class BuildingFactory {
         }
       }
 
-      bucket.staticMesh.instanceMatrix.needsUpdate = true;
-      if (bucket.titaniumMesh) bucket.titaniumMesh.instanceMatrix.needsUpdate = true;
-      if (bucket.accentMesh) {
-        bucket.accentMesh.instanceMatrix.needsUpdate = true;
-        if (bucket.accentMesh.instanceColor) bucket.accentMesh.instanceColor.needsUpdate = true;
+      if (bucketStaticChanged) {
+        bucket.staticMesh.instanceMatrix.needsUpdate = true;
+        if (bucket.titaniumMesh) bucket.titaniumMesh.instanceMatrix.needsUpdate = true;
+        if (bucket.accentMesh) bucket.accentMesh.instanceMatrix.needsUpdate = true;
+      }
+      if (bucket.accentMesh && refreshColors && bucket.accentMesh.instanceColor) {
+        bucket.accentMesh.instanceColor.needsUpdate = true;
       }
       if (bucket.animMesh) {
         bucket.animMesh.instanceMatrix.needsUpdate = true;
-        if (bucket.animMesh.instanceColor) bucket.animMesh.instanceColor.needsUpdate = true;
+        if (refreshColors && bucket.animMesh.instanceColor) bucket.animMesh.instanceColor.needsUpdate = true;
       }
     }
 
-    this.aoMesh.count = aoIdx;
-    this.aoMesh.instanceMatrix.needsUpdate = true;
+    if (this.staticDirty || anyBuildingUp) {
+      this.aoMesh.count = aoIdx;
+      this.aoMesh.instanceMatrix.needsUpdate = true;
+      this.staticDirty = anyBuildingUp;
+    }
 
     // Mise à jour des panaches thermiques / halos plasma
     for (let i = 0; i < this.plumeTiles.length; i++) {

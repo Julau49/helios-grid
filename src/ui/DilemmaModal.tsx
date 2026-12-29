@@ -10,7 +10,7 @@ export function DilemmaModal() {
   if (!d) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 safe-top safe-bottom">
+    <div className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-4 safe-top safe-bottom">
       <div className="glass-tactical rounded-2xl max-w-md w-full p-4 space-y-3 border-amber-400/50">
         <div className="flex items-start gap-2.5">
           <AlertCircle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />

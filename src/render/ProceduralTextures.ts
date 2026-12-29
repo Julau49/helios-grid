@@ -14,6 +14,8 @@ export interface ProceduralTextureAtlas {
   solar: PBRTextureSet;
   industrialGrid: PBRTextureSet;
   planetSurface: PBRTextureSet;
+  clouds: THREE.CanvasTexture;
+  nebula: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -89,7 +91,8 @@ function makeTexture(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, isColo
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 8;
+  // anisotropy 4 max pour compatibilité et fluidité optimale sur GPU Apple iOS
+  tex.anisotropy = 4;
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.needsUpdate = true;
   return tex;
@@ -462,6 +465,95 @@ function buildPlanetSurfaceSet(size = 512): PBRTextureSet {
   };
 }
 
+function buildCloudTexture(width = 512, height = 256): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(width, height);
+
+  for (let y = 0; y < height; y++) {
+    const v = y / height;
+    const lat = (v - 0.5) * Math.PI;
+    const cosLat = Math.cos(lat);
+    for (let x = 0; x < width; x++) {
+      const u = x / width;
+      const lon = u * Math.PI * 2;
+      // Projection périodique sans couture horizontale sur la sphère
+      const sx = Math.cos(lon) * cosLat * 2.2;
+      const sy = Math.sin(lon) * cosLat * 2.2;
+      const sz = Math.sin(lat) * 2.4;
+
+      const wx = fbm(sx + 4.1, sy + sz * 0.8, 301, 3);
+      const wy = fbm(sx - sz * 0.6 + 2.3, sy + 7.7, 317, 3);
+      const d = fbm(sx * 1.4 + wx * 1.35, sy * 1.4 + wy * 1.35 + sz * 0.7, 349, 4);
+      // Bandes cycloniques équatoriales + calottes plus claires
+      const bandBias = 0.08 * Math.sin(lat * 4.5);
+      const alpha = Math.max(0, Math.min(1, (d + bandBias - 0.48) * 3.1));
+
+      const o = (y * width + x) * 4;
+      const lum = Math.round(212 + d * 42);
+      img.data[o] = lum;
+      img.data[o + 1] = Math.min(255, lum + 4);
+      img.data[o + 2] = Math.min(255, lum + 12);
+      img.data[o + 3] = Math.round(alpha * alpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function buildNebulaTexture(width = 512, height = 256): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(width, height);
+
+  for (let y = 0; y < height; y++) {
+    const v = y / height;
+    const lat = (v - 0.5) * Math.PI;
+    const cosLat = Math.cos(lat);
+    for (let x = 0; x < width; x++) {
+      const u = x / width;
+      const lon = u * Math.PI * 2;
+      const dx = Math.cos(lon) * cosLat;
+      const dz = Math.sin(lon) * cosLat;
+      const dy = Math.sin(lat);
+
+      // Plan galactique incliné (Voie Lactée riche sans aucun coût shader par pixel)
+      const plane = dy * 0.85 + dx * 0.36 - dz * 0.24;
+      const band = Math.exp(-(plane * plane) * 8.5);
+      const n1 = fbm(dx * 3.1 + 2.0, dy * 3.1 + dz * 2.4 + 5.0, 503, 4);
+      const n2 = fbm(dx * 5.8 + n1 * 1.4, dz * 5.8 - dy * 2.2, 541, 4);
+      const dust = Math.max(0, Math.min(1, (n2 - 0.32) * 1.8));
+      const violet = Math.max(0, Math.min(1, (fbm(dx * 2.4 + 8.0, dy * 2.8 + dz * 1.9, 577, 3) - 0.48) * 2.0));
+
+      const r = 3 + band * (n1 * 22 + Math.pow(n1, 1.8) * 38 * Math.max(0, dx * 0.5 + 0.5)) + violet * 14;
+      const g = 5 + band * (n1 * 28 + dust * 26) + violet * 7;
+      const b = 10 + band * (n1 * 48 + dust * 46) + violet * 24;
+
+      const o = (y * width + x) * 4;
+      img.data[o] = Math.min(255, Math.round(r));
+      img.data[o + 1] = Math.min(255, Math.round(g));
+      img.data[o + 2] = Math.min(255, Math.round(b));
+      img.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 let cachedAtlas: ProceduralTextureAtlas | null = null;
 
 export function getProceduralTextures(): ProceduralTextureAtlas {
@@ -471,6 +563,8 @@ export function getProceduralTextures(): ProceduralTextureAtlas {
   const solar = buildSolarSet(512);
   const industrialGrid = buildIndustrialGridSet(512);
   const planetSurface = buildPlanetSurfaceSet(512);
+  const clouds = buildCloudTexture(512, 256);
+  const nebula = buildNebulaTexture(512, 256);
 
   cachedAtlas = {
     steel,
@@ -478,6 +572,8 @@ export function getProceduralTextures(): ProceduralTextureAtlas {
     solar,
     industrialGrid,
     planetSurface,
+    clouds,
+    nebula,
     dispose: () => {
       for (const set of [steel, titanium, solar, industrialGrid, planetSurface]) {
         set.albedo.dispose();
@@ -486,6 +582,8 @@ export function getProceduralTextures(): ProceduralTextureAtlas {
         set.metalness?.dispose();
         set.emissive?.dispose();
       }
+      clouds.dispose();
+      nebula.dispose();
       cachedAtlas = null;
     },
   };
