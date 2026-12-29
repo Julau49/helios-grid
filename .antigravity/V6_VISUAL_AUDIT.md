@@ -9,7 +9,7 @@
 | V6-3c | FIXED | `src/render/BiomePropsMesh.ts` | Retrait `Torus`/donuts, patates, escargot, pics acérés, bonhomme-de-neige, tige blanche ; miniatures `applyDioramaLight` | Typecheck/test/build verts |
 | V6-4a | FIXED | `buildings/EnergyModels.ts`, `IndustryModels.ts`, `SupportModels.ts`, `HQCoreMesh.ts` | Retrait `hexFoundation` (22 modèles), modèles adoucis, Q.G. céramique/sarcelle/miel | Typecheck/test/build verts |
 | V6-4b | FIXED | `src/render/BuildingFactory.ts` | Retrait 4 PBR `MeshStandardMaterial`/Sobel/`HG-05`, shader diorama unifié, plinthes fondues, solaires 2×3, fenêtres per-instance, halos iOS, vapeurs rondes | Typecheck/test/build verts |
-| V6-5a | TODO | `src/render/PowerConduitSystem.ts` | Conduits `NormalBlending` pastel-saturés non brûlés, perles rondes (`SphereGeometry`) | - |
+| V6-5a | FIXED | `src/render/PowerConduitSystem.ts` | Conduits `NormalBlending` pastel-saturés non brûlés, perles rondes (`SphereGeometry`) | Typecheck/test/build verts |
 | V6-5b | TODO | `src/render/DysonRingMesh.ts` | Retrait `metalness: 0.88` / `toneMapped: false` / `emissiveIntensity: 2.3+`, céramique/laiton/saphir | - |
 | V6-5c | TODO | `src/render/ConstructionVFX.ts`, `WeatherVFX.ts`, `OrbitalEffects.ts` | Particules sphériques douces, échafaudage crème-aqua, météo ambre-corail pastel | - |
 | V6-6a | TODO | `src/engine/simulation.ts` | Fix `/cycle` → `/min` dans `getPreviewDelta`, ajout `getBuildingLiveStats` (22 bât. + Q.G.) | - |

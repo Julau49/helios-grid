@@ -2,24 +2,22 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PowerGridSnapshot, TileData } from '../engine/types';
 
-const _nodeNominalColor = new THREE.Color(0x6ce0ff);
-const _nodeBrownoutColor = new THREE.Color(0xff6b6b);
+const _nodeNominalColor = new THREE.Color(0x3fc8f0);
+const _nodeBrownoutColor = new THREE.Color(0xf46b6b);
 
 /**
- * Conduits d'énergie volumétriques ORIENTÉS EXACTEMENT selon le flux réel Dijkstra
- * (source/batterie décharge → consommateurs / batterie en charge).
- * Impulsions directionnelles en forme de comète lumineuse avec couleur sémantique :
- *  - Or solaire (#FFB703) : flux direct de production / décharge batterie
- *  - Émeraude (#00FF9D) : charge batterie / relais laser optique
- *  - Cyan (#00E5FF) : transit nominal
- *  - Orange-Rouge (#FF4D29) : surcharge / déficit
+ * Conduits d'énergie Diorama soyeux (v6.0) :
+ * - NormalBlending semi-translucide (zéro trait blanc brûlé sur tuiles crème/pastel !)
+ * - Tube affiné (0.017 / laser 0.025) + impulsions directionnelles pastel-saturées
+ * - Perles rondes aux nœuds (SphereGeometry au lieu d'OctahedronGeometry)
+ * - Arche orthogonale anti-antipodale préservée
  */
 export class PowerConduitSystem {
   public group: THREE.Group;
   private material: THREE.ShaderMaterial;
   private mesh: THREE.Mesh;
   private nodeMesh: THREE.InstancedMesh;
-  private nodeGeo: THREE.OctahedronGeometry;
+  private nodeGeo: THREE.SphereGeometry;
   private nodeMat: THREE.MeshBasicMaterial;
   private tiles: TileData[];
   private planetRadius: number;
@@ -33,15 +31,15 @@ export class PowerConduitSystem {
     const geo = new THREE.BufferGeometry();
     this.material = new THREE.ShaderMaterial({
       transparent: true,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
         uBrownout: { value: 0 },
       },
-      vertexShader: `
+      vertexShader: /* glsl */ `
         precision highp float;
-        attribute float aFlowKind; // 0=prod/cyan, 1=charge/emerald, 2=discharge/amber, 3=laser/emerald-cyan
+        attribute float aFlowKind; // 0=prod/aqua, 1=charge/mint, 2=discharge/honey, 3=laser/aqua-mint
         attribute float aLoad;
         varying vec2 vUv;
         varying float vFlowKind;
@@ -53,7 +51,7 @@ export class PowerConduitSystem {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
-      fragmentShader: `
+      fragmentShader: /* glsl */ `
         precision highp float;
         uniform float uTime;
         uniform float uBrownout;
@@ -62,33 +60,31 @@ export class PowerConduitSystem {
         varying float vLoad;
 
         void main() {
-          // Impulsion asymétrique en "comète" : tête nette + traîne décroissante allant STRICTEMENT de u=0 (from) à u=1 (to)
-          float speed = mix(0.65, 1.35, clamp(vLoad, 0.0, 1.0));
+          // Impulsion lisse directionnelle (u=0 -> u=1), jamais cramée en blanc pur
+          float speed = mix(0.60, 1.25, clamp(vLoad, 0.0, 1.0));
           float phase = fract(vUv.x * 2.0 - uTime * speed);
-          float head = smoothstep(0.68, 0.96, phase) * smoothstep(1.0, 0.95, phase);
-          float tail = smoothstep(0.18, 0.95, phase) * 0.55;
-          float packet = head * 1.45 + tail;
+          float pulse = smoothstep(0.25, 0.90, phase) * smoothstep(1.0, 0.92, phase);
 
-          // Palette Diorama douce soyeuse (aqua, menthe, miel doré, corail en brownout)
-          vec3 col = mix(vec3(1.0, 0.45, 0.38), vec3(0.42, 0.88, 1.0), clamp(vLoad, 0.0, 1.0));
+          // Palette pastel-saturée lisible sur fond sable, neige ou mousse
+          vec3 col = mix(vec3(0.96, 0.48, 0.42), vec3(0.25, 0.78, 0.94), clamp(vLoad, 0.0, 1.0)); // #3FC8F0
           if (vFlowKind > 0.5 && vFlowKind < 1.5) {
-            col = vec3(0.40, 0.88, 0.68); // Charge batterie : Menthe sauge
+            col = vec3(0.33, 0.85, 0.62); // #54D89F charge batterie
           } else if (vFlowKind > 1.5 && vFlowKind < 2.5) {
-            col = vec3(0.98, 0.78, 0.42); // Décharge batterie : Miel laiton
+            col = vec3(0.96, 0.72, 0.35); // #F4B858 décharge batterie
           } else if (vFlowKind > 2.5) {
-            col = vec3(0.54, 0.94, 0.86); // Relais Laser : Aqua-menthe nacré
+            col = vec3(0.42, 0.88, 0.84); // Relais laser
           }
 
-          // Vacillement physique et glissement vers le corail en brownout
+          vec3 beadCol = mix(col, vec3(1.00, 0.98, 0.92), pulse * 0.42);
           float flicker = 1.0;
           if (uBrownout > 0.01) {
-            float wave = abs(sin(uTime * 19.0 + vUv.x * 11.0) * cos(uTime * 7.3));
-            flicker = mix(1.0, 0.28 + 0.72 * wave, uBrownout);
-            col = mix(col, vec3(1.0, 0.42, 0.42), uBrownout * 0.68);
+            float wave = abs(sin(uTime * 16.0 + vUv.x * 10.0) * cos(uTime * 6.5));
+            flicker = mix(1.0, 0.40 + 0.60 * wave, uBrownout);
+            beadCol = mix(beadCol, vec3(0.96, 0.42, 0.42), uBrownout * 0.72); // #F46B6B
           }
 
-          float alpha = (0.24 + packet * 0.54) * flicker;
-          gl_FragColor = vec4(clamp(col * (0.36 + packet * 0.72) * flicker, vec3(0.0), vec3(1.4)), clamp(alpha, 0.0, 0.86));
+          float alpha = clamp((0.36 + pulse * 0.44) * flicker, 0.16, 0.78);
+          gl_FragColor = vec4(clamp(beadCol, vec3(0.0), vec3(1.05)), alpha);
         }
       `,
     });
@@ -97,13 +93,13 @@ export class PowerConduitSystem {
     this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
 
-    // Connecteurs / nœuds lumineux aux extrémités des arcs électriques
-    this.nodeGeo = new THREE.OctahedronGeometry(0.055, 0);
+    // Perles rondes douces aux extrémités des conduits
+    this.nodeGeo = new THREE.SphereGeometry(0.038, 8, 6);
     this.nodeMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: 0x3fc8f0,
       transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.78,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     this.nodeMesh = new THREE.InstancedMesh(this.nodeGeo, this.nodeMat, 362);
@@ -139,14 +135,13 @@ export class PowerConduitSystem {
 
       a.set(ta.normal[0], ta.normal[1], ta.normal[2]).normalize();
       b.set(tb.normal[0], tb.normal[1], tb.normal[2]).normalize();
-      const baseR = this.planetRadius + (ta.altitude + tb.altitude) * 0.5 + 0.16;
-      const arch = link.isLaser ? 2.65 : 0.34;
+      const baseR = this.planetRadius + (ta.altitude + tb.altitude) * 0.5 + 0.14;
+      const arch = link.isLaser ? 2.5 : 0.30;
 
       const pStart = a.clone().multiplyScalar(baseR);
       const pEnd = b.clone().multiplyScalar(baseR);
       mid.copy(a).add(b);
       if (mid.lengthSq() < 0.0225) {
-        // BUG-25 : lien quasi antipodal (norme a+b < 0.15) -> arche orthogonale stable hors du noyau
         const refX = Math.abs(a.y) < 0.85 ? 0 : 1;
         const refY = Math.abs(a.y) < 0.85 ? 1 : 0;
         mid.set(refX, refY, 0).cross(a).normalize();
@@ -156,7 +151,7 @@ export class PowerConduitSystem {
       mid.multiplyScalar(baseR + arch);
 
       const curve = new THREE.QuadraticBezierCurve3(pStart, mid, pEnd);
-      const tubeRadius = link.isLaser ? 0.036 : 0.023;
+      const tubeRadius = link.isLaser ? 0.025 : 0.017;
       const tube = new THREE.TubeGeometry(curve, link.isLaser ? 20 : 12, tubeRadius, 6, false);
       const nonIdx = tube.index ? tube.toNonIndexed() : tube;
       if (nonIdx !== tube) tube.dispose();
@@ -189,7 +184,6 @@ export class PowerConduitSystem {
       }
     }
 
-    // Positionner les connecteurs lumineux aux nœuds connectés
     const mat4 = new THREE.Matrix4();
     const pos = new THREE.Vector3();
     let ni = 0;
@@ -197,7 +191,7 @@ export class PowerConduitSystem {
       if (ni >= 362) break;
       const t = this.tiles[tid];
       if (!t) continue;
-      pos.set(t.normal[0], t.normal[1], t.normal[2]).normalize().multiplyScalar(this.planetRadius + t.altitude + 0.16);
+      pos.set(t.normal[0], t.normal[1], t.normal[2]).normalize().multiplyScalar(this.planetRadius + t.altitude + 0.14);
       mat4.makeTranslation(pos.x, pos.y, pos.z);
       this.nodeMesh.setMatrixAt(ni++, mat4);
     }
