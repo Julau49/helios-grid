@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
-import { CloseIcon, CopyIcon, ResetIcon, SaveIcon, UploadIcon } from './Icons';
+import { CopyIcon, ResetIcon, SaveIcon, UploadIcon } from './Icons';
+import { ModalShell } from './ModalShell';
 
 export function SettingsSaveModal() {
   const quality = useGameStore((s) => s.quality);
@@ -39,24 +40,12 @@ export function SettingsSaveModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#090C10]/94 flex items-center justify-center p-4 safe-top safe-bottom">
-      <div className="hud-bar-crisp aero-reticle max-w-md w-full p-4 space-y-3 max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-2 border-b border-[#EAE4D3]/12">
-          <div>
-            <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[#F2A65A]">
-              Console Système // Archives
-            </div>
-            <h2 className="text-sm font-bold uppercase tracking-wider text-[#EAE4D3]">Paramètres & Sauvegarde</h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => openModal(null)}
-            className="w-8 h-8 aero-btn flex items-center justify-center text-[#EAE4D3] hover:bg-white/5"
-            aria-label="Fermer"
-          >
-            <CloseIcon className="w-4 h-4" />
-          </button>
-        </div>
+    <ModalShell
+      onClose={() => openModal(null)}
+      eyebrow="Console Système // Archives"
+      title="Paramètres & Sauvegarde"
+      maxWidthClass="max-w-md"
+    >
 
         <div className="space-y-1.5">
           <div className="text-[10px] font-telemetry uppercase tracking-wider text-[#8C96A4]">
@@ -202,7 +191,6 @@ export function SettingsSaveModal() {
             {confirmReset ? 'Confirmer l’effacement total ?' : 'Réinitialiser la Colonie'}
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

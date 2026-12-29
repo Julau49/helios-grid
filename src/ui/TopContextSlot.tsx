@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ANOMALY_MAP } from '../engine/anomaly_engine';
 import {
   canUnlockEndingC,
@@ -14,6 +13,7 @@ import { getBuildingCost, isBuildingUnlocked } from '../engine/tech_engine';
 import type { ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
 import { ChevronDownIcon, CloseIcon, CrosshairIcon, JournalIcon, RadioIcon } from './Icons';
+import { ModalShell } from './ModalShell';
 import { TerminatorClock } from './TerminatorClock';
 
 function MiniPortrait({ speaker, color }: { speaker: SpeakerId; color: string }) {
@@ -175,156 +175,132 @@ export function TopContextSlot() {
     ? Math.ceil(targetBuildCost.credits - hud.credits)
     : 0;
 
-  // Carte flottante éphémère rendue via createPortal dans document.body (BUG-30)
+  // Carte flottante éphémère réutilisant ModalShell (zéro portal dupliqué)
   const detailPortal =
-    missionDetailOpen && mission && typeof document !== 'undefined'
-      ? createPortal(
-          <div
-            className="fixed inset-0 z-50 bg-[rgba(9,12,16,0.72)] flex items-start justify-center p-4 pt-20 safe-top pointer-events-auto"
-            onClick={closeMissionDetail}
-          >
-            <div
-              className="hud-bar-crisp aero-reticle max-w-md w-full p-4 space-y-3 max-h-[74vh] overflow-y-auto"
-              style={{ borderColor: `${actColor}` }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--hg-line-dim)]">
-                <div>
-                  <div className="text-[9.5px] font-telemetry uppercase tracking-[0.2em]" style={{ color: actColor }}>
-                    {mission.code} // {SPEAKERS[mission.speaker].name}
-                  </div>
-                  <h3 className="text-sm font-bold uppercase text-[var(--hg-ivory)] mt-0.5">{mission.title}</h3>
+    missionDetailOpen && mission ? (
+      <ModalShell
+        onClose={closeMissionDetail}
+        eyebrow={`${mission.code} // ${SPEAKERS[mission.speaker].name}`}
+        title={mission.title}
+        maxWidthClass="max-w-md"
+      >
+        {mission.actionLabel && (
+          <div className="aero-card aero-card-amber px-3 py-2 text-[11px] font-telemetry text-[var(--hg-amber)]">
+            {mission.actionLabel}
+          </div>
+        )}
+
+        <p className="text-xs text-[var(--hg-ivory)]/85 leading-relaxed">{mission.briefing}</p>
+
+        {pendingMission && pendingMission.choices ? (
+          <div className="space-y-2">
+            {pendingMission.choices.map((ch) => {
+              const locked = Boolean(ch.requiresEndingC && !canUnlockEndingC(sim.state));
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  disabled={locked}
+                  onClick={() => {
+                    resolveMissionChoice(ch.id);
+                    closeMissionDetail();
+                  }}
+                  className="w-full text-left aero-card aero-card-amber p-3 disabled:opacity-35"
+                >
+                  <div className="text-xs font-bold text-[var(--hg-ivory)]">{ch.label}</div>
+                  <div className="text-[10px] font-telemetry text-[var(--hg-amber)] leading-snug">{ch.summary}</div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <>
+            {mission.howToSteps && mission.howToSteps.length > 0 && (
+              <div className="space-y-1">
+                <div className="text-[9.5px] font-telemetry uppercase tracking-wider text-[var(--hg-muted)]">
+                  Comment faire
+                </div>
+                <ol className="space-y-1 text-[11px] text-[var(--hg-ivory)]/90 list-decimal list-inside">
+                  {mission.howToSteps.map((s, i) => (
+                    <li key={i} className="leading-snug">{s}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            {mission.whyItMatters && (
+              <div className="aero-card px-3 py-2 text-[10.5px] text-[var(--hg-ok)] leading-snug border-[var(--hg-ok)]/35">
+                {mission.whyItMatters}
+              </div>
+            )}
+
+            {missingTechDef && (
+              <div className="aero-card px-3 py-2 flex items-center justify-between gap-2 border-[var(--hg-alarm)]/45">
+                <div className="text-[10px] font-telemetry text-[#FFD1CE] leading-snug">
+                  Prérequis manquant : <strong>{missingTechDef.name}</strong> ({missingTechDef.costScience} Ω)
                 </div>
                 <button
                   type="button"
-                  onClick={closeMissionDetail}
-                  className="min-w-[38px] min-h-[38px] aero-btn flex items-center justify-center text-[var(--hg-ivory)] hover:bg-white/5"
-                  aria-label="Fermer"
+                  onClick={() => openTechFocused(missingTechDef.id)}
+                  className="px-2.5 min-h-[36px] aero-btn bg-[var(--hg-plasma)]/20 border border-[var(--hg-plasma)]/55 text-[var(--hg-plasma)] text-[9.5px] font-telemetry font-bold uppercase shrink-0"
                 >
-                  <CloseIcon className="w-4 h-4" />
+                  Voir la Tech
                 </button>
               </div>
+            )}
 
-              {mission.actionLabel && (
-                <div className="aero-card aero-card-amber px-3 py-2 text-[11px] font-telemetry text-[var(--hg-amber)]">
-                  {mission.actionLabel}
+            {!missingTechDef && missingCredits > 0 && (
+              <div className="aero-card px-3 py-2 flex items-center justify-between gap-2 border-[rgba(var(--hg-amber-rgb),0.45)]">
+                <div className="text-[10px] font-telemetry text-[var(--hg-ivory)] leading-snug">
+                  Il manque <strong>{missingCredits} ₡</strong> pour {targetBuildingDef?.shortName}.
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => { closeMissionDetail(); openModal('market'); }}
+                  className="px-2.5 min-h-[36px] aero-btn bg-[rgba(var(--hg-amber-rgb),0.2)] border border-[rgba(var(--hg-amber-rgb),0.55)] text-[var(--hg-amber)] text-[9.5px] font-telemetry font-bold uppercase shrink-0"
+                >
+                  Marché
+                </button>
+              </div>
+            )}
 
-              <p className="text-xs text-[var(--hg-ivory)]/85 leading-relaxed">{mission.briefing}</p>
-
-              {pendingMission && pendingMission.choices ? (
-                <div className="space-y-2">
-                  {pendingMission.choices.map((ch) => {
-                    const locked = Boolean(ch.requiresEndingC && !canUnlockEndingC(sim.state));
-                    return (
-                      <button
-                        key={ch.id}
-                        type="button"
-                        disabled={locked}
-                        onClick={() => {
-                          resolveMissionChoice(ch.id);
-                          closeMissionDetail();
-                        }}
-                        className="w-full text-left aero-card aero-card-amber p-3 disabled:opacity-35"
-                      >
-                        <div className="text-xs font-bold text-[var(--hg-ivory)]">{ch.label}</div>
-                        <div className="text-[10px] font-telemetry text-[var(--hg-amber)] leading-snug">{ch.summary}</div>
-                      </button>
-                    );
-                  })}
+            <div className="space-y-1.5 pt-1">
+              {objResults.map(({ o, p }, idx) => (
+                <div key={idx} className="flex justify-between text-[10.5px] font-telemetry">
+                  <span className={p.done ? 'text-[var(--hg-ok)]' : 'text-[var(--hg-ivory)]/88'}>{o.label}</span>
+                  <span className={p.done ? 'text-[var(--hg-ok)]' : 'text-[var(--hg-amber)]'}>
+                    {o.kind === 'max_heat_below' ? `${p.current}%/<${o.target}%` : `${Math.min(p.current, p.target)}/${p.target}`}
+                  </span>
                 </div>
-              ) : (
-                <>
-                  {mission.howToSteps && mission.howToSteps.length > 0 && (
-                    <div className="space-y-1">
-                      <div className="text-[9.5px] font-telemetry uppercase tracking-wider text-[var(--hg-muted)]">
-                        Comment faire
-                      </div>
-                      <ol className="space-y-1 text-[11px] text-[var(--hg-ivory)]/90 list-decimal list-inside">
-                        {mission.howToSteps.map((s, i) => (
-                          <li key={i} className="leading-snug">{s}</li>
-                        ))}
-                      </ol>
-                    </div>
-                  )}
-
-                  {mission.whyItMatters && (
-                    <div className="aero-card px-3 py-2 text-[10.5px] text-[#34D399] leading-snug border-[#34D399]/35">
-                      {mission.whyItMatters}
-                    </div>
-                  )}
-
-                  {missingTechDef && (
-                    <div className="aero-card px-3 py-2 flex items-center justify-between gap-2 border-[#FF3B30]/45">
-                      <div className="text-[10px] font-telemetry text-[#FFD1CE] leading-snug">
-                        Prérequis manquant : <strong>{missingTechDef.name}</strong> ({missingTechDef.costScience} Ω)
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openTechFocused(missingTechDef.id)}
-                        className="px-2.5 min-h-[34px] aero-btn bg-[#2CE6FF]/20 border border-[#2CE6FF]/55 text-[#2CE6FF] text-[9.5px] font-telemetry font-bold uppercase shrink-0"
-                      >
-                        Voir la Tech
-                      </button>
-                    </div>
-                  )}
-
-                  {!missingTechDef && missingCredits > 0 && (
-                    <div className="aero-card px-3 py-2 flex items-center justify-between gap-2 border-[rgba(var(--hg-amber-rgb),0.45)]">
-                      <div className="text-[10px] font-telemetry text-[var(--hg-ivory)] leading-snug">
-                        Il manque <strong>{missingCredits} ₡</strong> pour {targetBuildingDef?.shortName}.
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => { closeMissionDetail(); openModal('market'); }}
-                        className="px-2.5 min-h-[34px] aero-btn bg-[rgba(var(--hg-amber-rgb),0.2)] border border-[rgba(var(--hg-amber-rgb),0.55)] text-[var(--hg-amber)] text-[9.5px] font-telemetry font-bold uppercase shrink-0"
-                      >
-                        Marché
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="space-y-1.5 pt-1">
-                    {objResults.map(({ o, p }, idx) => (
-                      <div key={idx} className="flex justify-between text-[10.5px] font-telemetry">
-                        <span className={p.done ? 'text-[#34D399]' : 'text-[var(--hg-ivory)]/88'}>{o.label}</span>
-                        <span className={p.done ? 'text-[#34D399]' : 'text-[var(--hg-amber)]'}>
-                          {o.kind === 'max_heat_below' ? `${p.current}%/<${o.target}%` : `${Math.min(p.current, p.target)}/${p.target}`}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {mission.targetAnomalyId && sim.state.anomalies?.[mission.targetAnomalyId]?.revealed && (
-                    <div className="text-[10px] font-telemetry text-[#5BF0FF]">
-                      Site ciblé : {ANOMALY_MAP[mission.targetAnomalyId]?.title}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleTargetClick}
-                      className="min-h-[42px] aero-btn bg-[var(--hg-amber)] text-[var(--hg-bg)] font-telemetry uppercase font-bold text-[10.5px] flex items-center justify-center gap-1"
-                    >
-                      <CrosshairIcon className="w-3.5 h-3.5" /> {targetBtnLabel}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { closeMissionDetail(); openJournal('missions'); }}
-                      className="min-h-[42px] aero-btn bg-[var(--hg-panel)] border border-[var(--hg-line-dim)] text-[var(--hg-ivory)] font-telemetry uppercase font-bold text-[10.5px] flex items-center justify-center gap-1"
-                    >
-                      <JournalIcon className="w-3.5 h-3.5" /> Journal
-                    </button>
-                  </div>
-                </>
-              )}
+              ))}
             </div>
-          </div>,
-          document.body
-        )
-      : null;
+
+            {mission.targetAnomalyId && sim.state.anomalies?.[mission.targetAnomalyId]?.revealed && (
+              <div className="text-[10px] font-telemetry text-[var(--hg-plasma)]">
+                Site ciblé : {ANOMALY_MAP[mission.targetAnomalyId]?.title}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleTargetClick}
+                className="min-h-[42px] aero-btn bg-[var(--hg-amber)] text-[var(--hg-bg)] font-telemetry uppercase font-bold text-[10.5px] flex items-center justify-center gap-1"
+              >
+                <CrosshairIcon className="w-3.5 h-3.5" /> {targetBtnLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => { closeMissionDetail(); openJournal('missions'); }}
+                className="min-h-[42px] aero-btn bg-[var(--hg-panel)] border border-[var(--hg-line-dim)] text-[var(--hg-ivory)] font-telemetry uppercase font-bold text-[10.5px] flex items-center justify-center gap-1"
+              >
+                <JournalIcon className="w-3.5 h-3.5" /> Journal
+              </button>
+            </div>
+          </>
+        )}
+      </ModalShell>
+    ) : null;
 
   // MODE 1 : Une tuile est sélectionnée -> auto-rétraction en micro-pilule
   if (selectedTileId !== null) {

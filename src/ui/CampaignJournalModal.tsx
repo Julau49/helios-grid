@@ -6,7 +6,8 @@ import type { HudThemeId } from '../engine/narrative_types';
 import { SPEAKERS } from '../engine/radio_engine';
 import { RELICS } from '../engine/relic_engine';
 import { useGameStore } from '../store/useGameStore';
-import { CheckIcon, CloseIcon, CrosshairIcon, LockIcon } from './Icons';
+import { CheckIcon, CrosshairIcon, LockIcon } from './Icons';
+import { ModalShell } from './ModalShell';
 
 export type JournalTabId = 'missions' | 'mastery' | 'archives' | 'crew' | 'achievements';
 
@@ -48,38 +49,25 @@ export function CampaignJournalModal() {
   const allLore = getAllLoreEntries();
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#090C10] flex flex-col safe-top safe-bottom">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#F2A65A]/22 bg-[#10161E] shrink-0">
-        <div>
-          <div className="text-[9px] font-telemetry uppercase tracking-[0.22em] text-[#F2A65A]">
-            Le Protocole Silence // {completedSet.size}/{CAMPAIGN_MISSIONS.length} Missions
-          </div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-[#EAE4D3]">
-            Journal de Commandement
-          </h2>
-        </div>
-        <button
-          type="button"
-          onClick={() => openModal(null)}
-          className="w-9 h-9 aero-btn bg-[#090C10] border border-[#F2A65A]/35 flex items-center justify-center text-[#EAE4D3]"
-          aria-label="Fermer"
-        >
-          <CloseIcon className="w-4 h-4" />
-        </button>
-      </div>
-
+    <ModalShell
+      onClose={() => openModal(null)}
+      eyebrow={`Le Protocole Silence // ${completedSet.size}/${CAMPAIGN_MISSIONS.length} Missions`}
+      title="Journal de Commandement"
+      maxWidthClass="max-w-3xl"
+      fullHeight
+      bodyClassName="px-3 py-3 space-y-2.5"
+    >
       {/* Onglets */}
-      <div className="px-2 py-2 flex gap-1 overflow-x-auto no-scrollbar border-b border-[#EAE4D3]/10 shrink-0 bg-[#0B1016]">
+      <div className="flex gap-1 overflow-x-auto no-scrollbar pb-2 border-b border-[var(--hg-line-dim)]">
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`shrink-0 px-3 py-1.5 aero-btn text-[10px] font-telemetry uppercase tracking-wider border transition ${
+            className={`shrink-0 px-3 py-1.5 min-h-[36px] aero-btn text-[10px] font-telemetry uppercase tracking-wider border transition ${
               tab === t.id
-                ? 'bg-[#F2A65A]/20 text-[#F2A65A] border-[#F2A65A]/55'
-                : 'bg-[#10161E] text-[#8C96A4] border-[#EAE4D3]/12'
+                ? 'bg-[rgba(var(--hg-amber-rgb),0.2)] text-[var(--hg-amber)] border-[var(--hg-amber)]/55'
+                : 'bg-[var(--hg-panel)] text-[var(--hg-muted)] border-[var(--hg-line-dim)]'
             }`}
           >
             {t.label}
@@ -88,7 +76,7 @@ export function CampaignJournalModal() {
       </div>
 
       {/* Contenu */}
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+      <div className="space-y-2.5">
         {tab === 'missions' && (
           <>
             {/* Opérations régionales dynamiques */}
@@ -394,6 +382,6 @@ export function CampaignJournalModal() {
           </div>
         )}
       </div>
-    </div>
+    </ModalShell>
   );
 }
