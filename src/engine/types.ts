@@ -153,6 +153,7 @@ export interface GameState {
   firstDuskWarned?: boolean;
   firstNightSurvived?: boolean;
   hasSeenFirstNight?: boolean;
+  nightBlackoutsCount?: number;
   seenTransmissions?: string[];
   colonyLog?: ColonyLogEntry[];
   campaign?: CampaignState;

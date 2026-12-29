@@ -138,9 +138,15 @@ export class HeliosSimulation {
     if (isNewCycle) {
       s.cycle++;
     }
-    // Rotation solaire continue (ou figée si verrouillage tidal)
+    // Rotation solaire continue RELATIVE (BUG-15 : préserve l'angle initial ~70s avant le 1er coucher)
+    const prevSunDot = this.getHQSunDot();
     if (s.planetModifier !== 'tidally_locked') {
-      s.sunAngle = (s.tick / ticksPerCycle) * Math.PI * 2;
+      s.sunAngle = (s.sunAngle + (Math.PI * 2) / ticksPerCycle) % (Math.PI * 2);
+    }
+    const newSunDot = this.getHQSunDot();
+    // Suivi des blackouts de la nuit courante (permet de valider une nuit propre ultérieure)
+    if (prevSunDot >= -0.05 && newSunDot < -0.05) {
+      s.nightBlackoutsCount = 0;
     }
 
     const mods = computeModifiers(s);
@@ -166,6 +172,9 @@ export class HeliosSimulation {
     this.lastPower = power;
     s.brownoutTimerSec = this.powerRuntime.brownoutTimerSec;
     s.blackoutRemainingSec = this.powerRuntime.blackoutRemainingSec;
+    if (newSunDot < -0.05 && power.blackoutRemainingSec > 0) {
+      s.nightBlackoutsCount = (s.nightBlackoutsCount ?? 0) + 1;
+    }
 
     // 3. Thermodynamique locale + diffusion
     const thermal = stepThermal(s, this.tiles, mods, power, events.heatDelta);
@@ -253,9 +262,12 @@ export class HeliosSimulation {
     for (let c = 0; c < cappedCycles; c++) {
       this.state.cycle++;
       this.state.tick += ticksPerCycle;
-      this.state.sunAngle = (this.state.cycle * 0.7) % (Math.PI * 2);
-      const avgPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 0.85, 0, this.lastDissipatedHeat, false);
-      const rep = stepProduction(this.state, this.tiles, mods, avgPower, 0.4, false);
+      // Progression solaire moyenne (jamais figée sur un seul angle arbitraire)
+      if (this.state.planetModifier !== 'tidally_locked') {
+        this.state.sunAngle = (this.state.sunAngle + 1.7) % (Math.PI * 2);
+      }
+      const avgPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 0.72, 0, this.lastDissipatedHeat, false);
+      const rep = stepProduction(this.state, this.tiles, mods, avgPower, 0.25, false);
       // Étaler sur ticksPerCycle * scale en limitant toute consommation nette au stock disponible
       const extraMult = ticksPerCycle * scale - 1;
       for (const k of Object.keys(rep.netResourcesPerTick) as ResourceId[]) {
@@ -270,8 +282,8 @@ export class HeliosSimulation {
       this.state.credits += rep.passiveCreditsPerTick * extraMult;
       this.state.stats.totalCreditsEarned += rep.passiveCreditsPerTick * extraMult;
       stepMarketCycle(this.state, this.rng, mods, {});
-      applyAutoSell(this.state, mods);
-      // Rembourser les prêts échus durant l'absence
+      applyAutoSell(this.state, mods, avgPower);
+      // Rembourser les prêts échus durant l'absence — déduire STRICTEMENT `actual` (BUG-16)
       if (this.state.loans.length > 0) {
         for (let i = this.state.loans.length - 1; i >= 0; i--) {
           const loan = this.state.loans[i];
@@ -279,7 +291,7 @@ export class HeliosSimulation {
           const actual = Math.min(this.state.credits, pay);
           this.state.credits -= actual;
           this.state.stats.totalCreditsSpent += actual;
-          loan.remainingCredits -= pay;
+          loan.remainingCredits -= actual;
           if (loan.remainingCredits <= 0.5) this.state.loans.splice(i, 1);
         }
       }
@@ -355,14 +367,20 @@ export class HeliosSimulation {
     };
     this.state.buildings[tileId] = inst;
 
-    // Auto-lier un nouveau Relais Laser à un autre relais existant
+    // Auto-lier un nouveau Relais Laser en chaîne/maillage sans écraser les paires existantes (BUG-17)
     if (def.isLaserRelay) {
-      const other = Object.values(this.state.buildings).find(
+      const others = Object.values(this.state.buildings).filter(
         (b) => b.tileId !== tileId && BUILDING_MAP[b.typeId]?.isLaserRelay
       );
-      if (other) {
-        inst.linkedTileId = other.tileId;
-        other.linkedTileId = tileId;
+      if (others.length > 0) {
+        const unlinked = others.find((b) => b.linkedTileId === undefined);
+        if (unlinked) {
+          inst.linkedTileId = unlinked.tileId;
+          unlinked.linkedTileId = tileId;
+        } else {
+          // Toutes les paires existantes sont intactes : le nouveau relais s'ancre dessus (maillage)
+          inst.linkedTileId = others[0].tileId;
+        }
       }
     }
     // Recalculer immédiatement le graphe électrique pour afficher instantanément le lien en 3D
@@ -380,7 +398,7 @@ export class HeliosSimulation {
     if (b.level === 2 && def.category === 'industry' && !mods.unlockLevel3Extractors) {
       return false;
     }
-    const cost = getUpgradeCost(def, b.level);
+    const cost = getUpgradeCost(def, b.level, this.state, mods);
     if (!cost) return false;
     if (this.state.credits < cost.credits) return false;
     for (const [res, amt] of Object.entries(cost.resources)) {
@@ -392,7 +410,8 @@ export class HeliosSimulation {
       if (amt) this.state.resources[res as ResourceId] -= amt;
     }
     b.level = (b.level + 1) as 2 | 3;
-    b.integrity = 100;
+    // Conserver l'intégrité actuelle (zéro réparation gratuite) et recalculer lastPower immédiatement
+    this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, this.lastEvents.solarMult, this.lastEvents.stormBonusMW, this.lastDissipatedHeat, false);
     return true;
   }
 
@@ -444,7 +463,8 @@ export class HeliosSimulation {
     if (!b) return false;
     const def = BUILDING_MAP[b.typeId];
     if (def) {
-      const levelMult = b.level === 1 ? 1 : b.level === 2 ? 2.2 : 4.2;
+      const levelMult =
+        b.level === 1 ? 1 : b.level === 2 ? def.upgradeCostMult[0] : def.upgradeCostMult[1];
       const refund = Math.round(def.costCredits * levelMult * 0.45);
       this.state.credits += refund;
     }
@@ -577,8 +597,6 @@ export class HeliosSimulation {
       blackoutRemainingSec: this.state.blackoutRemainingSec ?? 0,
     };
     const mods = computeModifiers(this.state);
-    initCampaignState(this.state);
-    ensureAnomaliesSeeded(this.state, this.tiles);
     // Filtrer d'éventuels contrats hérités d'anciennes sauvegardes demandant des ressources non débloquées
     this.state.availableContracts = this.state.availableContracts.filter((c) =>
       isContractAchievable(this.state, c.requirements)
@@ -665,7 +683,7 @@ export class HeliosSimulation {
       return { status: 'warn', message: 'Sous-alimenté — ajoutez de la production MW ou une Batterie.' };
     }
     if (b.localHeat > ECONOMY_CONFIG.thermal.localOverheatTemp) {
-      return { status: 'err', message: 'Surchauffe (> 80 °K) : rendement -35 %. Posez une Tour Cryo voisine.' };
+      return { status: 'err', message: 'Surchauffe (> 80 °C) : rendement -35 %. Posez une Tour Cryo voisine.' };
     }
     if (b.integrity < ECONOMY_CONFIG.maintenance.lowIntegrityThreshold) {
       return { status: 'warn', message: 'Intégrité < 50 % : rendement divisé par 2. Réparez la structure.' };
@@ -720,7 +738,7 @@ export class HeliosSimulation {
     } else if (def.powerProdMW > 0) {
       prodText = `+${mw.toFixed(0)} MW crête`;
     } else if (def.coolingOutput) {
-      prodText = `${heat.toFixed(0)} °K dissipation`;
+      prodText = `${heat.toFixed(0)} °C dissipation`;
     }
     return { mw: Math.round(mw * 10) / 10, heat: Math.round(heat * 10) / 10, prodText };
   }
@@ -785,19 +803,28 @@ function createNewGameState(
   );
   const anchor = eqCandidates.length > 0 ? eqCandidates[rng.int(0, eqCandidates.length - 1)] : tiles[0];
   const anchorLon = Math.atan2(anchor.normal[2], anchor.normal[0]);
-  // Placer le soleil ~0.48 rad avant le terminateur couchant pour voir l'ombre avancer vers la base
-  state.sunAngle = (anchorLon + 0.48 + Math.PI * 2) % (Math.PI * 2);
+  // Placer le soleil ~70 s avant le premier coucher de soleil (selon ticksPerCycle)
+  const ticksBeforeSunset = Math.min(70, Math.round(ECONOMY_CONFIG.ticksPerCycle * 0.39));
+  const radBeforeSunset = (ticksBeforeSunset / ECONOMY_CONFIG.ticksPerCycle) * Math.PI * 2;
+  state.sunAngle = (anchorLon + Math.PI / 2 - radBeforeSunset + Math.PI * 4) % (Math.PI * 2);
   state.hqTileId = anchor.id;
   state.hqStoredMWh = 8;
   state.firstDuskWarned = false;
   state.firstNightSurvived = false;
   state.hasSeenFirstNight = false;
+  state.nightBlackoutsCount = 0;
 
+  // Assigner chaque bâtiment de départ à une tuile voisine libre respectant preferredBiome en priorité (BUG-16)
   const neighborIds = anchor.neighbors.filter((nid) => nid !== anchor.id);
+  const usedStart = new Set<number>();
   start.starterBuildings.forEach((sb, idx) => {
-    const tid = neighborIds[idx % neighborIds.length];
     const def = BUILDING_MAP[sb.typeId];
-    if (!def || state.buildings[tid]) return;
+    if (!def) return;
+    const freeNbrs = neighborIds.filter((nid) => !usedStart.has(nid));
+    const preferred = freeNbrs.find((nid) => tiles[nid]?.biome === sb.preferredBiome);
+    const tid = preferred ?? freeNbrs[0];
+    if (tid === undefined) return;
+    usedStart.add(tid);
     state.buildings[tid] = {
       uid: `starter_${idx}`,
       typeId: sb.typeId,
@@ -823,6 +850,7 @@ function checkEraTransitions(state: GameState, power: PowerGridSnapshot): void {
   if (!nextDef) return;
   if (nextDef.reqProdMW && power.totalProductionMW < nextDef.reqProdMW) return;
   if (nextDef.reqCyclesSurvived && state.cycle < nextDef.reqCyclesSurvived) return;
+  if (nextDef.reqNoBlackout && state.stats.blackoutsCount > 0) return;
   if (nextDef.reqTechCount && state.unlockedTechs.length < nextDef.reqTechCount) return;
   if (nextDef.reqDoctrine && state.doctrine === 'none') return;
   if (nextDef.reqMaxHeat && state.globalHeat > nextDef.reqMaxHeat) return;
@@ -833,29 +861,22 @@ function checkEraTransitions(state: GameState, power: PowerGridSnapshot): void {
   state.stats.eraReachedTicks[state.era] = state.tick;
 }
 
+// Repère UI uniquement — les récompenses d'Acte I sont gérées exclusivement par campaign_engine.ts (BUG-16)
 function updateOnboardingStep(state: GameState): void {
   const bList = Object.values(state.buildings);
   if (state.onboardingStep === 0 && bList.some((b) => b.typeId === 'silicon_drill')) {
     state.onboardingStep = 1;
-    state.credits += 80;
-    state.stats.totalCreditsEarned += 80;
   }
   if (state.onboardingStep === 1 && bList.some((b) => b.typeId === 'telemetry_lab')) {
     state.onboardingStep = 2;
-    state.science += 15;
   }
   if (state.onboardingStep === 2 && state.unlockedTechs.length >= 1) {
     state.onboardingStep = 3;
-    state.credits += 140;
-    state.stats.totalCreditsEarned += 140;
   }
   if (state.onboardingStep === 3 && state.stats.contractsCompleted >= 1) {
     state.onboardingStep = 4;
-    state.science += 25;
   }
   if (state.onboardingStep === 4 && bList.length >= 7) {
     state.onboardingStep = 5;
-    state.credits += 220;
-    state.stats.totalCreditsEarned += 220;
   }
 }

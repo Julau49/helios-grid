@@ -464,7 +464,10 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     const sim = new HeliosSimulation(undefined, 1313);
     sim.state.firstNightSurvived = true;
     sim.state.stats.blackoutsCount = 1;
+    delete sim.state.nightBlackoutsCount;
     const objNight = { kind: 'survive_night_no_blackout' as const, target: 1, label: 'Nuit sans blackout' };
+    expect(evaluateObjective(sim.state, sim.lastPower, objNight).done).toBe(false);
+    sim.state.nightBlackoutsCount = 1;
     expect(evaluateObjective(sim.state, sim.lastPower, objNight).done).toBe(false);
 
     // Avec un compteur de nuit courante sans blackout = 0, le joueur peut récupérer sur la nuit suivante
@@ -510,5 +513,72 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     const negRes = resolveAnomalyChoice(sim.state, 'anom_h01', 'open_now');
     expect(negRes.ok).toBe(true);
     expect(sim.state.stats.totalCreditsSpent).toBeGreaterThanOrEqual(before);
+  });
+
+  it('BUG-15 : sunAngle progresse sans saut au tick 1 et démarre ~70 s avant le premier coucher', () => {
+    const sim = new HeliosSimulation(undefined, 1515);
+    const startAngle = sim.state.sunAngle;
+    const startDot = sim.getHQSunDot();
+    expect(startDot).toBeGreaterThan(0.35);
+
+    sim.tick();
+    const expectedStep = (Math.PI * 2) / ECONOMY_CONFIG.ticksPerCycle;
+    const delta = (sim.state.sunAngle - startAngle + Math.PI * 2) % (Math.PI * 2);
+    expect(delta).toBeCloseTo(expectedStep, 5);
+    // Vérifier qu'au bout de ~70 s le Q.G. atteint le crépuscule (proche de 0)
+    for (let i = 0; i < 69; i++) sim.tick();
+    expect(sim.getHQSunDot()).toBeLessThan(0.35);
+    expect(sim.getHQSunDot()).toBeGreaterThan(-0.35);
+  });
+
+  it('BUG-16 : pas de double récompense onboarding, prêt hors-ligne exact sans cash', () => {
+    const sim = new HeliosSimulation(undefined, 1616);
+    sim.state.campaign!.completedAll = true; // isole updateOnboardingStep de la récompense légitime m_1_01
+    const startCred = sim.state.credits;
+    const free = sim.tiles.find((t) => !sim.state.buildings[t.id] && t.id !== sim.state.hqTileId)!;
+    sim.state.buildings[free.id] = {
+      uid: 'sd', typeId: 'silicon_drill', tileId: free.id, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 0,
+    };
+    sim.tick();
+    // Aucune prime cachée +80 ₡ depuis updateOnboardingStep (seul le revenu passif ~0.15 ₡/tick s'ajoute)
+    expect(sim.state.onboardingStep).toBe(1);
+    expect(sim.state.credits - startCred).toBeLessThan(2);
+
+    // Prêt hors-ligne sans trésorerie ne réduit pas remainingCredits au-delà de actual
+    sim.state.buildings = {};
+    sim.state.credits = 0;
+    sim.state.loans = [{ id: 'loan_test', remainingCredits: 1000, perCyclePayment: 400, interestRate: 0.1 }];
+    sim.applyOfflineCatchUp(ECONOMY_CONFIG.ticksPerCycle);
+    expect(sim.state.loans.length).toBe(1);
+    expect(sim.state.loans[0].remainingCredits).toBeGreaterThan(900);
+  });
+
+  it('BUG-17 : 3e relais laser préserve la paire 1-2, upgrade ne répare pas gratuitement et demolish utilise upgradeCostMult', () => {
+    const sim = new HeliosSimulation(undefined, 1717);
+    sim.state.unlockedTechs.push('orbital_laser_grid', 'deep_extraction');
+    sim.state.credits = 1_000_000;
+    sim.state.resources = { fe: 5000, si: 5000, h2o: 5000, tic: 5000, micro: 5000, d2: 5000, qcore: 5000, he3: 5000 };
+    const freeTiles = sim.tiles.filter((t) => !sim.state.buildings[t.id] && t.id !== sim.state.hqTileId);
+    const [r1, r2, r3] = freeTiles;
+    expect(sim.buildOnTile(r1.id, 'laser_relay', true)).toBe(true);
+    expect(sim.buildOnTile(r2.id, 'laser_relay', true)).toBe(true);
+    expect(sim.buildOnTile(r3.id, 'laser_relay', true)).toBe(true);
+    // La paire 1-2 n'a PAS été écrasée par r3 !
+    expect(sim.state.buildings[r1.id].linkedTileId).toBe(r2.id);
+    expect(sim.state.buildings[r2.id].linkedTileId).toBe(r1.id);
+    expect(sim.state.buildings[r3.id].linkedTileId).toBeDefined();
+
+    // Upgrade ne répare pas gratuitement à 100 %
+    sim.state.buildings[r1.id].integrity = 63;
+    expect(sim.upgradeBuilding(r1.id)).toBe(true);
+    expect(sim.state.buildings[r1.id].integrity).toBe(63);
+
+    // Demolish utilise def.upgradeCostMult[0] (2.4 pour laser_relay) au lieu de 2.2 codé en dur
+    const def = BUILDING_MAP['laser_relay'];
+    const before = sim.state.credits;
+    sim.demolishBuilding(r1.id);
+    const expectedRefund = Math.round(def.costCredits * def.upgradeCostMult[0] * 0.45);
+    expect(sim.state.credits - before).toBe(expectedRefund);
   });
 });

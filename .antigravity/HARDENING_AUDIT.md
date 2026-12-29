@@ -16,9 +16,9 @@
 | BUG-12 | H2.1 | FIXED | `src/engine/dyson_engine.ts:10-128`, `src/engine/simulation.ts:538-544` | RL-10 dans `getDysonStageCost`, retrait `*0.5` sur `minSurplusMW`, `depositToDyson` incrémental, blocage blackout, noms FR | `tests/hardening_v4.test.ts` (BUG-12) |
 | BUG-13 | H2.2 | FIXED | `src/engine/campaign_engine.ts:4,132-136,193-204,274-335` | `survive_night_no_blackout` corrigé, `resolveCampaignChoice` propage `revealedAnomalies`/`triggerIrisAurora`, éclipse `90s`, `targetAnomalyId` vérifié | `tests/hardening_v4.test.ts` (BUG-13) |
 | BUG-14 | H2.2 | FIXED | `src/engine/anomaly_engine.ts:114-119`, `src/data/campaign_missions.json`, `src/engine/narrative_types.ts:65`, `src/data/dilemmas.json`, `tests/mission_clarity.test.ts` | `totalCreditsSpent` anomalies, typos `m_1_06`/`m_2_04`/`m_2_05` (`°C`), Fin C discrète, `uiTarget: mission_choice`, `%` dans `dilemmas.json` | `tests/hardening_v4.test.ts` (BUG-14) + `tests/mission_clarity.test.ts` |
-| BUG-15 | H2.3 | TODO | - | Incrément relatif `sunAngle` (fin de saut au tick 1, ~65-75s avant premier coucher) | - |
-| BUG-16 | H2.3 | TODO | - | Fin double récompense Acte I, prêts hors-ligne exacts, `starterBuildings` sur `preferredBiome` | - |
-| BUG-17 | H2.3 | TODO | - | Relais Laser maillage/chaîne, double init prestige retiré, upgrade sans réparation gratuite, demolish `upgradeCostMult`, `reqNoBlackout`, `°C`/`%` | - |
+| BUG-15 | H2.3 | FIXED | `src/engine/simulation.ts:144-156,796-805`, `src/engine/types.ts:156` | `sunAngle` relatif (fin saut tick 1), ~70s avant 1er coucher, `nightBlackoutsCount` suivi par nuit | `tests/hardening_v4.test.ts` (BUG-15) |
+| BUG-16 | H2.3 | FIXED | `src/engine/simulation.ts:253-286,808-830,854-872` | Fin double récompense onboarding, prêts hors-ligne exacts (`actual`), `starterBuildings` sur `preferredBiome` | `tests/hardening_v4.test.ts` (BUG-16) |
+| BUG-17 | H2.3 | FIXED | `src/engine/simulation.ts:365-450,584-592,684,739,842` | 3e relais laser préserve paire 1-2, fin double init prestige, upgrade sans réparation gratuite, demolish `upgradeCostMult`, `reqNoBlackout`, `°C` | `tests/hardening_v4.test.ts` (BUG-17) |
 | BUG-18 | H3.1 | TODO | - | Simulateur Monte-Carlo fidèle, bots corrigés (`depositToDyson`, `aggressive` vs `prudent`, `cryo_tower`), exit code réel | - |
 | BUG-19 | H4.1 | TODO | - | `accentMesh`/`animMesh` lumineux en `MeshBasicMaterial` (blackout/brownout/dégâts visibles) | - |
 | BUG-20 | H4.1 | TODO | - | `gridMat` émissif modulé jour/nuit et éteint en blackout | - |
