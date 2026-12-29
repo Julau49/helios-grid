@@ -9,6 +9,7 @@ export function DysonModal() {
   const hud = useGameStore((s) => s.hud);
   const sim = useGameStore((s) => s.sim);
   const openModal = useGameStore((s) => s.openModal);
+  const depositDyson = useGameStore((s) => s.depositDyson);
   const advanceDyson = useGameStore((s) => s.advanceDyson);
   const startPrestige = useGameStore((s) => s.startPrestige);
 
@@ -16,24 +17,24 @@ export function DysonModal() {
   const nextCost = getDysonStageCost(sim.state, mods);
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#090C10] flex flex-col safe-top safe-bottom">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#F2A65A]/25 bg-[#10161E] shrink-0">
+    <div className="fixed inset-0 z-40 bg-[var(--hg-bg)] flex flex-col safe-top safe-bottom">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--hg-line)] bg-[var(--hg-panel)] shrink-0">
         <div>
-          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[#F2A65A]">
+          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[var(--hg-amber)]">
             Mégastructure Orbitale // Prog. {hud.dysonStage}/5
           </div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-[#EAE4D3] flex items-center gap-1.5">
-            <OrbitIcon className="w-4 h-4 text-[#F2A65A]" />
+          <h2 className="text-sm font-bold tracking-wider uppercase text-[var(--hg-ivory)] flex items-center gap-1.5">
+            <OrbitIcon className="w-4 h-4 text-[var(--hg-amber)]" />
             Projet Anneau de Dyson
           </h2>
-          <p className="text-[10px] font-telemetry text-[#8C96A4]">
+          <p className="text-[10px] font-telemetry text-[var(--hg-muted)]">
             Plans Ancestraux NV.{hud.prestigeLevel} (+{hud.prestigeLevel * 10}% rendement global)
           </p>
         </div>
         <button
           type="button"
           onClick={() => openModal(null)}
-          className="w-9 h-9 aero-btn bg-[#090C10] border border-[#F2A65A]/35 flex items-center justify-center text-[#EAE4D3]"
+          className="min-w-[40px] min-h-[40px] aero-btn bg-[var(--hg-bg)] border border-[var(--hg-line)] flex items-center justify-center text-[var(--hg-ivory)]"
           aria-label="Fermer"
         >
           <CloseIcon className="w-4 h-4" />
@@ -44,6 +45,13 @@ export function DysonModal() {
         {ECONOMY_CONFIG.dysonStages.map((st) => {
           const done = hud.dysonStage >= st.stage;
           const isNext = hud.dysonStage + 1 === st.stage;
+          const hasAnyDepositable =
+            isNext &&
+            nextCost &&
+            Object.entries(nextCost.remainingResources).some(
+              ([res, rem]) => (rem ?? 0) > 0 && Math.floor(hud.resources[res as ResourceId]) >= 1
+            );
+
           return (
             <div
               key={st.stage}
@@ -52,50 +60,64 @@ export function DysonModal() {
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wide text-[#EAE4D3]">
+                <span className="text-xs font-bold uppercase tracking-wide text-[var(--hg-ivory)]">
                   0{st.stage}. {st.name}
                 </span>
-                <span className={`text-[9.5px] font-telemetry uppercase ${done ? 'text-[#34D399]' : 'text-[#F2A65A]'}`}>
+                <span className={`text-[9.5px] font-telemetry uppercase ${done ? 'text-[#34D399]' : 'text-[var(--hg-amber)]'}`}>
                   {done ? 'ACHEVÉ' : isNext ? 'ACTIF' : 'VERROUILLÉ'}
                 </span>
               </div>
-              <p className="text-[11px] text-[#EAE4D3]/75">{st.description}</p>
+              <p className="text-[11px] text-[var(--hg-ivory)]/75">{st.description}</p>
               {isNext && nextCost && (
                 <div className="pt-1 space-y-2">
                   <div className="flex flex-wrap gap-2 text-[10px] font-telemetry">
                     <span className={hud.credits >= nextCost.credits ? 'text-[#34D399]' : 'text-[#FF3B30]'}>
                       {nextCost.credits.toLocaleString('fr-FR')} ₡
                     </span>
-                    {Object.entries(nextCost.resources).map(([res, amt]) => (
-                      <span
-                        key={res}
-                        className={hud.resources[res as ResourceId] >= (amt ?? 0) ? 'text-[#34D399]' : 'text-[#FF3B30]'}
-                      >
-                        {amt} {ECONOMY_CONFIG.resources[res as ResourceId].symbol}
-                      </span>
-                    ))}
+                    {Object.entries(nextCost.resources).map(([res, req]) => {
+                      const r = res as ResourceId;
+                      const deposited = Math.floor(hud.dysonProgress?.[r] ?? 0);
+                      const target = req ?? 0;
+                      const rem = Math.max(0, target - deposited);
+                      const ok = rem === 0 || hud.resources[r] >= rem;
+                      return (
+                        <span key={res} className={ok ? 'text-[#34D399]' : 'text-[#FF3B30]'}>
+                          {deposited}/{target} {ECONOMY_CONFIG.resources[r].symbol}
+                        </span>
+                      );
+                    })}
                   </div>
                   <div className="text-[10px] font-telemetry text-[#2CE6FF] flex justify-between">
                     <span>STABILISATION</span>
                     <span>
-                      {Math.min(st.sustainedTicksReq, Math.floor(hud.dysonSustainedTicks))}/{st.sustainedTicksReq}s · ≥{Math.round(st.minSurplusMW * 0.5)} MW
+                      {Math.min(st.sustainedTicksReq, Math.floor(hud.dysonSustainedTicks))}/{st.sustainedTicksReq}s · ≥{Math.round(st.minSurplusMW)} MW
                     </span>
                   </div>
                   <div className="w-full h-2 seg-track">
                     <div
-                      className="h-full bg-[#F2A65A] transition-all duration-300"
+                      className="h-full bg-[var(--hg-amber)] transition-all duration-300"
                       style={{
                         width: `${Math.min(100, (hud.dysonSustainedTicks / Math.max(1, st.sustainedTicksReq)) * 100)}%`,
                       }}
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={advanceDyson}
-                    className="w-full py-2.5 aero-btn bg-[#F2A65A] text-[#090C10] font-telemetry uppercase tracking-widest font-bold text-xs"
-                  >
-                    Engager le Stade {st.stage}
-                  </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={!hasAnyDepositable}
+                      onClick={() => depositDyson()}
+                      className="w-full py-2.5 aero-btn bg-[var(--hg-panel)] border border-[rgba(var(--hg-amber-rgb),0.55)] text-[var(--hg-amber)] font-telemetry uppercase tracking-wider font-bold text-[11px] disabled:opacity-35"
+                    >
+                      Transférer les stocks
+                    </button>
+                    <button
+                      type="button"
+                      onClick={advanceDyson}
+                      className="w-full py-2.5 aero-btn bg-[var(--hg-amber)] text-[var(--hg-bg)] font-telemetry uppercase tracking-widest font-bold text-[11px]"
+                    >
+                      Engager le Stade {st.stage}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -107,7 +129,7 @@ export function DysonModal() {
             <div className="text-[#34D399] font-telemetry uppercase tracking-[0.18em] font-bold text-xs">
               Cœur Hélios Actif — Transit Prestige Ouvert
             </div>
-            <p className="text-xs text-[#EAE4D3]/80">
+            <p className="text-xs text-[var(--hg-ivory)]/80">
               Restez en orbite infinie ou engagez une nouvelle exoplanète extrême (+10 % rendement cumulatif).
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -118,10 +140,10 @@ export function DysonModal() {
                     key={mod}
                     type="button"
                     onClick={() => startPrestige(mod)}
-                    className="aero-btn p-2.5 bg-[#090C10] border border-[#F2A65A]/40 text-left hover:border-[#F2A65A]"
+                    className="aero-btn p-2.5 bg-[var(--hg-bg)] border border-[var(--hg-line)] text-left hover:border-[var(--hg-amber)]"
                   >
-                    <div className="text-xs font-bold uppercase text-[#F2A65A]">{m.name}</div>
-                    <div className="text-[10px] text-[#8C96A4] mt-0.5">{m.description}</div>
+                    <div className="text-xs font-bold uppercase text-[var(--hg-amber)]">{m.name}</div>
+                    <div className="text-[10px] text-[var(--hg-muted)] mt-0.5">{m.description}</div>
                   </button>
                 );
               })}

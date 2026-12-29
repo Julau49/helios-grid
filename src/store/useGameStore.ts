@@ -3,7 +3,7 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { soundEngine } from '../audio/SoundEngine';
 import { getAnomalyByTile } from '../engine/anomaly_engine';
 import { canDeliverContract } from '../engine/contract_engine';
-import { TECH_TREE } from '../engine/data_registry';
+import { BUILDING_MAP, ECONOMY_CONFIG, TECH_TREE } from '../engine/data_registry';
 import type { EndingSummary, HudThemeId } from '../engine/narrative_types';
 import {
   pushCustomRadio,
@@ -13,7 +13,7 @@ import {
 } from '../engine/radio_engine';
 import { HeliosSimulation, type OfflineReport } from '../engine/simulation';
 import { clearSavedGame, exportSaveBase64, importSaveBase64, loadGameState, saveGameState } from '../engine/save_manager';
-import { canUnlockTech } from '../engine/tech_engine';
+import { canUnlockTech, computeModifiers, getUpgradeCost } from '../engine/tech_engine';
 import type { JournalTabId } from '../ui/CampaignJournalModal';
 import type {
   ActiveContract,
@@ -74,6 +74,7 @@ export interface HudSnapshot {
   activeEvents: GameState['activeEvents'];
   pendingDilemma: ActiveDilemma | null;
   dysonStage: 0 | 1 | 2 | 3 | 4 | 5;
+  dysonProgress: Record<ResourceId, number>;
   dysonSustainedTicks: number;
   onboardingStep: number;
   autoSellThresholds: Partial<Record<ResourceId, number>>;
@@ -189,6 +190,7 @@ interface GameStore {
   takeLoan: (offerId: string) => void;
   repayLoan: (loanId: string) => void;
   resolveDilemma: (choiceId: string) => void;
+  depositDyson: (resource?: ResourceId, maxAmount?: number) => void;
   advanceDyson: () => void;
   startPrestige: (modifier: GameState['planetModifier']) => void;
   saveNow: () => void;
@@ -201,6 +203,28 @@ const MUTE_KEY = 'helios_muted_v4';
 const MUSIC_VOL_KEY = 'helios_music_vol_v4';
 const SFX_VOL_KEY = 'helios_sfx_vol_v4';
 const mwHistoryBuf: number[] = [];
+const THEME_ACCENT_HEX: Record<HudThemeId, string> = {
+  apollo: '#F2A65A',
+  aegis: '#7CE2B9',
+  vespera: '#E5B567',
+  iris: '#5BF0FF',
+};
+
+let pendingRadioTimers: number[] = [];
+function scheduleRadio(fn: () => void, ms: number): void {
+  const id = window.setTimeout(() => {
+    pendingRadioTimers = pendingRadioTimers.filter((t) => t !== id);
+    fn();
+  }, ms);
+  pendingRadioTimers.push(id);
+}
+function clearPendingRadioTimers(): void {
+  for (const id of pendingRadioTimers) {
+    window.clearTimeout(id);
+  }
+  pendingRadioTimers = [];
+}
+
 let toastSeq = 1;
 let cineSeq = 1;
 
@@ -317,6 +341,7 @@ function buildSnapshot(sim: HeliosSimulation, selectedTileId: number | null): Hu
     activeEvents: s.activeEvents.map((e) => ({ ...e })),
     pendingDilemma: s.pendingDilemma,
     dysonStage: s.dysonStage,
+    dysonProgress: { ...s.dysonProgress },
     dysonSustainedTicks: s.dysonSustainedTicks,
     onboardingStep: s.onboardingStep,
     autoSellThresholds: { ...s.autoSellThresholds },
@@ -376,6 +401,7 @@ export const useGameStore = create<GameStore>()(
     startNewColony: () => {
       soundEngine.unlock();
       soundEngine.playBuildLaser();
+      clearPendingRadioTimers();
       clearSavedGame();
       resetRadioCooldowns();
       mwHistoryBuf.length = 0;
@@ -383,21 +409,29 @@ export const useGameStore = create<GameStore>()(
       const newSim = new HeliosSimulation(undefined, freshSeed, 'standard', 'balanced', 0);
       set({
         sim: newSim,
+        speed: 1,
         titleVisible: false,
         hasSavedGame: true,
         selectedTileId: null,
         activeModal: null,
         offlineReport: null,
+        endingSummary: null,
+        activeAnomalyId: null,
+        chainBuildMode: false,
+        lastBuiltTypeId: null,
+        freeOrbitMode: false,
         activeRadio: null,
         radioQueue: [],
         missionDetailOpen: false,
         targetHighlight: { primaryTileId: null, hintTileIds: [] },
         focusTechId: null,
+        activeTheme: newSim.state.activeTheme ?? 'apollo',
         hud: buildSnapshot(newSim, null),
       });
+      get().onFreeOrbitChange?.(false);
       get().onPlanetReset?.();
       get().onLandingTrigger?.();
-      setTimeout(() => get().triggerRadio('landing'), 1600);
+      scheduleRadio(() => get().triggerRadio('landing'), 1600);
     },
     resumeColony: () => {
       soundEngine.unlock();
@@ -406,7 +440,7 @@ export const useGameStore = create<GameStore>()(
       set({ titleVisible: false });
       onFocusTile?.(sim.getHQTileId());
       if (offlineReport) {
-        setTimeout(() => get().triggerRadio('offline_return'), 900);
+        scheduleRadio(() => get().triggerRadio('offline_return'), 900);
       }
     },
     refreshSnapshot: () => {
@@ -459,7 +493,7 @@ export const useGameStore = create<GameStore>()(
         }
         return;
       }
-      // Mode construction en chaîne : un tap sur une tuile libre pose directement le dernier bâtiment
+      // Mode construction en chaîne : pose directement SANS ouvrir TileInspectorSheet (BUG-31)
       if (
         chainBuildMode &&
         lastBuiltTypeId &&
@@ -468,7 +502,9 @@ export const useGameStore = create<GameStore>()(
         sim.canBuildOnTile(tileId, lastBuiltTypeId).ok
       ) {
         get().build(tileId, lastBuiltTypeId);
-        set({ selectedTileId: tileId, missionDetailOpen: false, hud: buildSnapshot(sim, tileId) });
+        const builtName = BUILDING_MAP[lastBuiltTypeId]?.shortName ?? 'Structure';
+        get().showToast(`${builtName} posé`, 'success');
+        set({ selectedTileId: null, missionDetailOpen: false, hud: buildSnapshot(sim, null) });
         return;
       }
       const anom = getAnomalyByTile(sim.state, tileId);
@@ -639,16 +675,23 @@ export const useGameStore = create<GameStore>()(
       if (res.ok) {
         haptic(14);
         onWorldRefresh();
+        if (res.triggerIrisAurora) {
+          onIrisAurora?.();
+          soundEngine.playIrisSignature();
+        }
+        if (res.revealedAnomalies.length > 0) {
+          showToast(`${res.revealedAnomalies.length} nouvelle(s) anomalie(s) détectée(s)`, 'info');
+        }
         if (res.ending) {
           soundEngine.playEndingTheme(res.ending.endingId);
           onIrisAurora?.();
           set({ endingSummary: res.ending, activeTheme: sim.state.activeTheme ?? get().activeTheme });
         } else {
-          soundEngine.playMissionComplete();
+          if (!res.triggerIrisAurora) soundEngine.playMissionComplete();
           if (res.completedMission) {
             pushSpeech(res.completedMission.speaker, res.completedMission.completionText);
           }
-          showToast('Décision enregistrée', 'success');
+          if (res.revealedAnomalies.length === 0) showToast('Décision enregistrée', 'success');
         }
         refreshSnapshot();
       }
@@ -661,6 +704,7 @@ export const useGameStore = create<GameStore>()(
       if (!(s.unlockedThemes ?? ['apollo']).includes(theme)) return;
       soundEngine.playClick();
       s.activeTheme = theme;
+      saveGameState(s); // persister immédiatement le thème choisi (BUG-31)
       set({ activeTheme: theme });
     },
     dismissEnding: () => {
@@ -709,7 +753,31 @@ export const useGameStore = create<GameStore>()(
         refreshSnapshot();
       } else {
         soundEngine.playError();
-        showToast('Ressources insuffisantes pour améliorer', 'error');
+        const b = sim.state.buildings[tileId];
+        const def = b ? BUILDING_MAP[b.typeId] : undefined;
+        let reason = 'Amélioration impossible';
+        if (b && def) {
+          const mods = computeModifiers(sim.state);
+          if (b.level >= 3) {
+            reason = 'Niveau maximum atteint';
+          } else if (b.level === 2 && def.category === 'industry' && !mods.unlockLevel3Extractors) {
+            reason = 'Technologie requise : Extraction Profonde';
+          } else {
+            const cost = getUpgradeCost(def, b.level, sim.state, mods);
+            if (cost && sim.state.credits < cost.credits) {
+              reason = `Crédits insuffisants (${cost.credits} ₡ requis)`;
+            } else if (cost) {
+              const missing = Object.entries(cost.resources).find(
+                ([res, amt]) => amt && sim.state.resources[res as ResourceId] < amt
+              );
+              if (missing) {
+                const rName = ECONOMY_CONFIG.resources[missing[0] as ResourceId].name;
+                reason = `${rName} insuffisant (${missing[1]} requis)`;
+              }
+            }
+          }
+        }
+        showToast(reason, 'error');
       }
     },
     repair: (tileId) => {
@@ -774,7 +842,7 @@ export const useGameStore = create<GameStore>()(
       const res = sim.sell(r, qty);
       if (res.ok) {
         soundEngine.playCargoLaunch();
-        get().onCargoLaunch?.(`+${Math.round(res.netCredits).toLocaleString('fr-FR')} ₡`, '#F2A65A');
+        get().onCargoLaunch?.(`+${Math.round(res.netCredits).toLocaleString('fr-FR')} ₡`, THEME_ACCENT_HEX[get().activeTheme]);
         showToast(`Vendu : +${Math.round(res.netCredits)} ₡`, 'success');
         if (res.netCredits >= 2500) triggerRadio('big_sale');
         else if (aboveAvg && res.netCredits >= 120) triggerRadio('first_profitable_sale');
@@ -819,7 +887,7 @@ export const useGameStore = create<GameStore>()(
       if (sim.deliverOffer(id)) {
         soundEngine.playCargoLaunch();
         if (target) {
-          onCargoLaunch?.(`+${Math.round(target.rewardCredits).toLocaleString('fr-FR')} ₡`, '#34D399');
+          onCargoLaunch?.(`+${Math.round(target.rewardCredits).toLocaleString('fr-FR')} ₡`, THEME_ACCENT_HEX[get().activeTheme]);
         }
         showToast('Livraison confirmée ! Prime créditée.', 'success');
         if (sim.state.contractStreak >= 3) triggerRadio('contract_streak');
@@ -856,6 +924,18 @@ export const useGameStore = create<GameStore>()(
         refreshSnapshot();
       }
     },
+    depositDyson: (resource, maxAmount) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      const res = sim.depositDyson(resource, maxAmount);
+      if (res.ok) {
+        soundEngine.playClick();
+        showToast(`${res.depositedTotal} unités transférées vers Dyson`, 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast(res.reason ?? 'Aucune ressource disponible', 'error');
+      }
+    },
     advanceDyson: () => {
       const { sim, refreshSnapshot, showToast, onDysonStageUp, triggerRadio } = get();
       const res = sim.advanceDyson();
@@ -876,14 +956,23 @@ export const useGameStore = create<GameStore>()(
     },
     startPrestige: (modifier) => {
       const { sim, refreshSnapshot, onPlanetReset, showToast } = get();
+      clearPendingRadioTimers();
+      resetRadioCooldowns();
       mwHistoryBuf.length = 0;
       sim.startPrestige(modifier);
       saveGameState(sim.state);
       onPlanetReset?.();
+      get().onFreeOrbitChange?.(false);
       set({
+        speed: 1,
         activeModal: null,
         selectedTileId: null,
         endingSummary: null,
+        activeAnomalyId: null,
+        chainBuildMode: false,
+        lastBuiltTypeId: null,
+        freeOrbitMode: false,
+        activeRadio: null,
         radioQueue: [],
         missionDetailOpen: false,
         targetHighlight: { primaryTileId: null, hintTileIds: [] },
@@ -891,8 +980,8 @@ export const useGameStore = create<GameStore>()(
       });
       showToast('Nouvelle exoplanète initialisée (+10 % rendement ancestral)', 'success');
       if (sim.state.previousColonies && sim.state.previousColonies.length > 0) {
-        setTimeout(() => get().triggerRadio('prestige_echo'), 1400);
-        setTimeout(() => get().triggerRadio('prestige_echo_iris'), 8500);
+        scheduleRadio(() => get().triggerRadio('prestige_echo'), 1400);
+        scheduleRadio(() => get().triggerRadio('prestige_echo_iris'), 8500);
       }
       refreshSnapshot();
     },
@@ -904,17 +993,28 @@ export const useGameStore = create<GameStore>()(
     importBase64: (str) => {
       const state = importSaveBase64(str);
       if (!state) return false;
+      clearPendingRadioTimers();
+      resetRadioCooldowns();
       mwHistoryBuf.length = 0;
       const newSim = new HeliosSimulation(state);
       saveGameState(newSim.state);
+      get().onFreeOrbitChange?.(false);
       set({
         sim: newSim,
+        speed: 1,
         selectedTileId: null,
         activeModal: null,
+        endingSummary: null,
+        activeAnomalyId: null,
+        chainBuildMode: false,
+        lastBuiltTypeId: null,
+        freeOrbitMode: false,
+        activeRadio: null,
         radioQueue: [],
         missionDetailOpen: false,
         targetHighlight: { primaryTileId: null, hintTileIds: [] },
         focusTechId: null,
+        activeTheme: newSim.state.activeTheme ?? 'apollo',
       });
       get().onPlanetReset?.();
       get().refreshSnapshot();
@@ -922,17 +1022,28 @@ export const useGameStore = create<GameStore>()(
       return true;
     },
     resetSave: () => {
+      clearPendingRadioTimers();
+      resetRadioCooldowns();
       clearSavedGame();
       mwHistoryBuf.length = 0;
       const newSim = new HeliosSimulation(undefined, (Date.now() >>> 0), 'standard', 'balanced', 0);
+      get().onFreeOrbitChange?.(false);
       set({
         sim: newSim,
+        speed: 1,
         selectedTileId: null,
         activeModal: null,
+        endingSummary: null,
+        activeAnomalyId: null,
+        chainBuildMode: false,
+        lastBuiltTypeId: null,
+        freeOrbitMode: false,
+        activeRadio: null,
         radioQueue: [],
         missionDetailOpen: false,
         targetHighlight: { primaryTileId: null, hintTileIds: [] },
         focusTechId: null,
+        activeTheme: newSim.state.activeTheme ?? 'apollo',
       });
       get().onPlanetReset?.();
       get().refreshSnapshot();

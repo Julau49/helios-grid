@@ -311,6 +311,7 @@ export function App() {
       (s) => s.quality,
       (q) => sceneMgr.setQuality(q)
     );
+    let sheetExpanded = false;
     const updateViewOffset = () => {
       const tid = useGameStore.getState().selectedTileId;
       if (tid === null) {
@@ -318,8 +319,13 @@ export function App() {
         return;
       }
       const side = window.matchMedia('(min-width: 1024px), (orientation: landscape) and (min-width: 640px)').matches;
-      cameraRig.setViewOffsetMode(side ? 'right' : 'bottom');
+      cameraRig.setViewOffsetMode(side ? 'right' : 'bottom', sheetExpanded ? 0.24 : 0.14);
     };
+    const onSheetExpanded = (ev: Event) => {
+      sheetExpanded = Boolean((ev as CustomEvent<boolean>).detail);
+      updateViewOffset();
+    };
+    window.addEventListener('helios:sheet-expanded', onSheetExpanded);
 
     const unsubSelect = useGameStore.subscribe(
       (s) => s.selectedTileId,
@@ -554,7 +560,7 @@ export function App() {
         (hqNight && !sim.hasBackupStorageBeyondHQ());
       hqCore.setEmergency(hqEmergency);
       hqCore.update(dt, totalTime);
-      atmosphere.update(sunDir, totalTime, sim.lastEvents.auroraActive, sim.lastEvents.isStormActive);
+      atmosphere.update(sunDir, totalTime, sim.lastEvents.auroraActive, sim.lastEvents.isStormActive, dt);
       const brownoutLevel =
         sim.lastPower.blackoutRemainingSec > 0
           ? 1
@@ -615,6 +621,7 @@ export function App() {
       cancelAnimationFrame(rafId);
       window.clearInterval(autoSaveId);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('helios:sheet-expanded', onSheetExpanded);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
       unsubOverlay();
