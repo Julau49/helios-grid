@@ -165,7 +165,7 @@ export function buildIndustryModels(): Record<string, BuildingGeometrySpec> {
   ]);
 
   return {
-    regolith_extractor: { staticGeo: regStatic, titaniumGeo: regTi, accentGeo: regAccent, animGeo: regAnim, animType: 'bobY', accentColor: 0xffb703, emissiveIntensity: 1.5, materialKind: 'steel' },
+    regolith_extractor: { staticGeo: regStatic, titaniumGeo: regTi, accentGeo: regAccent, animGeo: regAnim, animType: 'spinDrum', accentColor: 0xffb703, emissiveIntensity: 1.5, materialKind: 'steel' },
     silicon_drill: { staticGeo: siStatic, titaniumGeo: siTi, animGeo: siAnim, animType: 'spinY', accentColor: 0x7fd8ff, emissiveIntensity: 1.9, materialKind: 'steel' },
     cryo_collector: { staticGeo: cryoStatic, titaniumGeo: cryoTi, accentGeo: cryoAccent, accentColor: 0x7fd8ff, emissiveIntensity: 1.8, materialKind: 'steel' },
     alloy_foundry: { staticGeo: foundryStatic, titaniumGeo: foundryTi, accentGeo: foundryAccent, accentColor: 0xff4d00, emissiveIntensity: 2.3, materialKind: 'grid' },

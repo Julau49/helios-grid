@@ -20,10 +20,10 @@
 | BUG-16 | H2.3 | FIXED | `src/engine/simulation.ts:253-286,808-830,854-872` | Fin double récompense onboarding, prêts hors-ligne exacts (`actual`), `starterBuildings` sur `preferredBiome` | `tests/hardening_v4.test.ts` (BUG-16) |
 | BUG-17 | H2.3 | FIXED | `src/engine/simulation.ts:365-450,584-592,684,739,842` | 3e relais laser préserve paire 1-2, fin double init prestige, upgrade sans réparation gratuite, demolish `upgradeCostMult`, `reqNoBlackout`, `°C` | `tests/hardening_v4.test.ts` (BUG-17) |
 | BUG-18 | H3.1 | FIXED | `scripts/simulate_economy.ts:1-405`, `docs/BALANCE_REPORT.md` | Simulation 100 % réelle (`sim.tick()` sans raccourci), bots honnêtes (`depositDyson`, `cryo_tower` 65°C/45%, `aggressive` vs `prudent`, priorité Si), vrai `exitCode=1` si softlock, médiane+P10/P90 | `SIM_RUNS=3 npx tsx scripts/simulate_economy.ts` (9/9 Dyson, 0/9 softlock, 22/22 blds, 8/8 res, 44.66s) |
-| BUG-19 | H4.1 | TODO | - | `accentMesh`/`animMesh` lumineux en `MeshBasicMaterial` (blackout/brownout/dégâts visibles) | - |
-| BUG-20 | H4.1 | TODO | - | `gridMat` émissif modulé jour/nuit et éteint en blackout | - |
-| BUG-21 | H4.1 | TODO | - | `aoMesh` & `levelRingMesh` découplés de `bucketStaticChanged`, capacité `724` | - |
-| BUG-22 | H4.1 | TODO | - | `lvlHeight` sur `animMesh`/`elevY`, base locale `tiltSun`, `plumeMesh` 15 Hz, `regolith_extractor`, `.dispose()` | - |
+| BUG-19 | H4.1 | FIXED | `src/render/BuildingFactory.ts:212-238,379-443` | `accentMesh`/`animMesh` lumineux en `MeshBasicMaterial` (vraie extinction blackout, brownout flicker, dégâts) | `tests/hardening_v4.test.ts` (BUG-19) |
+| BUG-20 | H4.1 | FIXED | `src/render/BuildingFactory.ts:121-130,368-371,460-467` | `gridMat.emissiveIntensity` modulé selon nuit moyenne + `0` en blackout (safe iOS) | `tests/shader_safety.test.ts` + build |
+| BUG-21 | H4.1 | FIXED | `src/render/BuildingFactory.ts:9,185,303-313,469-475` | `rebuildAllStatic` préserve `aoMesh`/`levelRingMesh` pendant construction + capacité `724` | `tests/hardening_v4.test.ts` (BUG-19) + build |
+| BUG-22 | H4.1 | FIXED | `src/render/BuildingFactory.ts:398-445,477-527`, `src/render/buildings/IndustryModels.ts:168`, `src/render/buildings/EnergyModels.ts:9` | `lvlHeight` sur `animMesh`/`elevY`, base locale `(east,normal,north)`, `spinDrum`, `plumeMesh` 15 Hz, `.dispose()` complet | `tests/shader_safety.test.ts` + build |
 | BUG-23 | H4.2 | TODO | - | Fresnel Rayleigh atmosphère corrigé + `dt` exponentiel dans `AtmosphereMesh.update` | - |
 | BUG-24 | H4.2 | TODO | - | Halos additifs iOS sans bloom + `vCenterNormal` dans `perturbNormalAnalytic` + `°C` | - |
 | BUG-25 | H4.3 | TODO | - | Arcs laser antipodaux stables, teinte `nodeMat` brownout, `nodeMesh.dispose()` | - |

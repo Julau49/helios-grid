@@ -6,7 +6,7 @@ export interface BuildingGeometrySpec {
   titaniumGeo?: THREE.BufferGeometry;
   accentGeo?: THREE.BufferGeometry;
   animGeo?: THREE.BufferGeometry;
-  animType?: 'spinY' | 'pulse' | 'bobY' | 'tiltSun' | 'elevator';
+  animType?: 'spinY' | 'pulse' | 'bobY' | 'tiltSun' | 'elevator' | 'spinDrum';
   accentColor: number;
   emissiveIntensity: number;
   materialKind: 'steel' | 'solar' | 'grid';

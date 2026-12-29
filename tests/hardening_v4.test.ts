@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { resolveAnomalyChoice } from '../src/engine/anomaly_engine';
 import { CAMPAIGN_MISSIONS, evaluateObjective, resolveCampaignChoice, stepCampaign } from '../src/engine/campaign_engine';
@@ -580,5 +581,15 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     sim.demolishBuilding(r1.id);
     const expectedRefund = Math.round(def.costCredits * def.upgradeCostMult[0] * 0.45);
     expect(sim.state.credits - before).toBe(expectedRefund);
+  });
+
+  it('BUG-19 : BuildingFactory utilise MeshBasicMaterial sur accentMesh et animMesh lumineux', () => {
+    const code = fs.readFileSync('src/render/BuildingFactory.ts', 'utf8');
+    expect(code).toContain('const aMat = new THREE.MeshBasicMaterial(');
+    expect(code).toContain('new THREE.MeshBasicMaterial({\n              color: 0xffffff,\n              toneMapped: true,\n            })');
+    expect(code).not.toMatch(/emissiveIntensity:\s*Math\.min\(1\.65/);
+    expect(code).toContain('const MAX_LEVEL_RINGS = 724;');
+    expect(code).toContain('this.aoMesh.dispose()');
+    expect(code).toContain('this.levelRingMesh.dispose()');
   });
 });
