@@ -160,10 +160,10 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       float caustic = cellCaustic3D(cCoord1) * 0.60 + cellCaustic3D(cCoord2) * 0.40;
       albedo += vec3(0.46, 0.86, 0.96) * smoothstep(0.48, 0.92, caustic) * 0.18;
 
-      // Fin liseré d'écume pastel discret sur les rivages de tuile
+      // Fin liseré d'écume aqua très doux (zéro effet néon Tron)
       float foamWave = 0.5 + 0.5 * fbm3(pDir * 24.0 + vec3(uTime * 0.2));
-      float foam = smoothstep(0.82, 0.96, vEdgeFactor) * smoothstep(0.38, 0.80, foamWave);
-      albedo = mix(albedo, vec3(0.86, 0.96, 1.0), foam * 0.34);
+      float foam = smoothstep(0.84, 0.96, vEdgeFactor) * smoothstep(0.42, 0.82, foamWave);
+      albedo = mix(albedo, vec3(0.62, 0.87, 0.96), foam * 0.20);
 
       specStrength = 0.72;
       shininess = 48.0;
@@ -209,8 +209,8 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       vec3 snowBright = vec3(0.96, 0.98, 1.00);
       vec3 snowBlue = vec3(0.71, 0.87, 0.97);
       albedo = mix(snowBlue, snowBright, smoothstep(0.32, 0.72, drift));
-      float iceRim = smoothstep(0.78, 0.96, vEdgeFactor);
-      albedo = mix(albedo, vec3(0.74, 0.90, 0.98), iceRim * 0.22);
+      float iceRim = smoothstep(0.82, 0.96, vEdgeFactor);
+      albedo = mix(albedo, vec3(0.85, 0.93, 0.98), iceRim * 0.14);
       float sparkle = smoothstep(0.68, 0.86, fbm3(pDir * 28.0)) * dayFactor * smoothstep(0.32, 0.88, dot(N, L));
       emissiveAdd += vec3(0.86, 0.96, 1.0) * sparkle * 0.22;
       specStrength = 0.28;
@@ -244,7 +244,7 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       rimColor = vec3(0.84, 0.82, 0.96);
     }
 
-    float ao = mix(0.84, 1.0, vAo) * (1.0 - smoothstep(0.88, 1.0, vEdgeFactor) * 0.06);
+    float ao = mix(0.90, 1.0, vAo);
     vec3 color = applyDioramaLight(
       toLinear(albedo),
       N,
@@ -290,16 +290,22 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       color = mix(toLinear(getOverlayBiomeColor(vBiomeId)) * 1.05, color, 0.26);
     }
 
-    // Arêtes d'hexagones unifiées & très douces (zéro joint noir/brun, zéro néon cyan)
+    // Arêtes d'hexagones sans fissures ni néon : biseau teinté dans la couleur du biome (max -14 %)
     float gridLine = smoothstep(0.86, 0.98, vEdgeFactor);
-    bool isWaterOrIce = (vBiomeId > 0.5 && vBiomeId < 1.5) || (vBiomeId > 2.5 && vBiomeId < 3.5);
-    if (isWaterOrIce) {
-      float softEdge = smoothstep(0.82, 0.98, vEdgeFactor);
-      color = mix(color, toLinear(vec3(0.68, 0.90, 0.98)), softEdge * 0.16);
+    bool isWater = vBiomeId > 0.5 && vBiomeId < 1.5;
+    bool isIce = vBiomeId > 2.5 && vBiomeId < 3.5;
+    if (isWater) {
+      float softEdge = smoothstep(0.84, 0.96, vEdgeFactor);
+      color = mix(color, toLinear(vec3(0.62, 0.87, 0.96)), softEdge * 0.12); // #9EDDF5 doux
+    } else if (isIce) {
+      float softEdge = smoothstep(0.84, 0.96, vEdgeFactor);
+      color = mix(color, toLinear(vec3(0.85, 0.93, 0.98)), softEdge * 0.10); // #D8EEF9 doux
     } else {
-      vec3 litEdge = color * 1.08 + vec3(0.03);
-      vec3 darkEdge = color * 0.90;
-      color = mix(color, mix(darkEdge, litEdge, dayFactor), gridLine * mix(0.10, 0.14, dayFactor));
+      vec3 edgeTone = mix(color * 0.86, color * 1.05 + vec3(0.015), dayFactor);
+      color = mix(color, edgeTone, gridLine * 0.16);
+    }
+    if (vEdgeFactor > 0.94) {
+      color = mix(color, toLinear(albedo) * 0.86, (vEdgeFactor - 0.94) * 3.0);
     }
 
     // Surbrillance sélection / ciblage mission / portée / hover
@@ -408,24 +414,24 @@ export function buildGoldbergPrismGeometry(tiles: TileData[], radius: number): T
       const o1 = outerVerts[i];
       const o2 = outerVerts[ni];
       const bn = computeFaceNormal(b1, o1, o2);
-      pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.90, rgb);
-      pushVertex(o1[0], o1[1], o1[2], bn[0], bn[1], bn[2], 0, 1, tile.id, bid, 1.0, cn, 0.68, rgb);
-      pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.68, rgb);
+      pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.95, rgb);
+      pushVertex(o1[0], o1[1], o1[2], bn[0], bn[1], bn[2], 0, 1, tile.id, bid, 1.0, cn, 0.88, rgb);
+      pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.88, rgb);
 
-      pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.90, rgb);
-      pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.68, rgb);
-      pushVertex(b2[0], b2[1], b2[2], bn[0], bn[1], bn[2], 1, 0, tile.id, bid, 0.9, cn, 0.90, rgb);
+      pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.95, rgb);
+      pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.88, rgb);
+      pushVertex(b2[0], b2[1], b2[2], bn[0], bn[1], bn[2], 1, 0, tile.id, bid, 0.9, cn, 0.95, rgb);
 
       const d1 = bottomVerts[i];
       const d2 = bottomVerts[ni];
       const sn = computeFaceNormal(o1, d1, d2);
-      pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.68, rgb);
-      pushVertex(d1[0], d1[1], d1[2], sn[0], sn[1], sn[2], 0, 1, tile.id, bid, 1.0, cn, 0.34, rgb);
-      pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.34, rgb);
+      pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.88, rgb);
+      pushVertex(d1[0], d1[1], d1[2], sn[0], sn[1], sn[2], 0, 1, tile.id, bid, 1.0, cn, 0.72, rgb);
+      pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.72, rgb);
 
-      pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.68, rgb);
-      pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.34, rgb);
-      pushVertex(o2[0], o2[1], o2[2], sn[0], sn[1], sn[2], 1, 0, tile.id, bid, 1.0, cn, 0.68, rgb);
+      pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.88, rgb);
+      pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.72, rgb);
+      pushVertex(o2[0], o2[1], o2[2], sn[0], sn[1], sn[2], 1, 0, tile.id, bid, 1.0, cn, 0.88, rgb);
     }
   }
 
