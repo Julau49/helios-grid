@@ -48,8 +48,9 @@ export function TerminatorClock() {
         />
         <circle cx={dotX} cy={dotY} r="2.7" fill={isDay ? '#FFE4B5' : '#2CE6FF'} />
       </svg>
-      <span className={isDay ? 'text-[#F2A65A]' : 'text-[#9AD1E8]'}>
-        {isDay ? 'JOUR' : 'NUIT'} {secRemaining}s
+      <span className={isDay ? 'text-[#F2A65A] whitespace-nowrap' : 'text-[#9AD1E8] whitespace-nowrap'}>
+        <span className="sm:hidden">{isDay ? 'J' : 'N'} {secRemaining}s</span>
+        <span className="hidden sm:inline">{isDay ? 'JOUR' : 'NUIT'} {secRemaining}s</span>
       </span>
     </div>
   );

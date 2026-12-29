@@ -34,8 +34,25 @@ function MiniPortrait({ speaker, color }: { speaker: SpeakerId; color: string })
   );
 }
 
+function formatCompactMissionLabel(
+  actionLabel: string | undefined,
+  title: string,
+  isPendingChoice: boolean
+): string {
+  if (isPendingChoice) return `Choix : ${title}`;
+  if (!actionLabel) return title;
+  const cleaned = actionLabel
+    .replace(/\s*\(\d+\s*\/\s*\d+[^)]*\)\s*$/i, '')
+    .replace(/^(Construire|Installer|Placer|Bâtir|Atteindre|Débloquer|Produire|Maintenir|Honorer|Explorer|Ouvrir|Déployer|Lancer|Établir|Raccorder|Relier|Survivre à)\s+/i, '')
+    .replace(/\bde\s+la\s+/gi, '')
+    .replace(/\bde\s+l['’]/gi, '')
+    .replace(/\bde\s+/gi, '')
+    .trim();
+  return cleaned.length > 34 && title.length <= 28 ? title : (cleaned || title);
+}
+
 /**
- * Slot secondaire UNIQUE sous TopTelemetryBar (v4.0) :
+ * Slot secondaire UNIQUE sous TopTelemetryBar (v6.0) :
  * - createPortal(..., document.body) pour la carte flottante de détail mission (zéro piège transform)
  * - Indicateur multi-objectifs dans la pilule compacte
  * - 100 % variables CSS --hg-*, boutons fermeture >= 36px, uiTarget 'mission_choice' (m_5_08)
@@ -400,8 +417,8 @@ export function TopContextSlot() {
               <span className="text-[9.5px] font-telemetry font-bold uppercase shrink-0" style={{ color: actColor }}>
                 {mission.code}
               </span>
-              <span className="text-[10.5px] text-[var(--hg-ivory)] leading-tight line-clamp-1 flex-1 min-w-0">
-                {pendingMission ? 'Choix requis — ' + mission.title : mission.actionLabel ?? mission.title}
+              <span className="text-[10px] text-[var(--hg-ivory)] leading-tight line-clamp-2 flex-1 min-w-0">
+                {formatCompactMissionLabel(mission.actionLabel, mission.title, Boolean(pendingMission))}
               </span>
               {!pendingMission && totalObj > 1 && (
                 <span className="hidden sm:flex items-center gap-0.5 shrink-0">
@@ -422,7 +439,7 @@ export function TopContextSlot() {
             <button
               type="button"
               onClick={handleTargetClick}
-              className="px-2 min-h-[30px] aero-btn bg-[rgba(var(--hg-amber-rgb),0.18)] border border-[rgba(var(--hg-amber-rgb),0.55)] text-[var(--hg-amber)] text-[9px] font-telemetry font-bold uppercase flex items-center gap-1 shrink-0"
+              className="px-1.5 min-h-[30px] aero-btn bg-[rgba(var(--hg-amber-rgb),0.18)] border border-[rgba(var(--hg-amber-rgb),0.55)] text-[var(--hg-amber)] text-[8.5px] font-telemetry font-bold uppercase flex items-center gap-1 shrink-0"
             >
               <CrosshairIcon className="w-2.5 h-2.5" />
               <span>{targetBtnLabel}</span>
