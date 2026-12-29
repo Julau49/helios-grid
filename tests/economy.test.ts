@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, TECH_TREE, DILEMMAS } from '../src/engine/data_registry';
+import { isContractAchievable } from '../src/engine/contract_engine';
 import { HeliosSimulation } from '../src/engine/simulation';
 
 describe('economy & data integrity', () => {
@@ -7,6 +8,16 @@ describe('economy & data integrity', () => {
     expect(BUILDINGS.length).toBe(22);
     expect(TECH_TREE.length).toBe(54);
     expect(DILEMMAS.length).toBe(24);
+  });
+
+  it('ne propose que des contrats réalisables en Ère 1 (sans techno avancée)', () => {
+    const sim = new HeliosSimulation(undefined, 101);
+    expect(sim.state.era).toBe(1);
+    expect(sim.state.availableContracts.length).toBeGreaterThanOrEqual(4);
+    for (const c of sim.state.availableContracts) {
+      expect(c.tier).toBe(1);
+      expect(isContractAchievable(sim.state, c.requirements)).toBe(true);
+    }
   });
 
   it('permet de simuler 200 ticks stables sans NaN ni crédits négatifs', () => {

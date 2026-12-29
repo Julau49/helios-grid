@@ -28,7 +28,7 @@ export function TopTelemetryBar() {
   return (
     <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right pointer-events-none px-2">
       <div className="max-w-3xl mx-auto pointer-events-auto">
-        <div className="glass-tactical rounded-2xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs">
+        <div className="hud-bar-crisp rounded-2xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs tabular-nums">
           {/* 4 KPIs cliquables */}
           <button
             type="button"
@@ -116,7 +116,7 @@ export function TopTelemetryBar() {
 
         {/* Panneau dépliable : 8 ressources + courbe MW */}
         {expanded && (
-          <div className="glass-tactical rounded-2xl mt-1.5 p-3 space-y-2.5 text-xs">
+          <div className="hud-bar-crisp rounded-2xl mt-1.5 p-3 space-y-2.5 text-xs">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400">
               <span>Ère {hud.era} · Cycle {hud.cycle}</span>
               <span>

@@ -119,10 +119,9 @@ export class BuildingFactory {
         const aMat = new THREE.MeshStandardMaterial({
           color: spec.accentColor,
           emissive: new THREE.Color(spec.accentColor),
-          emissiveIntensity: spec.emissiveIntensity,
-          roughness: 0.22,
-          metalness: 0.3,
-          toneMapped: false,
+          emissiveIntensity: Math.min(1.65, spec.emissiveIntensity * 0.68),
+          roughness: 0.28,
+          metalness: 0.25,
         });
         this.materials.push(aMat);
         accentMesh = new THREE.InstancedMesh(spec.accentGeo, aMat, MAX_INSTANCES);
@@ -139,10 +138,9 @@ export class BuildingFactory {
           : new THREE.MeshStandardMaterial({
               color: spec.accentColor,
               emissive: new THREE.Color(spec.accentColor),
-              emissiveIntensity: spec.emissiveIntensity,
-              roughness: 0.2,
-              metalness: 0.45,
-              toneMapped: false,
+              emissiveIntensity: Math.min(1.8, spec.emissiveIntensity * 0.72),
+              roughness: 0.24,
+              metalness: 0.35,
             });
         if (!isSolar) this.materials.push(anMat);
         animMesh = new THREE.InstancedMesh(spec.animGeo, anMat, MAX_INSTANCES);

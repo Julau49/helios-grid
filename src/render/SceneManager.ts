@@ -53,7 +53,7 @@ export class SceneManager {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 0.90;
     this.renderer.setClearColor(0x05070c, 1);
 
     this.scene = new THREE.Scene();
@@ -69,16 +69,16 @@ export class SceneManager {
     this.planetGroup = new THREE.Group();
     this.scene.add(this.planetGroup);
 
-    // Éclairage 3 points orbital : Soleil chaud + Rim cyan froid + Hémisphère spatiale
-    this.sunLight = new THREE.DirectionalLight(0xfff0d2, 3.1);
+    // Éclairage 3 points orbital calibré cinéma (contraste franc, zéro hautes lumières brûlées)
+    this.sunLight = new THREE.DirectionalLight(0xffead0, 2.15);
     this.sunLight.position.set(24, 8, 18);
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 0.95);
+    this.rimLight = new THREE.DirectionalLight(0x2897d4, 0.55);
     this.rimLight.position.set(-22, 12, -20);
     this.scene.add(this.rimLight);
 
-    this.ambientLight = new THREE.HemisphereLight(0x5d94c4, 0x0b121f, 0.65);
+    this.ambientLight = new THREE.HemisphereLight(0x416e99, 0x070b14, 0.36);
     this.scene.add(this.ambientLight);
 
     // Soleil HDR avec couronne animée & flare anamorphique
@@ -124,10 +124,10 @@ export class SceneManager {
       this.composer = new EffectComposer(this.renderer, rt);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
 
-      // Bloom cinématique sélectif (évite le voile laiteux tout en faisant briller les accents HDR)
+      // Bloom cinématique ultra-sélectif : ne déclenche que sur le plasma/soleil/impulsions, zéro voile blanc
       this.bloomPass = hdrOk
-        ? new UnrealBloomPass(new THREE.Vector2(width, height), 0.62, 0.44, 1.06)
-        : new UnrealBloomPass(new THREE.Vector2(width, height), 0.34, 0.34, 0.88);
+        ? new UnrealBloomPass(new THREE.Vector2(width, height), 0.28, 0.28, 1.32)
+        : new UnrealBloomPass(new THREE.Vector2(width, height), 0.18, 0.24, 0.95);
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
       this.bloomMode = hdrOk ? 'hdr' : 'ldr';
@@ -202,8 +202,8 @@ export class SceneManager {
         void main() {
           float turb = 0.5 + 0.5 * sin(vPos.x * 1.4 + uTime * 1.2) * cos(vPos.y * 1.6 - uTime * 0.9) * sin(vPos.z * 1.5 + uTime);
           float rim = pow(max(0.0, vNormal.z), 0.6);
-          vec3 edgeCol = vec3(2.2, 0.72, 0.10);
-          vec3 coreCol = vec3(3.4, 2.75, 1.75);
+          vec3 edgeCol = vec3(1.65, 0.56, 0.08);
+          vec3 coreCol = vec3(2.2, 1.75, 1.05);
           vec3 col = mix(edgeCol, coreCol, rim * (0.78 + turb * 0.22));
           gl_FragColor = vec4(col, 1.0);
         }
@@ -231,11 +231,11 @@ export class SceneManager {
         void main() {
           vec2 p = vUv - vec2(0.5);
           float d = length(p) * 2.0;
-          float glow = exp(-d * 4.2) * 1.35 + exp(-d * 1.9) * 0.28;
+          float glow = exp(-d * 4.8) * 0.85 + exp(-d * 2.1) * 0.16;
           // Rayons anamorphiques discrets
-          float streak = exp(-abs(p.y) * 58.0) * exp(-abs(p.x) * 3.8) * 0.65;
-          vec3 col = vec3(1.5, 0.92, 0.42) * glow + vec3(1.2, 0.85, 0.55) * streak;
-          gl_FragColor = vec4(col, clamp(glow + streak, 0.0, 1.0));
+          float streak = exp(-abs(p.y) * 64.0) * exp(-abs(p.x) * 4.2) * 0.38;
+          vec3 col = vec3(1.25, 0.76, 0.32) * glow + vec3(1.0, 0.68, 0.42) * streak;
+          gl_FragColor = vec4(col, clamp(glow + streak, 0.0, 0.92));
         }
       `,
     });

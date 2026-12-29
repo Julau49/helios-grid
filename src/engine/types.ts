@@ -49,7 +49,13 @@ export interface PowerGridSnapshot {
   blackoutRemainingSec: number;
   tilePowerRatio: Float32Array;
   tileTransmissionEff: Float32Array;
-  activeLinks: Array<{ from: number; to: number; loadRatio: number; isLaser: boolean }>;
+  activeLinks: Array<{
+    from: number;
+    to: number;
+    loadRatio: number;
+    isLaser: boolean;
+    flowKind: 'prod' | 'charge' | 'discharge' | 'laser';
+  }>;
 }
 
 export interface MarketEntry {

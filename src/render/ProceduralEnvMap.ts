@@ -39,18 +39,18 @@ export function buildProceduralEnvMap(renderer: THREE.WebGLRenderer): THREE.Text
     });
     envScene.add(new THREE.Mesh(domeGeo, domeMat));
 
-    // Panneau lumineux solaire chaud (key reflection)
+    // Panneau lumineux solaire chaud (key reflection calibrée cinéma, pas brûlée)
     const sunDisc = new THREE.Mesh(
-      new THREE.SphereGeometry(2.6, 16, 12),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(5.5, 4.4, 2.8) })
+      new THREE.SphereGeometry(2.4, 16, 12),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 1.2) })
     );
     sunDisc.position.set(12, 5, 8);
     envScene.add(sunDisc);
 
-    // Contre-jour cyan orbital (rim reflection)
+    // Contre-jour cyan orbital (rim reflection douce)
     const rimPanel = new THREE.Mesh(
       new THREE.PlaneGeometry(14, 6),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.85, 2.45), side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.22, 0.85, 1.25), side: THREE.DoubleSide })
     );
     rimPanel.position.set(-10, 4, -8);
     rimPanel.lookAt(0, 0, 0);
@@ -59,7 +59,7 @@ export function buildProceduralEnvMap(renderer: THREE.WebGLRenderer): THREE.Text
     // Lueur chaude basse (atmosphère crépusculaire réfléchie)
     const amberPanel = new THREE.Mesh(
       new THREE.PlaneGeometry(12, 4),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.55, 0.18), side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.72, 0.28, 0.09), side: THREE.DoubleSide })
     );
     amberPanel.position.set(6, -3, -11);
     amberPanel.lookAt(0, 0, 0);

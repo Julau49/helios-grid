@@ -7,8 +7,8 @@
       "color": "#FFB703",
       "focus": "Crédits ₡ massifs — livraisons Fe, TiC, D₂",
       "templates": [
-        { "tier": 1, "title": "Quota Régolithe Brut", "requirements": { "fe": 140 }, "rewardCredits": 920, "rewardScience": 18, "rewardReputation": 8, "penaltyCredits": 140, "durationCycles": 10 },
-        { "tier": 1, "title": "Approvisionnement Verre Silicium", "requirements": { "si": 110 }, "rewardCredits": 980, "rewardScience": 20, "rewardReputation": 8, "penaltyCredits": 150, "durationCycles": 10 },
+        { "tier": 1, "title": "Quota Régolithe Brut", "requirements": { "fe": 85 }, "rewardCredits": 680, "rewardScience": 22, "rewardReputation": 8, "penaltyCredits": 90, "durationCycles": 12 },
+        { "tier": 1, "title": "Approvisionnement Verre Silicium", "requirements": { "si": 65 }, "rewardCredits": 740, "rewardScience": 24, "rewardReputation": 8, "penaltyCredits": 95, "durationCycles": 12 },
         { "tier": 2, "title": "Blindage Chantier Orbital", "requirements": { "tic": 95 }, "rewardCredits": 3100, "rewardScience": 40, "rewardReputation": 11, "penaltyCredits": 480, "durationCycles": 12 },
         { "tier": 2, "title": "Ravitaillement Flotte Cargo", "requirements": { "fe": 260, "d2": 65 }, "rewardCredits": 3450, "rewardScience": 42, "rewardReputation": 12, "penaltyCredits": 540, "durationCycles": 12 },
         { "tier": 3, "title": "Chantier Poutre Maîtresse", "requirements": { "tic": 180, "d2": 110 }, "rewardCredits": 9600, "rewardScience": 95, "rewardReputation": 14, "penaltyCredits": 1400, "durationCycles": 15 },
@@ -23,8 +23,8 @@
       "color": "#00E5FF",
       "focus": "Science Ω élevée — signature thermique maîtrisée",
       "templates": [
-        { "tier": 1, "title": "Relevés Glaciaires Propres", "requirements": { "h2o": 100 }, "maxHeatConstraint": 65, "rewardCredits": 620, "rewardScience": 75, "rewardReputation": 10, "penaltyCredits": 120, "durationCycles": 10 },
-        { "tier": 1, "title": "Échantillons Silicium Pur", "requirements": { "si": 95 }, "maxHeatConstraint": 60, "rewardCredits": 680, "rewardScience": 82, "rewardReputation": 10, "penaltyCredits": 130, "durationCycles": 10 },
+        { "tier": 1, "title": "Relevés Glaciaires Propres", "requirements": { "h2o": 55 }, "maxHeatConstraint": 65, "rewardCredits": 520, "rewardScience": 72, "rewardReputation": 10, "penaltyCredits": 80, "durationCycles": 12 },
+        { "tier": 1, "title": "Échantillons Silicium Pur", "requirements": { "si": 60 }, "maxHeatConstraint": 60, "rewardCredits": 580, "rewardScience": 78, "rewardReputation": 10, "penaltyCredits": 85, "durationCycles": 12 },
         { "tier": 2, "title": "Capteurs de Télémétrie", "requirements": { "micro": 65 }, "maxHeatConstraint": 58, "rewardCredits": 2100, "rewardScience": 195, "rewardReputation": 13, "penaltyCredits": 380, "durationCycles": 12 },
         { "tier": 2, "title": "Protocole Cryo-Calibrage", "requirements": { "h2o": 180, "d2": 55 }, "maxHeatConstraint": 55, "rewardCredits": 2300, "rewardScience": 220, "rewardReputation": 14, "penaltyCredits": 420, "durationCycles": 12 },
         { "tier": 3, "title": "Observatoire Neutrino", "requirements": { "micro": 130, "d2": 90 }, "maxHeatConstraint": 52, "rewardCredits": 6800, "rewardScience": 460, "rewardReputation": 17, "penaltyCredits": 1100, "durationCycles": 15 },
@@ -39,7 +39,7 @@
       "color": "#00FF9D",
       "focus": "Crédits ₡ rapides — surplus MW & ressources rares",
       "templates": [
-        { "tier": 1, "title": "Achat Express Ferreux", "requirements": { "fe": 110, "si": 70 }, "rewardCredits": 1250, "rewardScience": 12, "rewardReputation": 9, "penaltyCredits": 240, "durationCycles": 8 },
+        { "tier": 1, "title": "Achat Express Ferreux", "requirements": { "fe": 70, "si": 45 }, "rewardCredits": 920, "rewardScience": 14, "rewardReputation": 9, "penaltyCredits": 140, "durationCycles": 10 },
         { "tier": 2, "title": "Dépannage Micro-Processeurs", "requirements": { "micro": 75 }, "minSurplusMW": 20, "rewardCredits": 4300, "rewardScience": 30, "rewardReputation": 12, "penaltyCredits": 850, "durationCycles": 9 },
         { "tier": 2, "title": "Corridor Énergétique", "requirements": { "d2": 80 }, "minSurplusMW": 45, "rewardCredits": 4900, "rewardScience": 36, "rewardReputation": 13, "penaltyCredits": 950, "durationCycles": 9 },
         { "tier": 3, "title": "Urgence Fonderie Externe", "requirements": { "tic": 160, "micro": 90 }, "minSurplusMW": 80, "rewardCredits": 12800, "rewardScience": 80, "rewardReputation": 16, "penaltyCredits": 2400, "durationCycles": 11 },

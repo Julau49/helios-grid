@@ -154,23 +154,23 @@ export class PlanetMesh {
         }
 
         vec3 getBiomeColor(float bid, float nMacro, float nDetail) {
-          if (bid < 0.5) { // Régolithe Ferreux ocre/rouille inspiré Dune/Mars
-            return mix(vec3(0.32, 0.18, 0.11), vec3(0.56, 0.34, 0.21), nMacro * 0.7 + nDetail * 0.3);
+          if (bid < 0.5) { // Régolithe Ferreux riche et profond (Dune / Mars)
+            return mix(vec3(0.24, 0.13, 0.08), vec3(0.46, 0.27, 0.15), nMacro * 0.7 + nDetail * 0.3);
           }
-          if (bid < 1.5) { // Cratère Silicium bleu-ardoise + veines cristallines
-            return mix(vec3(0.14, 0.21, 0.29), vec3(0.32, 0.45, 0.58), nMacro * 0.65 + nDetail * 0.35);
+          if (bid < 1.5) { // Cratère Silicium ardoise sombre + reflets bleus
+            return mix(vec3(0.09, 0.14, 0.21), vec3(0.24, 0.35, 0.46), nMacro * 0.65 + nDetail * 0.35);
           }
           if (bid < 2.5) { // Faille Géothermique obsidienne noire/basalte chaud
-            return mix(vec3(0.08, 0.06, 0.06), vec3(0.22, 0.14, 0.11), nMacro);
+            return mix(vec3(0.05, 0.04, 0.04), vec3(0.16, 0.10, 0.08), nMacro);
           }
-          if (bid < 3.5) { // Calotte Cryo-Polaire glace bleutée/blanc pur
-            return mix(vec3(0.50, 0.74, 0.88), vec3(0.89, 0.96, 1.0), nMacro * 0.75 + nDetail * 0.25);
+          if (bid < 3.5) { // Calotte Cryo-Polaire calibrée (bleuté/gris-glace, zéro blanc brûlé)
+            return mix(vec3(0.32, 0.50, 0.64), vec3(0.62, 0.72, 0.80), nMacro * 0.75 + nDetail * 0.25);
           }
           if (bid < 4.5) { // Plateau Basaltique acier sombre structuré
-            return mix(vec3(0.11, 0.14, 0.19), vec3(0.21, 0.25, 0.32), nMacro * 0.7 + nDetail * 0.3);
+            return mix(vec3(0.08, 0.10, 0.14), vec3(0.16, 0.20, 0.26), nMacro * 0.7 + nDetail * 0.3);
           }
-          // Pic Stratosphérique roche grise haute altitude + givre léger
-          return mix(vec3(0.22, 0.26, 0.32), vec3(0.46, 0.52, 0.60), nMacro * 0.6 + nDetail * 0.4);
+          // Pic Stratosphérique roche grise haute altitude
+          return mix(vec3(0.16, 0.19, 0.24), vec3(0.34, 0.39, 0.46), nMacro * 0.6 + nDetail * 0.4);
         }
 
         vec3 heatGradient(float h) {
@@ -197,55 +197,55 @@ export class PlanetMesh {
           float nMacro = noise3(pSample * 1.6);
           float nDetail = surfaceTex;
 
-          // Normale perturbée PBR
-          vec3 N = perturbNormal(normalize(vNormal), vWorldPos, tileUv, vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.55 : 0.95);
+          // Normale perturbée PBR plus ciselée pour micro-relief rasante
+          vec3 N = perturbNormal(normalize(vNormal), vWorldPos, tileUv, vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.68 : 1.18);
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
           vec3 H = normalize(L + V);
 
           vec3 baseColor = getBiomeColor(vBiomeId, nMacro, nDetail);
-          baseColor *= (0.72 + surfaceTex * 0.56);
+          baseColor *= (0.74 + surfaceTex * 0.52);
 
           // Occlusion ambiante chanfrein + jupes hexagonales
-          float ao = vAo * (1.0 - smoothstep(0.84, 1.0, vEdgeFactor) * 0.32);
+          float ao = vAo * (1.0 - smoothstep(0.82, 1.0, vEdgeFactor) * 0.42);
 
-          // Éclairage PBR directionnel + Fresnel rim orbital + terminateur crépusculaire réaliste
+          // Éclairage PBR calibré ACES (contraste franc, zéro hautes lumières saturées)
           float sunDotCenter = dot(vCenterNormal, L);
           float ndl = max(0.0, dot(N, L));
           float ndv = max(0.001, dot(N, V));
-          float dayFactor = smoothstep(-0.18, 0.25, sunDotCenter);
-          float twilight = exp(-pow(sunDotCenter * 4.6, 2.0));
+          float dayFactor = smoothstep(-0.20, 0.26, sunDotCenter);
+          float twilight = exp(-pow(sunDotCenter * 4.8, 2.0));
 
-          float roughness = clamp(roughTex * (vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.32 : vBiomeId > 0.5 && vBiomeId < 1.5 ? 0.45 : 0.86), 0.14, 0.96);
-          float specPow = mix(96.0, 12.0, roughness);
-          float spec = pow(max(0.0, dot(N, H)), specPow) * (1.0 - roughness * 0.78);
-          float fresnel = pow(1.0 - ndv, 4.0);
+          float roughness = clamp(roughTex * (vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.42 : vBiomeId > 0.5 && vBiomeId < 1.5 ? 0.50 : 0.88), 0.22, 0.96);
+          float specPow = mix(72.0, 14.0, roughness);
+          float spec = pow(max(0.0, dot(N, H)), specPow) * (1.0 - roughness * 0.82);
+          float fresnel = pow(1.0 - ndv, 4.2);
 
-          vec3 skyAmbient = vec3(0.055, 0.09, 0.15) * ao;
-          vec3 sunDiffuse = baseColor * ndl * (0.28 + 1.05 * dayFactor) * ao;
-          vec3 sunWarmRim = vec3(1.0, 0.46, 0.14) * twilight * (0.35 + 0.45 * ndl) * ao;
-          vec3 spaceRim = vec3(0.14, 0.45, 0.72) * fresnel * (0.25 + 0.45 * dayFactor);
+          vec3 skyAmbient = vec3(0.042, 0.068, 0.115) * ao;
+          vec3 sunDiffuse = baseColor * ndl * (0.14 + 0.86 * dayFactor) * ao;
+          vec3 sunWarmRim = vec3(0.95, 0.40, 0.12) * twilight * (0.28 + 0.42 * ndl) * ao;
+          vec3 spaceRim = vec3(0.10, 0.36, 0.58) * fresnel * (0.18 + 0.35 * dayFactor);
 
-          vec3 color = baseColor * skyAmbient * 2.2 + sunDiffuse + sunWarmRim + spaceRim;
-          color += vec3(1.0, 0.95, 0.85) * spec * 0.55 * dayFactor;
+          vec3 color = baseColor * skyAmbient * 1.9 + sunDiffuse + sunWarmRim + spaceRim;
+          color += vec3(0.95, 0.88, 0.78) * spec * 0.30 * dayFactor;
 
-          // Sub-surface scattering glacé (cryo_pole)
+          // Sub-surface scattering glacé contenu (cryo_pole)
           if (vBiomeId > 2.5 && vBiomeId < 3.5) {
-            float sss = pow(max(0.0, dot(V, -L + N * 0.45)), 3.0) * 0.35 + twilight * 0.22;
-            color += vec3(0.32, 0.72, 0.96) * sss * ao;
+            float sss = pow(max(0.0, dot(V, -L + N * 0.45)), 3.2) * 0.22 + twilight * 0.14;
+            color += vec3(0.20, 0.52, 0.76) * sss * ao;
           }
 
           // Reflets cristallins iridescents (silicon_crater)
           if (vBiomeId > 0.5 && vBiomeId < 1.5) {
             float vein = smoothstep(0.68, 0.86, ridgedFbm(pSample * 2.6));
-            color += vec3(0.28, 0.78, 1.15) * vein * (0.18 + 0.55 * spec + 0.25 * dayFactor);
+            color += vec3(0.18, 0.56, 0.88) * vein * (0.14 + 0.35 * spec + 0.18 * dayFactor);
           }
 
           // Fissures magmatiques ridged-FBM vivantes (geothermal_rift)
           if (vBiomeId > 1.5 && vBiomeId < 2.5) {
             float crack = smoothstep(0.64, 0.86, ridgedFbm(pSample * 3.0 + vec3(0.0, uTime * 0.05, uTime * 0.03)));
             float pulse = 0.78 + 0.22 * sin(uTime * 1.9 + vTileId * 1.3);
-            vec3 lavaCol = mix(vec3(1.3, 0.18, 0.0), vec3(2.8, 1.45, 0.25), smoothstep(0.76, 0.92, crack));
+            vec3 lavaCol = mix(vec3(1.1, 0.16, 0.0), vec3(1.9, 0.92, 0.14), smoothstep(0.76, 0.92, crack));
             color += lavaCol * crack * pulse * (1.0 - smoothstep(0.78, 1.0, vEdgeFactor) * 0.5);
           }
 

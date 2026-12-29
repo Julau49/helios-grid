@@ -44,23 +44,23 @@ export class AtmosphereMesh {
         void main() {
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
-          float fresnel = pow(max(0.0, 0.72 - dot(-vWorldNormal, V)), 3.0);
+          float fresnel = pow(max(0.0, 0.68 - dot(-vWorldNormal, V)), 3.6);
           float sunDot = dot(vWorldNormal, L);
           float day = smoothstep(-0.38, 0.52, sunDot);
-          float terminator = exp(-pow(sunDot * 3.8, 2.0));
+          float terminator = exp(-pow(sunDot * 4.0, 2.0));
 
-          // Diffusion de Mie (forward scattering doré quand on regarde vers le soleil)
-          float mie = pow(max(0.0, dot(-V, L)), 6.0) * 0.75;
+          // Diffusion de Mie contenue
+          float mie = pow(max(0.0, dot(-V, L)), 8.0) * 0.35;
 
-          vec3 nightCol = vec3(0.02, 0.08, 0.22);
-          vec3 dayCol = vec3(0.14, 0.66, 1.05);
-          vec3 sunsetCol = vec3(1.25, 0.52, 0.14);
+          vec3 nightCol = vec3(0.015, 0.05, 0.16);
+          vec3 dayCol = vec3(0.10, 0.50, 0.88);
+          vec3 sunsetCol = vec3(0.95, 0.38, 0.10);
           vec3 col = mix(nightCol, dayCol, day);
-          col = mix(col, sunsetCol, terminator * 0.68);
-          col += vec3(1.4, 0.85, 0.42) * mie * fresnel;
+          col = mix(col, sunsetCol, terminator * 0.62);
+          col += vec3(0.95, 0.58, 0.26) * mie * fresnel;
 
-          float alpha = fresnel * (0.24 + day * 0.62 + mie * 0.35);
-          gl_FragColor = vec4(col * fresnel * 1.45, clamp(alpha, 0.0, 1.0));
+          float alpha = fresnel * (0.18 + day * 0.44 + mie * 0.22);
+          gl_FragColor = vec4(col * fresnel * 0.88, clamp(alpha, 0.0, 0.78));
         }
       `,
     });
@@ -133,15 +133,15 @@ export class AtmosphereMesh {
           vec3 warp = vec3(fbm(p + vec3(1.7, 0.0, 3.2)), fbm(p + vec3(5.2, 1.3, 0.8)), fbm(p));
           float density = fbm(p + warp * 1.15);
 
-          float thresh = 0.56 - uStormIntensity * 0.16;
-          float alpha = smoothstep(thresh, thresh + 0.24, density) * (0.28 + uStormIntensity * 0.30);
+          float thresh = 0.58 - uStormIntensity * 0.15;
+          float alpha = smoothstep(thresh, thresh + 0.24, density) * (0.20 + uStormIntensity * 0.24);
 
           float sunDot = dot(vNormal, normalize(uSunDir));
-          float day = smoothstep(-0.22, 0.35, sunDot);
+          float day = smoothstep(-0.22, 0.38, sunDot);
           float twilight = exp(-pow(sunDot * 4.5, 2.0));
 
-          vec3 col = mix(vec3(0.06, 0.10, 0.18), vec3(0.92, 0.96, 1.0), day);
-          col = mix(col, vec3(1.0, 0.58, 0.30), twilight * 0.52);
+          vec3 col = mix(vec3(0.05, 0.08, 0.14), vec3(0.66, 0.72, 0.80), day);
+          col = mix(col, vec3(0.88, 0.46, 0.22), twilight * 0.48);
 
           // Éclairs ioniques localisés pendant les tempêtes
           if (uStormIntensity > 0.15) {

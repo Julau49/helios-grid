@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X, Zap, Flame, Wrench, ArrowUpCircle, Trash2, Power, Crosshair } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { X, Zap, Flame, Wrench, ArrowUpCircle, Trash2, Power, Crosshair, Factory, Shield, Lock } from 'lucide-react';
 import { BIOME_LABELS, BUILDING_MAP, BUILDINGS, ECONOMY_CONFIG } from '../engine/data_registry';
 import { getBuildingCost, getRepairCost, getUpgradeCost, isBuildingUnlocked } from '../engine/tech_engine';
 import type { ResourceId } from '../engine/types';
@@ -18,6 +18,14 @@ export function TileInspectorSheet() {
   const focusAlertTile = useGameStore((s) => s.focusAlertTile);
 
   const [cat, setCat] = useState<'energy' | 'industry' | 'support'>('energy');
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+
+  // Remettre systématiquement le défilement horizontal à gauche lors du changement de catégorie ou de tuile
+  useEffect(() => {
+    if (carouselRef.current) {
+      carouselRef.current.scrollLeft = 0;
+    }
+  }, [cat, selectedTileId]);
 
   if (selectedTileId === null || !hud.selectedTile) return null;
 
@@ -145,22 +153,32 @@ export function TileInspectorSheet() {
         ) : (
           /* Carrousel de construction avec prévisualisation exacte du delta */
           <div className="space-y-2">
-            <div className="flex gap-1">
-              {(['energy', 'industry', 'support'] as const).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setCat(c)}
-                  className={`flex-1 py-1 rounded-lg text-[11px] font-medium transition ${
-                    cat === c ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40' : 'bg-slate-900/60 text-slate-400'
-                  }`}
-                >
-                  {c === 'energy' ? 'Énergie' : c === 'industry' ? 'Industrie' : 'Support'}
-                </button>
-              ))}
+            <div className="grid grid-cols-3 gap-1">
+              {(['energy', 'industry', 'support'] as const).map((c) => {
+                const Icon = c === 'energy' ? Zap : c === 'industry' ? Factory : Shield;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setCat(c)}
+                    className={`py-1.5 rounded-xl text-[11px] font-semibold transition flex items-center justify-center gap-1 border ${
+                      cat === c
+                        ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                        : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" />
+                    <span>{c === 'energy' ? 'Énergie' : c === 'industry' ? 'Industrie' : 'Support'}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 snap-x">
+            <div
+              key={cat}
+              ref={carouselRef}
+              className="flex gap-2 overflow-x-auto no-scrollbar pb-1 snap-x scroll-smooth"
+            >
               {buildable.map((b) => {
                 const unlocked = isBuildingUnlocked(sim.state, b.id);
                 const check = sim.canBuildOnTile(tile.id, b.id);
@@ -172,19 +190,21 @@ export function TileInspectorSheet() {
                     key={b.id}
                     type="button"
                     onClick={() => build(tile.id, b.id)}
-                    className={`snap-start shrink-0 w-44 text-left rounded-xl p-2 border transition ${
+                    className={`snap-start shrink-0 w-44 text-left rounded-xl p-2.5 border transition active:scale-[0.98] ${
                       check.ok
-                        ? 'bg-slate-900/80 border-cyan-400/30 hover:border-cyan-300'
-                        : 'bg-slate-950/60 border-slate-800 opacity-65'
+                        ? 'bg-gradient-to-b from-slate-800/90 to-slate-900/95 border-cyan-400/35 hover:border-cyan-300 shadow-md'
+                        : 'bg-slate-950/75 border-slate-800/80 opacity-65'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[11px] font-semibold text-slate-100 truncate">{b.shortName}</span>
-                      <span className="text-[10px] font-mono text-amber-300">{cost.credits}₡</span>
+                      <span className={`text-[10px] font-mono tabular-nums font-bold ${hud.credits >= cost.credits ? 'text-amber-300' : 'text-rose-400'}`}>
+                        {cost.credits}₡
+                      </span>
                     </div>
 
                     {/* Prévisualisation exacte avant clic */}
-                    <div className="flex items-center gap-2 mt-1 text-[10px] font-mono">
+                    <div className="flex items-center gap-2 mt-1.5 text-[10px] font-mono tabular-nums">
                       <span className={preview.mw >= 0 ? 'text-cyan-300' : 'text-slate-300'}>
                         {preview.mw >= 0 ? `+${preview.mw}` : preview.mw}MW
                       </span>
@@ -192,19 +212,21 @@ export function TileInspectorSheet() {
                         {preview.heat > 0 ? `+${preview.heat}` : preview.heat}°K
                       </span>
                     </div>
-                    <div className="text-[10px] text-emerald-300/90 truncate mt-0.5">{preview.prodText}</div>
+                    <div className="text-[10px] text-emerald-300/95 truncate mt-0.5">{preview.prodText}</div>
 
                     {/* Coûts ressources */}
-                    <div className="flex flex-wrap gap-1 mt-1 text-[9px] font-mono text-slate-400">
+                    <div className="flex flex-wrap gap-1.5 mt-1.5 text-[9px] font-mono tabular-nums text-slate-400">
                       {Object.entries(cost.resources).map(([res, amt]) => (
-                        <span key={res} className={hud.resources[res as ResourceId] >= (amt ?? 0) ? 'text-slate-300' : 'text-rose-400'}>
+                        <span key={res} className={hud.resources[res as ResourceId] >= (amt ?? 0) ? 'text-slate-200' : 'text-rose-400'}>
                           {amt} {ECONOMY_CONFIG.resources[res as ResourceId].symbol}
                         </span>
                       ))}
                     </div>
 
                     {!unlocked && (
-                      <div className="text-[9px] text-rose-300 mt-1">🔒 Tech requise</div>
+                      <div className="text-[9px] text-rose-300 mt-1 flex items-center gap-1">
+                        <Lock className="w-2.5 h-2.5" /> Tech requise
+                      </div>
                     )}
                     {unlocked && !check.ok && check.reason && (
                       <div className="text-[9px] text-amber-300 mt-1 truncate">{check.reason}</div>

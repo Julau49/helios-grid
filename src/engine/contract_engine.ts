@@ -5,8 +5,28 @@ import type { ActiveContract, FactionId, GameState, PowerGridSnapshot, ResourceI
 
 let contractUidSeq = 1;
 
+function getUnlockedResources(state: GameState): Set<ResourceId> {
+  const s = new Set<ResourceId>(['fe', 'si', 'h2o']);
+  if (state.unlockedTechs.includes('plasma_arc_furnaces') || state.resources.tic >= 20) s.add('tic');
+  if (state.unlockedTechs.includes('photovoltaic_lithography')) s.add('micro');
+  if (state.unlockedTechs.includes('cryo_distillation')) s.add('d2');
+  if (state.unlockedTechs.includes('quantum_synthesis')) s.add('qcore');
+  if (state.unlockedTechs.includes('stratosphere_harvest')) s.add('he3');
+  return s;
+}
+
+export function isContractAchievable(state: GameState, reqs: Partial<Record<ResourceId, number>>): boolean {
+  const unlocked = getUnlockedResources(state);
+  for (const [res, amt] of Object.entries(reqs)) {
+    if (!amt || amt <= 0) continue;
+    const rid = res as ResourceId;
+    if (!unlocked.has(rid) && state.resources[rid] < amt) return false;
+  }
+  return true;
+}
+
 function getMaxTierForFaction(faction: FactionId, state: GameState, mods: TechModifiers): number {
-  const eraCap = Math.min(5, state.era + 1);
+  const eraCap = state.era === 1 ? 1 : Math.min(5, state.era + (state.unlockedTechs.length >= 6 ? 1 : 0));
   if (faction === 'helios' && !mods.heliosTierUnlock) return Math.min(2, eraCap);
   if (faction === 'aegis' && !mods.aegisTierUnlock) return Math.min(2, eraCap);
   if (faction === 'vespera' && !mods.vesperaTierUnlock) return Math.min(2, eraCap);
@@ -27,8 +47,11 @@ export function generateContractBoard(
     const fid = factionIds[i % factionIds.length];
     const fdef = FACTIONS_CONFIG.factions[fid];
     const maxTier = getMaxTierForFaction(fid, state, mods);
-    const pool = fdef.templates.filter((t) => t.tier <= maxTier);
-    const chosen = rng.pick(pool.length > 0 ? pool : fdef.templates);
+    const pool = fdef.templates.filter(
+      (t) => t.tier <= maxTier && isContractAchievable(state, t.requirements)
+    );
+    const fallbackPool = fdef.templates.filter((t) => t.tier === 1);
+    const chosen = rng.pick(pool.length > 0 ? pool : fallbackPool.length > 0 ? fallbackPool : fdef.templates);
 
     const factionMult =
       fid === 'helios'

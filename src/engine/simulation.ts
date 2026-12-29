@@ -2,6 +2,7 @@ import {
   acceptContract,
   deliverContract,
   generateContractBoard,
+  isContractAchievable,
   repayLoanEarly,
   stepContractsAndLoans,
   takeLoan,
@@ -84,6 +85,15 @@ export class HeliosSimulation {
       meteorEvents: [],
     };
     const mods = computeModifiers(this.state);
+    // Filtrer d'éventuels contrats hérités d'anciennes sauvegardes demandant des ressources non débloquées
+    this.state.availableContracts = this.state.availableContracts.filter((c) =>
+      isContractAchievable(this.state, c.requirements)
+    );
+    if (this.state.availableContracts.length < 4) {
+      this.state.availableContracts.push(
+        ...generateContractBoard(this.state, this.rng, mods, 4 - this.state.availableContracts.length)
+      );
+    }
     this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 1, 0, 0, false);
   }
 
@@ -375,6 +385,15 @@ export class HeliosSimulation {
     this.state = createNewGameState(this.tiles, this.rng, seed, this.state.planetSize, modifier, nextPrestige);
     this.powerRuntime = { brownoutTimerSec: 0, blackoutRemainingSec: 0 };
     const mods = computeModifiers(this.state);
+    // Filtrer d'éventuels contrats hérités d'anciennes sauvegardes demandant des ressources non débloquées
+    this.state.availableContracts = this.state.availableContracts.filter((c) =>
+      isContractAchievable(this.state, c.requirements)
+    );
+    if (this.state.availableContracts.length < 4) {
+      this.state.availableContracts.push(
+        ...generateContractBoard(this.state, this.rng, mods, 4 - this.state.availableContracts.length)
+      );
+    }
     this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 1, 0, 0, false);
   }
 

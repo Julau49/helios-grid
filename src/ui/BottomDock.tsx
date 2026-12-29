@@ -32,8 +32,16 @@ export function BottomDock() {
     }`;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right pointer-events-none px-2 pb-1">
-      <div className="max-w-md mx-auto pointer-events-auto glass-tactical rounded-2xl p-1 flex items-center gap-1">
+    <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right pointer-events-none px-2 pb-1 flex flex-col items-center gap-1.5">
+      {overlay === 'power' && (
+        <div className="hud-bar-crisp rounded-full px-3 py-1 flex items-center gap-3 text-[10px] font-medium pointer-events-none">
+          <span className="flex items-center gap-1 text-cyan-300"><i className="w-2 h-2 rounded-full bg-cyan-400" />Transit</span>
+          <span className="flex items-center gap-1 text-emerald-300"><i className="w-2 h-2 rounded-full bg-emerald-400" />Charge / Laser</span>
+          <span className="flex items-center gap-1 text-amber-300"><i className="w-2 h-2 rounded-full bg-amber-400" />Décharge</span>
+          <span className="flex items-center gap-1 text-orange-400"><i className="w-2 h-2 rounded-full bg-orange-500" />Déficit</span>
+        </div>
+      )}
+      <div className="w-full max-w-md mx-auto pointer-events-auto hud-bar-crisp rounded-2xl p-1 flex items-center gap-1">
         <button type="button" onClick={() => openModal('tech')} className={btnCls(activeModal === 'tech')}>
           <Cpu className="w-4 h-4" />
           <span>Tech</span>

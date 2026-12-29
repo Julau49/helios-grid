@@ -3,8 +3,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { PowerGridSnapshot, TileData } from '../engine/types';
 
 /**
- * Conduits d'énergie volumétriques (vrais TubeGeometry arcs Bézier sphériques,
- * jamais de simples lignes 1 px plates !) avec impulsions GLSL highp voyageant le long des câbles.
+ * Conduits d'énergie volumétriques ORIENTÉS EXACTEMENT selon le flux réel Dijkstra
+ * (source/batterie décharge → consommateurs / batterie en charge).
+ * Impulsions directionnelles en forme de comète lumineuse avec couleur sémantique :
+ *  - Or solaire (#FFB703) : flux direct de production / décharge batterie
+ *  - Émeraude (#00FF9D) : charge batterie / relais laser optique
+ *  - Cyan (#00E5FF) : transit nominal
+ *  - Orange-Rouge (#FF4D29) : surcharge / déficit
  */
 export class PowerConduitSystem {
   public group: THREE.Group;
@@ -29,14 +34,14 @@ export class PowerConduitSystem {
       },
       vertexShader: `
         precision highp float;
-        attribute float aIsLaser;
+        attribute float aFlowKind; // 0=prod/cyan, 1=charge/emerald, 2=discharge/amber, 3=laser/emerald-cyan
         attribute float aLoad;
         varying vec2 vUv;
-        varying float vIsLaser;
+        varying float vFlowKind;
         varying float vLoad;
         void main() {
           vUv = uv;
-          vIsLaser = aIsLaser;
+          vFlowKind = aFlowKind;
           vLoad = aLoad;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
@@ -45,19 +50,29 @@ export class PowerConduitSystem {
         precision highp float;
         uniform float uTime;
         varying vec2 vUv;
-        varying float vIsLaser;
+        varying float vFlowKind;
         varying float vLoad;
+
         void main() {
-          float speed = mix(1.4, 2.8, vLoad);
-          float packet = pow(max(0.0, sin(vUv.x * 16.0 - uTime * (3.5 + speed * 2.5))), 6.0);
-          float core = 0.35 + 0.65 * sin(vUv.x * 8.0 - uTime * 2.0);
-          vec3 wireLow = vec3(1.25, 0.32, 0.06);
-          vec3 wireNom = vec3(0.0, 1.35, 1.85);
-          vec3 wireCol = mix(wireLow, wireNom, clamp(vLoad, 0.0, 1.0));
-          vec3 laserCol = vec3(0.0, 2.25, 1.45);
-          vec3 col = mix(wireCol, laserCol, vIsLaser) * (0.45 + core * 0.4 + packet * 1.45);
-          float alpha = mix(0.45 + packet * 0.45, 0.72 + packet * 0.28, vIsLaser);
-          gl_FragColor = vec4(col, alpha);
+          // Impulsion asymétrique en "comète" : tête nette + traîne décroissante allant STRICTEMENT de u=0 (from) à u=1 (to)
+          float speed = mix(0.65, 1.35, clamp(vLoad, 0.0, 1.0));
+          float phase = fract(vUv.x * 2.0 - uTime * speed);
+          float head = smoothstep(0.68, 0.96, phase) * smoothstep(1.0, 0.95, phase);
+          float tail = smoothstep(0.18, 0.95, phase) * 0.55;
+          float packet = head * 1.45 + tail;
+
+          // Base couleur sémantique
+          vec3 col = mix(vec3(1.1, 0.25, 0.06), vec3(0.0, 0.85, 1.25), clamp(vLoad, 0.0, 1.0));
+          if (vFlowKind > 0.5 && vFlowKind < 1.5) {
+            col = vec3(0.0, 1.15, 0.68); // Charge batterie : Émeraude
+          } else if (vFlowKind > 1.5 && vFlowKind < 2.5) {
+            col = vec3(1.35, 0.78, 0.05); // Décharge batterie : Or solaire
+          } else if (vFlowKind > 2.5) {
+            col = vec3(0.0, 1.45, 1.05); // Relais Laser : Cyan-Émeraude
+          }
+
+          float alpha = 0.20 + packet * 0.62;
+          gl_FragColor = vec4(col * (0.28 + packet * 0.95), clamp(alpha, 0.0, 0.95));
         }
       `,
     });
@@ -68,7 +83,7 @@ export class PowerConduitSystem {
   }
 
   public syncLinks(links: PowerGridSnapshot['activeLinks']): void {
-    const hash = links.map((l) => `${l.from}-${l.to}-${l.isLaser ? 1 : 0}`).join(',');
+    const hash = links.map((l) => `${l.from}>${l.to}:${l.flowKind}`).join(',');
     if (hash === this.lastHash) return;
     this.lastHash = hash;
 
@@ -91,24 +106,33 @@ export class PowerConduitSystem {
       a.set(ta.normal[0], ta.normal[1], ta.normal[2]).normalize();
       b.set(tb.normal[0], tb.normal[1], tb.normal[2]).normalize();
       const baseR = this.planetRadius + (ta.altitude + tb.altitude) * 0.5 + 0.16;
-      const arch = link.isLaser ? 2.65 : 0.32;
+      const arch = link.isLaser ? 2.65 : 0.34;
 
       const pStart = a.clone().multiplyScalar(baseR);
       const pEnd = b.clone().multiplyScalar(baseR);
       mid.copy(a).lerp(b, 0.5).normalize().multiplyScalar(baseR + arch);
 
       const curve = new THREE.QuadraticBezierCurve3(pStart, mid, pEnd);
-      const tubeRadius = link.isLaser ? 0.036 : 0.022;
-      const tube = new THREE.TubeGeometry(curve, link.isLaser ? 18 : 10, tubeRadius, 5, false);
+      const tubeRadius = link.isLaser ? 0.036 : 0.023;
+      const tube = new THREE.TubeGeometry(curve, link.isLaser ? 20 : 12, tubeRadius, 6, false);
       const nonIdx = tube.index ? tube.toNonIndexed() : tube;
       if (nonIdx !== tube) tube.dispose();
 
+      const kindCode =
+        link.flowKind === 'charge'
+          ? 1
+          : link.flowKind === 'discharge'
+            ? 2
+            : link.flowKind === 'laser'
+              ? 3
+              : 0;
+
       const count = nonIdx.getAttribute('position').count;
-      const laserArr = new Float32Array(count);
+      const kindArr = new Float32Array(count);
       const loadArr = new Float32Array(count);
-      laserArr.fill(link.isLaser ? 1 : 0);
+      kindArr.fill(kindCode);
       loadArr.fill(link.loadRatio);
-      nonIdx.setAttribute('aIsLaser', new THREE.BufferAttribute(laserArr, 1));
+      nonIdx.setAttribute('aFlowKind', new THREE.BufferAttribute(kindArr, 1));
       nonIdx.setAttribute('aLoad', new THREE.BufferAttribute(loadArr, 1));
       parts.push(nonIdx);
     }

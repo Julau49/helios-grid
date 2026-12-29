@@ -154,6 +154,7 @@ export function App() {
         weatherVfx = new WeatherVFX(curSim.tiles, planetRadius, (shake) => cameraRig.triggerShake(shake));
         cameraRig.setTiles(curSim.tiles);
         dysonRing.setStage(curSim.state.dysonStage);
+        visualSunAngle = curSim.state.sunAngle;
         mountPlanetAssets();
         biomeProps.syncBuildings(curSim.state.buildings);
         buildingFactory.syncBuildings(curSim.state.buildings);
@@ -198,6 +199,8 @@ export function App() {
     let hudAccum = 0;
     let texAccum = 0;
     let totalTime = 0;
+    let visualSunAngle = store.sim.state.sunAngle;
+    const sunRadPerSec = (Math.PI * 2) / ECONOMY_CONFIG.ticksPerCycle;
 
     const loop = (now: number) => {
       rafId = requestAnimationFrame(loop);
@@ -207,6 +210,13 @@ export function App() {
 
       const cur = useGameStore.getState();
       const sim = cur.sim;
+
+      // Avance fluide 60 FPS du soleil (fini l'effet "case par case" à 1 Hz)
+      if (cur.speed > 0 && sim.state.planetModifier !== 'tidally_locked') {
+        visualSunAngle = (visualSunAngle + dt * cur.speed * sunRadPerSec) % (Math.PI * 2);
+      } else {
+        visualSunAngle = sim.state.sunAngle;
+      }
 
       // Simulation headless à pas fixe 1 Hz * speed
       if (cur.speed > 0) {
@@ -246,11 +256,11 @@ export function App() {
         }
       }
 
-      // Mise à jour caméra & visuels 60 FPS (zéro allocation React)
+      // Mise à jour caméra & visuels 60 FPS (zéro allocation React, soleil 100 % fluide)
       cameraRig.update(dt);
       soundEngine.updateCameraDistance(cameraRig.getDistance());
 
-      const sunDir = getSunDirection(sim.state.sunAngle, sim.state.planetModifier);
+      const sunDir = getSunDirection(visualSunAngle, sim.state.planetModifier);
       sceneMgr.updateSunDirection(sunDir, dt);
       planetMesh.update(sunDir, totalTime);
       atmosphere.update(sunDir, totalTime, sim.lastEvents.auroraActive, sim.lastEvents.isStormActive);

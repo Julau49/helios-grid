@@ -21,14 +21,14 @@ export function EventBanner() {
   return (
     <div className="fixed top-14 left-0 right-0 z-20 safe-top pointer-events-none flex flex-col items-center gap-1.5 px-3">
       {hud.blackoutSec > 0 && (
-        <div className="glass-tactical border-rose-500/60 bg-rose-950/70 text-rose-200 px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 animate-pulse">
+        <div className="hud-bar-crisp border-rose-500/70 bg-rose-950/90 text-rose-200 px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 animate-pulse">
           <AlertTriangle className="w-3.5 h-3.5" />
           <span>BLACKOUT RÉSEAU — Reprise dans {hud.blackoutSec}s</span>
         </div>
       )}
 
       {evDef && (
-        <div className="glass-tactical border-amber-400/40 text-amber-100 px-3 py-1 rounded-full text-[11px] flex items-center gap-1.5">
+        <div className="hud-bar-crisp border-amber-400/50 text-amber-100 px-3 py-1 rounded-full text-[11px] flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
           <span className="truncate max-w-[260px]">
             <strong>{evDef.name}</strong> ({activeEv.remainingTicks}s)
@@ -37,7 +37,7 @@ export function EventBanner() {
       )}
 
       {!evDef && showOnboarding && (
-        <div className="glass-tactical border-cyan-400/30 text-cyan-100 px-3 py-1 rounded-full text-[10px] sm:text-[11px] flex items-center gap-1.5">
+        <div className="hud-bar-crisp border-cyan-400/35 text-cyan-100 px-3 py-1 rounded-full text-[10px] sm:text-[11px] flex items-center gap-1.5">
           <Info className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
           <span>
             Mission {hud.onboardingStep + 1}/5 : {ONBOARDING_STEPS[hud.onboardingStep]}

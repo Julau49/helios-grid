@@ -349,7 +349,9 @@ export function solvePowerGrid(
     }
   }
 
-  // 8. Liens actifs pour rendu 3D (dédupliqués)
+  // 8. Liens actifs ORIENTÉS selon le gradient exact de Dijkstra (source -> consommateur / batterie en charge)
+  const isBatteryCharging = netBeforeBattery > 0.5 && totalBatteryCap > totalStored;
+  const isBatteryDischarging = netBeforeBattery < -0.5 && totalStored > 0;
   const seenEdge = new Set<number>();
   for (const tid of builtIds) {
     const edges = adj.get(tid);
@@ -360,8 +362,43 @@ export function solvePowerGrid(
       const key = a * 1000 + b;
       if (seenEdge.has(key)) continue;
       seenEdge.add(key);
-      const loadRatio = Math.min(1, Math.max(0.15, (tilePowerRatio[tid] + tilePowerRatio[e.to]) * 0.5));
-      activeLinks.push({ from: a, to: b, loadRatio, isLaser: e.isLaser });
+
+      // Orienter strictly from lower Dijkstra distance (closer to power source) to higher distance (load)
+      let from = tid;
+      let to = e.to;
+      const dA = dist[tid];
+      const dB = dist[e.to];
+      const bFrom = state.buildings[tid];
+      const bTo = state.buildings[e.to];
+      const isFromBat = Boolean(bFrom && BUILDING_MAP[bFrom.typeId]?.storageMWh);
+      const isToBat = Boolean(bTo && BUILDING_MAP[bTo.typeId]?.storageMWh);
+
+      if (isBatteryDischarging && isToBat && !isFromBat) {
+        // La batterie en décharge alimente le réseau
+        from = e.to;
+        to = tid;
+      } else if (isBatteryCharging && isFromBat && !isToBat && prodMW[tid] <= 0.01) {
+        // Le réseau recharge la batterie
+        from = e.to;
+        to = tid;
+      } else if (Number.isFinite(dB) && (!Number.isFinite(dA) || dB < dA - 1e-6)) {
+        from = e.to;
+        to = tid;
+      } else if (Math.abs(dA - dB) < 1e-6 && prodMW[e.to] > prodMW[tid]) {
+        from = e.to;
+        to = tid;
+      }
+
+      const flowKind: PowerGridSnapshot['activeLinks'][number]['flowKind'] = e.isLaser
+        ? 'laser'
+        : isBatteryDischarging && (BUILDING_MAP[state.buildings[from]?.typeId ?? '']?.storageMWh)
+          ? 'discharge'
+          : isBatteryCharging && (BUILDING_MAP[state.buildings[to]?.typeId ?? '']?.storageMWh)
+            ? 'charge'
+            : 'prod';
+
+      const loadRatio = Math.min(1, Math.max(0.15, (tilePowerRatio[from] + tilePowerRatio[to]) * 0.5));
+      activeLinks.push({ from, to, loadRatio, isLaser: e.isLaser, flowKind });
     }
   }
 
