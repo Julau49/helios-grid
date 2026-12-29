@@ -1,4 +1,5 @@
 import { Cpu, TrendingUp, FileText, Orbit, Layers } from 'lucide-react';
+import { BIOME_LABELS } from '../engine/data_registry';
 import { useGameStore } from '../store/useGameStore';
 import type { OverlayMode } from '../engine/types';
 
@@ -39,6 +40,16 @@ export function BottomDock() {
           <span className="flex items-center gap-1 text-emerald-300"><i className="w-2 h-2 rounded-full bg-emerald-400" />Charge / Laser</span>
           <span className="flex items-center gap-1 text-amber-300"><i className="w-2 h-2 rounded-full bg-amber-400" />Décharge</span>
           <span className="flex items-center gap-1 text-orange-400"><i className="w-2 h-2 rounded-full bg-orange-500" />Déficit</span>
+        </div>
+      )}
+      {overlay === 'biome' && (
+        <div className="hud-bar-crisp rounded-full px-3 py-1 flex flex-wrap justify-center items-center gap-2 text-[9px] font-medium pointer-events-none">
+          {Object.entries(BIOME_LABELS).map(([k, b]) => (
+            <span key={k} className="flex items-center gap-1 text-slate-200">
+              <i className="w-2 h-2 rounded-full" style={{ backgroundColor: b.color }} />
+              {b.name.split(' ')[0]}
+            </span>
+          ))}
         </div>
       )}
       <div className="w-full max-w-md mx-auto pointer-events-auto hud-bar-crisp rounded-2xl p-1 flex items-center gap-1">

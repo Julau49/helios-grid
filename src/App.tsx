@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Zap, Flame, Wrench } from 'lucide-react';
 import { soundEngine } from './audio/SoundEngine';
-import { ECONOMY_CONFIG } from './engine/data_registry';
+import { ECONOMY_CONFIG, BUILDING_MAP } from './engine/data_registry';
+import { getTilesWithinRadius } from './engine/planet_generator';
 import { getSunDirection } from './engine/power_grid';
 import { saveGameState } from './engine/save_manager';
 import { AtmosphereMesh } from './render/AtmosphereMesh';
@@ -29,6 +30,7 @@ import { SettingsSaveModal } from './ui/SettingsSaveModal';
 import { TechTreeModal } from './ui/TechTreeModal';
 import { TileInspectorSheet } from './ui/TileInspectorSheet';
 import { TopTelemetryBar } from './ui/TopTelemetryBar';
+import { WelcomeOverlay } from './ui/WelcomeOverlay';
 
 function DiegeticBadgeOverlay() {
   const badges = useGameStore((s) => s.badges);
@@ -120,6 +122,8 @@ export function App() {
     buildingFactory.syncBuildings(store.sim.state.buildings);
     conduitSystem.syncLinks(store.sim.lastPower.activeLinks);
     dysonRing.setStage(store.sim.state.dysonStage);
+    // Focaliser immédiatement la caméra sur la colonie de départ (jamais face à un hémisphère vide !)
+    cameraRig.focusTile(store.sim.getFirstBuildingTileId(), 13.6, 0.05);
 
     // Enregistrer les callbacks d'interaction UI -> 3D
     useGameStore.getState().setCallbacks({
@@ -180,7 +184,23 @@ export function App() {
     );
     const unsubSelect = useGameStore.subscribe(
       (s) => s.selectedTileId,
-      (tid) => planetMesh.setSelectedTile(tid)
+      (tid) => {
+        if (tid === null) {
+          planetMesh.setSelectedTile(null);
+          return;
+        }
+        const curSim = useGameStore.getState().sim;
+        const b = curSim.state.buildings[tid];
+        const def = b ? BUILDING_MAP[b.typeId] : undefined;
+        const radius = Math.max(
+          def?.coolingRadius ?? 0,
+          def?.defenseRadius ?? 0,
+          def?.shieldRadius ?? 0,
+          def?.droneRadius ?? 0
+        );
+        const rangeTiles = radius > 0 ? getTilesWithinRadius(curSim.tiles, tid, radius) : [];
+        planetMesh.setSelectedTile(tid, rangeTiles);
+      }
     );
 
     const onResize = () => sceneMgr.resize();
@@ -365,6 +385,7 @@ export function App() {
 
       <DilemmaModal />
       <OfflineReportModal />
+      <WelcomeOverlay />
     </div>
   );
 }

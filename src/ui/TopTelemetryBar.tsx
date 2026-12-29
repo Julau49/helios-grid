@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Flame, Pause, Play, FastForward, Volume2, VolumeX, Zap, Coins, FlaskConical, ChevronDown, ChevronUp, Settings } from 'lucide-react';
+import { Flame, Pause, Play, FastForward, Volume2, VolumeX, Zap, Coins, FlaskConical, ChevronDown, ChevronUp, Settings, HelpCircle } from 'lucide-react';
 import { ALL_RESOURCES, ECONOMY_CONFIG } from '../engine/data_registry';
 import { useGameStore } from '../store/useGameStore';
+import { QuickHelpModal } from './QuickHelpModal';
 
 function fmt(n: number): string {
   if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
@@ -18,6 +19,7 @@ export function TopTelemetryBar() {
   const toggleMute = useGameStore((s) => s.toggleMute);
   const openModal = useGameStore((s) => s.openModal);
   const [expanded, setExpanded] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const batteryPct = hud.maxStorageMWh > 0 ? Math.min(100, Math.round((hud.storedMWh / hud.maxStorageMWh) * 100)) : 0;
   const mwColor = hud.blackoutSec > 0 ? 'text-rose-400' : hud.netFlowMW < -2 ? 'text-amber-400' : 'text-cyan-300';
@@ -111,6 +113,14 @@ export function TopTelemetryBar() {
             </button>
             <button
               type="button"
+              onClick={() => setHelpOpen(true)}
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-cyan-300/90 hover:bg-white/10"
+              aria-label="Guide rapide"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={() => openModal('settings')}
               className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10"
               aria-label="Paramètres"
@@ -179,6 +189,7 @@ export function TopTelemetryBar() {
         )}
       </div>
     </div>
+    <QuickHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
     </>
   );
 }

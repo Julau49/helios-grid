@@ -61,4 +61,26 @@ describe('economy & data integrity', () => {
     expect(sim.advanceDyson().ok).toBe(true);
     expect(sim.state.dysonStage).toBe(1);
   });
+
+  it('fournit un diagnostic lisible, un focus de départ valide et un remboursement proportionnel au niveau', () => {
+    const sim = new HeliosSimulation(undefined, 404);
+    const firstId = sim.getFirstBuildingTileId();
+    expect(sim.state.buildings[firstId]).toBeDefined();
+    expect(sim.diagnoseBuilding(firstId).message.length).toBeGreaterThan(0);
+
+    // Tuile isolée non raccordée -> diagnostic err explicite
+    const isolated = sim.tiles.find(
+      (t) => !sim.state.buildings[t.id] && t.neighbors.every((n) => !sim.state.buildings[n])
+    )!;
+    sim.state.credits = 5000;
+    sim.state.resources.fe = 500;
+    sim.buildOnTile(isolated.id, 'regolith_extractor', true);
+    expect(sim.diagnoseBuilding(isolated.id).status).toBe('err');
+
+    // Améliorer au niveau 2 puis démolir : remboursement > niveau 1
+    sim.upgradeBuilding(isolated.id);
+    const before = sim.state.credits;
+    sim.demolishBuilding(isolated.id);
+    expect(sim.state.credits - before).toBeGreaterThan(50);
+  });
 });

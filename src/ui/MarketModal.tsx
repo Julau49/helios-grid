@@ -91,27 +91,40 @@ export function MarketModal() {
               </svg>
 
               <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => sellResource(rid, 25)}
-                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-semibold"
-                >
-                  Vendre 25
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sellResource(rid, 100)}
-                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-semibold"
-                >
-                  Vendre 100
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sellResource(rid, Math.floor(stock * 0.5))}
-                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-semibold"
-                >
-                  50 %
-                </button>
+                {(() => {
+                  const sell25Net = Math.floor(Math.min(25, stock) * entry.price * mods.tradeMarginMult - launch50.credits);
+                  const sell100Net = Math.floor(Math.min(100, stock) * entry.price * mods.tradeMarginMult - launch50.credits);
+                  const halfQty = Math.floor(stock * 0.5);
+                  const sellHalfNet = Math.floor(halfQty * entry.price * mods.tradeMarginMult - launch50.credits);
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        disabled={stock < 1 || sell25Net <= 0 || hud.credits < launch50.credits}
+                        onClick={() => sellResource(rid, 25)}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-semibold disabled:opacity-35"
+                      >
+                        Vendre 25 {stock >= 1 && sell25Net > 0 ? `(+${sell25Net}₡)` : ''}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={stock < 25 || sell100Net <= 0 || hud.credits < launch50.credits}
+                        onClick={() => sellResource(rid, 100)}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-semibold disabled:opacity-35"
+                      >
+                        Vendre 100 {stock >= 25 && sell100Net > 0 ? `(+${sell100Net}₡)` : ''}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={halfQty < 1 || sellHalfNet <= 0 || hud.credits < launch50.credits}
+                        onClick={() => sellResource(rid, halfQty)}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-semibold disabled:opacity-35"
+                      >
+                        50 % {halfQty >= 1 && sellHalfNet > 0 ? `(+${sellHalfNet}₡)` : ''}
+                      </button>
+                    </>
+                  );
+                })()}
                 {canBuy && (
                   <button
                     type="button"

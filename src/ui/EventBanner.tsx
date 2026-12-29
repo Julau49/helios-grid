@@ -1,22 +1,38 @@
-import { AlertTriangle, CheckCircle2, Info, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Sparkles, ChevronRight } from 'lucide-react';
 import { EVENTS } from '../engine/data_registry';
 import { useGameStore } from '../store/useGameStore';
 
 const ONBOARDING_STEPS = [
-  'Touchez une tuile et construisez une Foreuse Silicium',
-  'Construisez un Laboratoire de Télémétrie (Ω)',
-  'Débloquez votre 1re technologie dans l’onglet Tech',
-  'Acceptez et livrez un contrat dans Contrats',
-  'Déployez un 7e bâtiment pour consolider le maillage',
+  { text: 'Construisez une Foreuse Silicium (+80 ₡)', action: 'tile' as const },
+  { text: 'Construisez un Labo Télémétrie Ω (+15 Ω)', action: 'tile' as const },
+  { text: 'Débloquez votre 1re technologie (+140 ₡)', action: 'tech' as const },
+  { text: 'Signez et livrez un contrat (+25 Ω)', action: 'contracts' as const },
+  { text: 'Posez un 7e bâtiment sur le maillage (+220 ₡)', action: 'tile' as const },
 ];
 
 export function EventBanner() {
   const hud = useGameStore((s) => s.hud);
+  const sim = useGameStore((s) => s.sim);
   const toast = useGameStore((s) => s.toast);
+  const openModal = useGameStore((s) => s.openModal);
+  const focusAlertTile = useGameStore((s) => s.focusAlertTile);
 
   const activeEv = hud.activeEvents[0];
   const evDef = activeEv ? EVENTS.find((e) => e.id === activeEv.id) : null;
   const showOnboarding = hud.era === 1 && hud.onboardingStep < 5;
+  const step = ONBOARDING_STEPS[hud.onboardingStep];
+
+  const handleGuideClick = () => {
+    if (!step) return;
+    if (step.action === 'tech') {
+      openModal('tech');
+    } else if (step.action === 'contracts') {
+      openModal('contracts');
+    } else {
+      const tid = sim.getSuggestedTileForOnboarding();
+      if (tid !== null) focusAlertTile(tid);
+    }
+  };
 
   return (
     <div className="fixed top-14 left-0 right-0 z-20 safe-top pointer-events-none flex flex-col items-center gap-1.5 px-3">
@@ -36,13 +52,18 @@ export function EventBanner() {
         </div>
       )}
 
-      {!evDef && showOnboarding && (
-        <div className="hud-bar-crisp border-cyan-400/35 text-cyan-100 px-3 py-1 rounded-full text-[10px] sm:text-[11px] flex items-center gap-1.5">
+      {!evDef && showOnboarding && step && (
+        <button
+          type="button"
+          onClick={handleGuideClick}
+          className="pointer-events-auto hud-bar-crisp border-cyan-400/45 text-cyan-100 px-3 py-1.5 rounded-full text-[10px] sm:text-[11px] flex items-center gap-1.5 active:scale-[0.98] transition"
+        >
           <Info className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
           <span>
-            Mission {hud.onboardingStep + 1}/5 : {ONBOARDING_STEPS[hud.onboardingStep]}
+            <strong>Mission {hud.onboardingStep + 1}/5 :</strong> {step.text}
           </span>
-        </div>
+          <ChevronRight className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+        </button>
       )}
 
       {toast && (

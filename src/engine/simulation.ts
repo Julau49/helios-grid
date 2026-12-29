@@ -14,7 +14,7 @@ import { stepEvents, type ActiveEventModifiers } from './event_engine';
 import { applyAutoSell, buyResource, createInitialMarket, hasActiveSpaceElevator, sellResource, stepMarketCycle } from './market_engine';
 import { generatePlanet } from './planet_generator';
 import { SeededRNG } from './prng';
-import { solvePowerGrid, type PowerSolverRuntime } from './power_grid';
+import { solvePowerGrid, getSunDirection, type PowerSolverRuntime } from './power_grid';
 import { stepProduction } from './production_engine';
 import {
   computeModifiers,
@@ -295,6 +295,9 @@ export class HeliosSimulation {
         other.linkedTileId = tileId;
       }
     }
+    // Recalculer immédiatement le graphe électrique pour afficher instantanément le lien en 3D
+    const mods = computeModifiers(this.state);
+    this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, this.lastEvents.solarMult, this.lastEvents.stormBonusMW, this.lastDissipatedHeat, false);
     return true;
   }
 
@@ -341,10 +344,20 @@ export class HeliosSimulation {
     if (!b) return false;
     const def = BUILDING_MAP[b.typeId];
     if (def) {
-      const refund = Math.round(def.costCredits * 0.45);
+      const levelMult = b.level === 1 ? 1 : b.level === 2 ? 2.2 : 4.2;
+      const refund = Math.round(def.costCredits * levelMult * 0.45);
       this.state.credits += refund;
     }
+    // Nettoyer les liens laser orphelins pointant vers cette tuile
+    for (const other of Object.values(this.state.buildings)) {
+      if (other.linkedTileId === tileId) {
+        delete other.linkedTileId;
+      }
+    }
     delete this.state.buildings[tileId];
+    // Recalculer immédiatement le graphe électrique pour éviter tout lien fantôme en pause
+    const mods = computeModifiers(this.state);
+    this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, this.lastEvents.solarMult, this.lastEvents.stormBonusMW, this.lastDissipatedHeat, false);
     return true;
   }
 
@@ -352,6 +365,8 @@ export class HeliosSimulation {
     const b = this.state.buildings[tileId];
     if (!b) return false;
     b.enabled = !b.enabled;
+    const mods = computeModifiers(this.state);
+    this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, this.lastEvents.solarMult, this.lastEvents.stormBonusMW, this.lastDissipatedHeat, false);
     return true;
   }
 
@@ -418,6 +433,70 @@ export class HeliosSimulation {
       );
     }
     this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 1, 0, 0, false);
+  }
+
+  public getFirstBuildingTileId(): number {
+    const keys = Object.keys(this.state.buildings);
+    return keys.length > 0 ? Number(keys[0]) : 0;
+  }
+
+  public getSuggestedTileForOnboarding(): number | null {
+    const builtIds = Object.keys(this.state.buildings).map(Number);
+    const adjacentFree: number[] = [];
+    for (const id of builtIds) {
+      for (const nid of this.tiles[id]?.neighbors ?? []) {
+        if (!this.state.buildings[nid] && !adjacentFree.includes(nid)) {
+          adjacentFree.push(nid);
+        }
+      }
+    }
+    if (adjacentFree.length === 0) {
+      return this.tiles.find((t) => !this.state.buildings[t.id])?.id ?? null;
+    }
+    if (this.state.onboardingStep === 0) {
+      const siTile = adjacentFree.find((id) => this.tiles[id].biome === 'silicon_crater');
+      if (siTile !== undefined) return siTile;
+    }
+    return adjacentFree[0];
+  }
+
+  public diagnoseBuilding(tileId: number): { status: 'ok' | 'warn' | 'err'; message: string } {
+    const b = this.state.buildings[tileId];
+    if (!b) return { status: 'ok', message: '' };
+    const def = BUILDING_MAP[b.typeId];
+    if (!def) return { status: 'ok', message: '' };
+    if (!b.enabled) return { status: 'warn', message: 'En veille manuelle — activez pour reprendre.' };
+    if (b.integrity <= 0) return { status: 'err', message: 'Hors service (0 % intégrité) — réparez d’urgence.' };
+    if (b.buildProgress < 1) return { status: 'ok', message: 'Assemblage orbital en cours...' };
+    if (def.powerType === 'solar') {
+      const sunDir = getSunDirection(this.state.sunAngle, this.state.planetModifier);
+      const t = this.tiles[tileId];
+      const dot = t.normal[0] * sunDir[0] + t.normal[1] * sunDir[1] + t.normal[2] * sunDir[2];
+      if (dot <= 0) return { status: 'warn', message: 'Face nocturne : production solaire nulle (batteries actives).' };
+    }
+    if (def.powerDemandMW > 0 && (this.lastPower.tileTransmissionEff[tileId] ?? 0) <= 0.001) {
+      return { status: 'err', message: 'Non raccordé au réseau — posez un Pylône HT ou un Solaire adjacent.' };
+    }
+    if (def.powerDemandMW > 0 && (this.lastPower.tilePowerRatio[tileId] ?? 0) < 0.5) {
+      return { status: 'warn', message: 'Sous-alimenté — ajoutez de la production MW ou une Batterie.' };
+    }
+    if (b.localHeat > ECONOMY_CONFIG.thermal.localOverheatTemp) {
+      return { status: 'err', message: 'Surchauffe (> 80 °K) : rendement -35 %. Posez une Tour Cryo voisine.' };
+    }
+    if (b.integrity < ECONOMY_CONFIG.maintenance.lowIntegrityThreshold) {
+      return { status: 'warn', message: 'Intégrité < 50 % : rendement divisé par 2. Réparez la structure.' };
+    }
+    if (def.inputs) {
+      for (const [res, amt] of Object.entries(def.inputs)) {
+        if (amt && this.state.resources[res as ResourceId] < amt * 1.5) {
+          return {
+            status: 'warn',
+            message: `Intrant faible : ${ECONOMY_CONFIG.resources[res as ResourceId].name}.`,
+          };
+        }
+      }
+    }
+    return { status: 'ok', message: 'Fonctionnement nominal.' };
   }
 
   public getPreviewDelta(tileId: number, typeId: string): { mw: number; heat: number; prodText: string } {
@@ -565,17 +644,25 @@ function updateOnboardingStep(state: GameState): void {
   const bList = Object.values(state.buildings);
   if (state.onboardingStep === 0 && bList.some((b) => b.typeId === 'silicon_drill')) {
     state.onboardingStep = 1;
+    state.credits += 80;
+    state.stats.totalCreditsEarned += 80;
   }
   if (state.onboardingStep === 1 && bList.some((b) => b.typeId === 'telemetry_lab')) {
     state.onboardingStep = 2;
+    state.science += 15;
   }
   if (state.onboardingStep === 2 && state.unlockedTechs.length >= 1) {
     state.onboardingStep = 3;
+    state.credits += 140;
+    state.stats.totalCreditsEarned += 140;
   }
   if (state.onboardingStep === 3 && state.stats.contractsCompleted >= 1) {
     state.onboardingStep = 4;
+    state.science += 25;
   }
   if (state.onboardingStep === 4 && bList.length >= 7) {
     state.onboardingStep = 5;
+    state.credits += 220;
+    state.stats.totalCreditsEarned += 220;
   }
 }

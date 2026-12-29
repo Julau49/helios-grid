@@ -96,6 +96,21 @@ export function TileInspectorSheet() {
                   {Math.round(building.localHeat)} °K
                 </span>
               </div>
+              {(() => {
+                const diag = sim.diagnoseBuilding(tile.id);
+                if (diag.status === 'ok') return null;
+                return (
+                  <div
+                    className={`mt-2 px-2 py-1 rounded-lg text-[10px] font-medium border ${
+                      diag.status === 'err'
+                        ? 'bg-rose-950/70 border-rose-500/45 text-rose-200'
+                        : 'bg-amber-950/70 border-amber-400/40 text-amber-200'
+                    }`}
+                  >
+                    {diag.message}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="grid grid-cols-4 gap-1.5 text-[10px]">

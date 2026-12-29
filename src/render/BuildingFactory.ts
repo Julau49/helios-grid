@@ -322,9 +322,12 @@ export class BuildingFactory {
 
         if (bucket.accentMesh && refreshColors) {
           const integrity = bucket.integrities[i];
-          const glowBoost = (0.42 + nightFactor * 0.95) * (0.35 + eff * 0.72);
-          if (integrity < 45) {
-            _color.setHex(0xff1e42).multiplyScalar(0.8 + 0.35 * Math.sin(timeSec * 8.5 + tid));
+          const glowBoost = (0.42 + nightFactor * 0.95) * (0.28 + eff * 0.78);
+          if (eff <= 0.001) {
+            // Bâtiment en veille ou sans courant : extinction franche immédiatement lisible
+            _color.setHex(0x3a181e).multiplyScalar(0.55);
+          } else if (integrity < 45) {
+            _color.setHex(0xff1e42).multiplyScalar(0.85 + 0.35 * Math.sin(timeSec * 8.5 + tid));
           } else {
             _color.setHex(bucket.spec.accentColor).multiplyScalar(glowBoost);
           }
