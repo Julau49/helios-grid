@@ -27,6 +27,7 @@ import { pushMwHistorySample, useGameStore } from './store/useGameStore';
 import { AnomalyExpeditionModal } from './ui/AnomalyExpeditionModal';
 import { BottomDock } from './ui/BottomDock';
 import { CampaignJournalModal } from './ui/CampaignJournalModal';
+import { ColonyLogModal } from './ui/ColonyLogModal';
 import { ContractsModal } from './ui/ContractsModal';
 import { DilemmaModal } from './ui/DilemmaModal';
 import { DoctrineEraModal } from './ui/DoctrineEraModal';
@@ -35,6 +36,7 @@ import { EndingCinematicModal } from './ui/EndingCinematicModal';
 import { EventBanner } from './ui/EventBanner';
 import { MarketModal } from './ui/MarketModal';
 import { OfflineReportModal } from './ui/OfflineReportModal';
+import { QuickHelpModal } from './ui/QuickHelpModal';
 import { SettingsSaveModal } from './ui/SettingsSaveModal';
 import { TechTreeModal } from './ui/TechTreeModal';
 import { TileInspectorSheet } from './ui/TileInspectorSheet';
@@ -245,7 +247,7 @@ export function App() {
       onLandingTrigger: () => {
         const curSim = useGameStore.getState().sim;
         cameraRig.setTitleDrift(false);
-        cameraRig.focusTile(curSim.getHQTileId(), 11.4, 1.1);
+        cameraRig.focusTile(curSim.getHQTileId(), 14.6, 1.1);
         hqCore.triggerLanding();
       },
       onCargoLaunch: (label, color) => {
@@ -649,7 +651,7 @@ export function App() {
   }, []);
 
   return (
-    <div data-theme={activeTheme} className="relative w-full h-full overflow-hidden bg-[#090C10]">
+    <div data-theme={activeTheme} className="relative w-full h-full overflow-hidden bg-[var(--hg-bg)]">
       <canvas
         ref={canvasRef}
         className="w-full h-full block touch-none outline-none"
@@ -662,9 +664,9 @@ export function App() {
       {!freeOrbitMode && <FloatingCalloutsOverlay />}
       {!freeOrbitMode && <CinematicBannerOverlay />}
 
-      {/* Bande opaque solide sous la barre de statut iOS (zéro flou PWA standalone) */}
+      {/* Bande opaque solide sous la barre de statut iOS (z-30 < ModalShell z-[100]) */}
       <div
-        className="fixed top-0 left-0 right-0 z-50 bg-[#090C10] pointer-events-none"
+        className="fixed top-0 left-0 right-0 z-30 bg-[var(--hg-bg)] pointer-events-none"
         style={{ height: 'env(safe-area-inset-top)' }}
       />
 
@@ -714,6 +716,8 @@ export function App() {
       {!titleVisible && !freeOrbitMode && activeModal === 'dyson' && <DysonModal />}
       {!titleVisible && !freeOrbitMode && activeModal === 'settings' && <SettingsSaveModal />}
       {!titleVisible && !freeOrbitMode && activeModal === 'journal' && <CampaignJournalModal />}
+      {!titleVisible && !freeOrbitMode && activeModal === 'help' && <QuickHelpModal />}
+      {!titleVisible && !freeOrbitMode && activeModal === 'log' && <ColonyLogModal />}
 
       {!titleVisible && !freeOrbitMode && <DilemmaModal />}
       {!titleVisible && !freeOrbitMode && <AnomalyExpeditionModal />}
