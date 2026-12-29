@@ -1,12 +1,20 @@
 import * as THREE from 'three';
+import { BUILDING_MAP } from '../engine/data_registry';
 import type { BuildingInstance, TileData } from '../engine/types';
-import { getProceduralTextures } from './ProceduralTextures';
 import { buildEnergyModels, type BuildingGeometrySpec } from './buildings/EnergyModels';
 import { buildIndustryModels } from './buildings/IndustryModels';
 import { buildSupportModels } from './buildings/SupportModels';
+import {
+  createDioramaGlowTexture,
+  getBlendedFoundationColor,
+  STYLIZED_LIGHTING_GLSL,
+} from './StylizedShader';
 
 const MAX_INSTANCES = 180;
+const MAX_TILES = 362;
 const MAX_LEVEL_RINGS = 724; // 2 * 362 : couvre une Grande Planète entière en NV.3
+const MAX_GLOW_SPRITES = 48;
+
 const _up = new THREE.Vector3(0, 1, 0);
 const _zAxis = new THREE.Vector3(0, 0, 1);
 const _normal = new THREE.Vector3();
@@ -18,8 +26,9 @@ const _mat4 = new THREE.Matrix4();
 const _tmpMatA = new THREE.Matrix4();
 const _tmpMatB = new THREE.Matrix4();
 const _basisMat = new THREE.Matrix4();
-const _drumPivot = new THREE.Matrix4().makeTranslation(0.25, 0.20, 0);
-const _drumNegPivot = new THREE.Matrix4().makeTranslation(-0.25, -0.20, 0);
+// Aligné sur seatOnPlinth(-0.055) : 0.20 - 0.055 = 0.145
+const _drumPivot = new THREE.Matrix4().makeTranslation(0.25, 0.145, 0);
+const _drumNegPivot = new THREE.Matrix4().makeTranslation(-0.25, -0.145, 0);
 const _color = new THREE.Color();
 const _sunVec = new THREE.Vector3();
 const _sunTangent = new THREE.Vector3();
@@ -34,10 +43,10 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.14, size / 2, size / 2, size * 0.5);
-  // Ombre de contact indigo douce façon illustration peinte (zéro tâche noire)
-  grad.addColorStop(0, 'rgba(16, 36, 72, 0.42)');
-  grad.addColorStop(0.55, 'rgba(22, 48, 92, 0.20)');
-  grad.addColorStop(1, 'rgba(22, 48, 92, 0.0)');
+  // Ombre de contact indigo douce façon illustration gouache
+  grad.addColorStop(0, 'rgba(18, 38, 82, 0.28)');
+  grad.addColorStop(0.55, 'rgba(24, 52, 98, 0.12)');
+  grad.addColorStop(1, 'rgba(24, 52, 98, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
@@ -45,7 +54,22 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-const PLUME_TYPES = new Set(['geothermal_plant', 'alloy_foundry', 'cryo_tower', 'tokamak_fusion', 'quantum_factory']);
+const PLUME_TYPES = new Set([
+  'geothermal_plant',
+  'alloy_foundry',
+  'cryo_tower',
+  'tokamak_fusion',
+  'quantum_factory',
+]);
+
+const GLOW_CONFIG: Record<string, { hex: number; height: number; scale: number; opacity: number }> = {
+  tokamak_fusion: { hex: 0x62dcff, height: 0.42, scale: 0.92, opacity: 0.44 },
+  quantum_factory: { hex: 0x6de0a8, height: 0.48, scale: 0.88, opacity: 0.42 },
+  laser_relay: { hex: 0x7ce8ff, height: 0.72, scale: 0.82, opacity: 0.38 },
+  space_elevator: { hex: 0x6de0a8, height: 1.05, scale: 1.05, opacity: 0.40 },
+  geothermal_plant: { hex: 0xffa66b, height: 0.62, scale: 0.78, opacity: 0.34 },
+  alloy_foundry: { hex: 0xffa266, height: 0.56, scale: 0.76, opacity: 0.32 },
+};
 
 interface BuildingBucket {
   spec: BuildingGeometrySpec;
@@ -53,6 +77,18 @@ interface BuildingBucket {
   titaniumMesh?: THREE.InstancedMesh;
   accentMesh?: THREE.InstancedMesh;
   animMesh?: THREE.InstancedMesh;
+  staticNormalAttr: THREE.InstancedBufferAttribute;
+  staticTintAttr: THREE.InstancedBufferAttribute;
+  staticPowerAttr: THREE.InstancedBufferAttribute;
+  staticIntegAttr: THREE.InstancedBufferAttribute;
+  tiNormalAttr?: THREE.InstancedBufferAttribute;
+  tiTintAttr?: THREE.InstancedBufferAttribute;
+  tiPowerAttr?: THREE.InstancedBufferAttribute;
+  tiIntegAttr?: THREE.InstancedBufferAttribute;
+  animNormalAttr?: THREE.InstancedBufferAttribute;
+  animTintAttr?: THREE.InstancedBufferAttribute;
+  animPowerAttr?: THREE.InstancedBufferAttribute;
+  animIntegAttr?: THREE.InstancedBufferAttribute;
   tiles: number[];
   levels: number[];
   progress: number[];
@@ -60,12 +96,187 @@ interface BuildingBucket {
   efficiencies: number[];
 }
 
+interface GlowEntry {
+  tileId: number;
+  typeId: string;
+  eff: number;
+  lvlHeight: number;
+}
+
+function makeBuildingShaderMaterial(
+  sunUniform: { value: THREE.Vector3 },
+  timeUniform: { value: number },
+  kind: 'body' | 'accentTrim' | 'grid' | 'solar' | 'plinth'
+): THREE.ShaderMaterial {
+  const isSolar = kind === 'solar';
+  const isGrid = kind === 'grid';
+  const isPlinth = kind === 'plinth';
+  const isTrim = kind === 'accentTrim';
+  const specVal = isSolar ? 0.62 : isTrim ? 0.24 : isPlinth ? 0.06 : 0.12;
+  const shineVal = isSolar ? 42.0 : isTrim ? 28.0 : 18.0;
+  const rimVal = isPlinth ? 0.16 : isSolar ? 0.36 : 0.26;
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uSunDir: sunUniform,
+      uTime: timeUniform,
+      uSpec: { value: specVal },
+      uShine: { value: shineVal },
+      uRim: { value: rimVal },
+      uIsGrid: { value: isGrid ? 1.0 : 0.0 },
+      uIsSolar: { value: isSolar ? 1.0 : 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      precision highp float;
+      attribute vec3 aTileNormal;
+      attribute vec3 aTintColor;
+      attribute float aPowerState;
+      attribute float aIntegrity;
+
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vTileNormal;
+      varying vec3 vTintColor;
+      varying float vPowerState;
+      varying float vIntegrity;
+      varying float vLocalY;
+      varying vec2 vUv;
+
+      void main() {
+        vUv = uv;
+        vLocalY = position.y;
+        vTintColor = aTintColor;
+        vPowerState = aPowerState;
+        vIntegrity = aIntegrity;
+
+        vec4 lp = instanceMatrix * vec4(position, 1.0);
+        vec4 wp = modelMatrix * lp;
+        vWorldPos = wp.xyz;
+
+        vec3 wn = mat3(modelMatrix) * (mat3(instanceMatrix) * normal);
+        float wnLen = length(wn);
+        vWorldNormal = wnLen > 0.0001 ? wn / wnLen : vec3(0.0, 1.0, 0.0);
+
+        vec3 tn = mat3(modelMatrix) * aTileNormal;
+        float tnLen = length(tn);
+        vTileNormal = tnLen > 0.0001 ? tn / tnLen : vec3(0.0, 1.0, 0.0);
+
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform vec3 uSunDir;
+      uniform float uTime;
+      uniform float uSpec;
+      uniform float uShine;
+      uniform float uRim;
+      uniform float uIsGrid;
+      uniform float uIsSolar;
+
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vTileNormal;
+      varying vec3 vTintColor;
+      varying float vPowerState;
+      varying float vIntegrity;
+      varying float vLocalY;
+      varying vec2 vUv;
+
+      ${STYLIZED_LIGHTING_GLSL}
+
+      void main() {
+        vec3 N = safeNormalize(vWorldNormal);
+        vec3 V = safeNormalize(cameraPosition - vWorldPos);
+        vec3 L = safeNormalize(uSunDir);
+        vec3 TN = safeNormalize(vTileNormal);
+
+        vec3 albedo = vTintColor;
+        vec3 glowAdd = vec3(0.0);
+
+        // Panneaux solaires satinés saphir avec cadre laiton 2x3 net (zéro moiré 8x8 !)
+        if (uIsSolar > 0.5) {
+          float gx = abs(fract(vUv.x * 2.0) - 0.5);
+          float gy = abs(fract(vUv.y * 3.0) - 0.5);
+          float frame = smoothstep(0.42, 0.48, max(gx, gy));
+          vec3 glassDark = vec3(0.13, 0.38, 0.65);   // #2261A5
+          vec3 glassLight = vec3(0.27, 0.61, 0.88);  // #449CE0
+          vec3 brass = vec3(0.91, 0.72, 0.36);       // #E8B85C
+          float sheen = clamp(0.35 + 0.65 * dot(N, L), 0.0, 1.0);
+          albedo = mix(mix(glassDark, glassLight, sheen), brass, frame * 0.92);
+        }
+
+        // Hublots nocturnes per-instance (calculés sur vTileNormal réel, éteints en blackout !)
+        if (uIsGrid > 0.5) {
+          float sunDot = dot(TN, L);
+          float nightMask = smoothstep(0.18, -0.22, sunDot);
+          float wy = abs(fract(vUv.y * 3.0) - 0.5);
+          float wx = abs(fract(vUv.x * 4.0) - 0.5);
+          float win = (1.0 - smoothstep(0.20, 0.28, wy)) * (1.0 - smoothstep(0.22, 0.30, wx));
+          float sideMask = 1.0 - smoothstep(0.55, 0.85, abs(dot(N, TN)));
+          float lit = win * sideMask * nightMask * clamp(vPowerState, 0.0, 1.0);
+          if (vPowerState > 0.15 && vPowerState < 0.75) {
+            lit *= 0.45 + 0.55 * abs(sin(uTime * 14.0 + vWorldPos.x * 9.0));
+          }
+          glowAdd += vec3(1.00, 0.84, 0.51) * lit * 0.65; // #FFD682 miel chaleureux
+        }
+
+        // Patine douce si intégrité < 50 %
+        if (vIntegrity < 0.5) {
+          float wear = (0.5 - vIntegrity) * 0.75;
+          albedo = mix(albedo, vec3(0.56, 0.42, 0.42), wear);
+        }
+
+        float ao = mix(0.76, 1.0, smoothstep(0.0, 0.30, vLocalY));
+        vec3 rimCol = uIsSolar > 0.5 ? vec3(0.68, 0.90, 1.0) : vec3(0.96, 0.92, 0.84);
+        vec3 col = applyDioramaLight(albedo, N, V, L, uSpec, uShine, uRim, rimCol, ao) + glowAdd;
+        gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.30)), 1.0);
+      }
+    `,
+  });
+}
+
+function getCategoryPalette(typeId: string): { body: number; trim: number } {
+  const cat = BUILDING_MAP[typeId]?.category;
+  if (cat === 'energy') {
+    return { body: 0xf4efe4, trim: 0xe8b85c }; // Céramique crème + laiton solaire
+  }
+  if (cat === 'industry') {
+    return { body: 0xefe5d6, trim: 0xde8462 }; // Crème chaud + terre cuite
+  }
+  return { body: 0xeff2f0, trim: 0x4bafa8 }; // Albâtre + sarcelle côtière
+}
+
+function createInstancedAttrs(geo: THREE.BufferGeometry) {
+  const normArr = new Float32Array(MAX_INSTANCES * 3);
+  const tintArr = new Float32Array(MAX_INSTANCES * 3);
+  const powerArr = new Float32Array(MAX_INSTANCES);
+  const integArr = new Float32Array(MAX_INSTANCES);
+  powerArr.fill(1);
+  integArr.fill(1);
+
+  const normalAttr = new THREE.InstancedBufferAttribute(normArr, 3);
+  const tintAttr = new THREE.InstancedBufferAttribute(tintArr, 3);
+  const powerAttr = new THREE.InstancedBufferAttribute(powerArr, 1);
+  const integAttr = new THREE.InstancedBufferAttribute(integArr, 1);
+
+  geo.setAttribute('aTileNormal', normalAttr);
+  geo.setAttribute('aTintColor', tintAttr);
+  geo.setAttribute('aPowerState', powerAttr);
+  geo.setAttribute('aIntegrity', integAttr);
+
+  return { normalAttr, tintAttr, powerAttr, integAttr };
+}
+
 /**
- * Fabrique et rendu instancié multi-matériaux des 22 bâtiments 3D (v4.0) :
- * - accentMesh / animMesh lumineux en MeshBasicMaterial : vraie extinction blackout & flicker brownout
- * - gridMat émissif modulé selon nuit moyenne + blackout
- * - aoMesh & levelRingMesh (724) toujours reconstruits globalement si un bâtiment est en assemblage
- * - tiltSun base locale (east, normal, north) exacte, tambour regolith_extractor en rotation Z locale
+ * Fabrique et rendu instancié Diorama unifié des 22 bâtiments 3D (v6.0) :
+ * - Zéro PBR sombre / Sobel / texte HG-05 : shader maquette unifié applyDioramaLight
+ * - Plinthes basses biseautées fondues au biome (65 % biome + 35 % #EFE9DE)
+ * - Solaires saphir satiné à cadres laiton 2×3 anti-moiré
+ * - Fenêtres nocturnes per-instance (#FFD682, éteintes en blackout, zéro bug avgNight)
+ * - Halos additifs iOS doux (glowSprites) sur bâtiments clés
+ * - Panaches ronds cotonneux (SphereGeometry)
+ * - Préserve intégralement BUG-19 (MeshBasicMaterial sur accentMesh et animMesh lumineux)
  */
 export class BuildingFactory {
   public group: THREE.Group;
@@ -73,18 +284,40 @@ export class BuildingFactory {
   private planetRadius: number;
   private tiles: TileData[];
   private materials: THREE.Material[] = [];
-  private gridMat: THREE.MeshStandardMaterial;
+  private sunUniform = { value: new THREE.Vector3(0.8, 0.25, 0.5).normalize() };
+  private timeUniform = { value: 0 };
+
+  private bodyMat: THREE.ShaderMaterial;
+  private trimMat: THREE.ShaderMaterial;
+  private gridMat: THREE.ShaderMaterial;
+  private solarMat: THREE.ShaderMaterial;
+  private plinthMat: THREE.ShaderMaterial;
+
+  private foundationMesh: THREE.InstancedMesh;
+  private foundationGeo: THREE.CylinderGeometry;
+  private plinthNormalAttr: THREE.InstancedBufferAttribute;
+  private plinthColorAttr: THREE.InstancedBufferAttribute;
+  private plinthPowerAttr: THREE.InstancedBufferAttribute;
+  private plinthIntegAttr: THREE.InstancedBufferAttribute;
+
   private aoMesh: THREE.InstancedMesh;
   private aoGeo: THREE.PlaneGeometry;
   private aoTex: THREE.CanvasTexture;
   private aoMat: THREE.MeshBasicMaterial;
+
   private plumeMesh: THREE.InstancedMesh;
-  private plumeGeo: THREE.ConeGeometry;
+  private plumeGeo: THREE.SphereGeometry;
   private plumeMat: THREE.MeshBasicMaterial;
   private plumeTiles: Array<{ tileId: number; isCool: boolean; eff: number }> = [];
+
   private levelRingMesh: THREE.InstancedMesh;
   private levelRingGeo: THREE.TorusGeometry;
   private levelRingMat: THREE.MeshBasicMaterial;
+
+  private glowSprites: THREE.Sprite[] = [];
+  private glowMats: THREE.SpriteMaterial[] = [];
+  private glowEntries: GlowEntry[] = [];
+
   private gridEff = 1;
   private inBlackout = false;
   private staticDirty = true;
@@ -97,78 +330,58 @@ export class BuildingFactory {
     this.planetRadius = planetRadius;
     this.group = new THREE.Group();
 
-    const atlas = getProceduralTextures();
+    this.bodyMat = makeBuildingShaderMaterial(this.sunUniform, this.timeUniform, 'body');
+    this.trimMat = makeBuildingShaderMaterial(this.sunUniform, this.timeUniform, 'accentTrim');
+    this.gridMat = makeBuildingShaderMaterial(this.sunUniform, this.timeUniform, 'grid');
+    this.solarMat = makeBuildingShaderMaterial(this.sunUniform, this.timeUniform, 'solar');
+    this.plinthMat = makeBuildingShaderMaterial(this.sunUniform, this.timeUniform, 'plinth');
 
-    const steelMat = new THREE.MeshStandardMaterial({
-      map: atlas.steel.albedo,
-      normalMap: atlas.steel.normal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: atlas.steel.roughness,
-      metalnessMap: atlas.steel.metalness,
-      metalness: 0.12,
-      roughness: 0.65,
-      envMapIntensity: 0.95,
-    });
+    this.materials.push(this.bodyMat, this.trimMat, this.gridMat, this.solarMat, this.plinthMat);
 
-    const titaniumMat = new THREE.MeshStandardMaterial({
-      map: atlas.titanium.albedo,
-      normalMap: atlas.titanium.normal,
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      roughnessMap: atlas.titanium.roughness,
-      metalness: 0.14,
-      roughness: 0.56,
-      envMapIntensity: 1.05,
-    });
+    // Plinthe basse chanfreinée fondue au biome (65 % biome + 35 % céramique #EFE9DE)
+    this.foundationGeo = new THREE.CylinderGeometry(0.415, 0.455, 0.058, 6);
+    this.foundationGeo.translate(0, 0.015, 0);
+    const pNormArr = new Float32Array(MAX_TILES * 3);
+    const pColArr = new Float32Array(MAX_TILES * 3);
+    const pPowArr = new Float32Array(MAX_TILES);
+    const pIntArr = new Float32Array(MAX_TILES);
+    pPowArr.fill(1);
+    pIntArr.fill(1);
+    this.plinthNormalAttr = new THREE.InstancedBufferAttribute(pNormArr, 3);
+    this.plinthColorAttr = new THREE.InstancedBufferAttribute(pColArr, 3);
+    this.plinthPowerAttr = new THREE.InstancedBufferAttribute(pPowArr, 1);
+    this.plinthIntegAttr = new THREE.InstancedBufferAttribute(pIntArr, 1);
+    this.foundationGeo.setAttribute('aTileNormal', this.plinthNormalAttr);
+    this.foundationGeo.setAttribute('aTintColor', this.plinthColorAttr);
+    this.foundationGeo.setAttribute('aPowerState', this.plinthPowerAttr);
+    this.foundationGeo.setAttribute('aIntegrity', this.plinthIntegAttr);
+    this.foundationMesh = new THREE.InstancedMesh(this.foundationGeo, this.plinthMat, MAX_TILES);
+    this.foundationMesh.count = 0;
+    this.foundationMesh.frustumCulled = false;
+    this.group.add(this.foundationMesh);
 
-    this.gridMat = new THREE.MeshStandardMaterial({
-      map: atlas.industrialGrid.albedo,
-      normalMap: atlas.industrialGrid.normal,
-      normalScale: new THREE.Vector2(0.5, 0.5),
-      roughnessMap: atlas.industrialGrid.roughness,
-      emissiveMap: atlas.industrialGrid.emissive,
-      emissive: new THREE.Color(0xffe1a8),
-      emissiveIntensity: 0.28,
-      metalness: 0.1,
-      roughness: 0.62,
-      envMapIntensity: 0.95,
-    });
-
-    const solarMat = new THREE.MeshStandardMaterial({
-      map: atlas.solar.albedo,
-      normalMap: atlas.solar.normal,
-      normalScale: new THREE.Vector2(0.5, 0.5),
-      roughnessMap: atlas.solar.roughness,
-      metalness: 0.26,
-      roughness: 0.24,
-      envMapIntensity: 1.35,
-    });
-
-    this.materials.push(steelMat, titaniumMat, this.gridMat, solarMat);
-
-    // Ombres de contact AO sous chaque bâtiment
-    this.aoGeo = new THREE.PlaneGeometry(1.12, 1.12);
+    // Ombres de contact AO indigo très douces
+    this.aoGeo = new THREE.PlaneGeometry(1.10, 1.10);
     this.aoGeo.rotateX(-Math.PI * 0.5);
     this.aoTex = createContactShadowTexture();
     this.aoMat = new THREE.MeshBasicMaterial({
       map: this.aoTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.78,
+      opacity: 0.72,
     });
-    this.aoMesh = new THREE.InstancedMesh(this.aoGeo, this.aoMat, 362);
+    this.aoMesh = new THREE.InstancedMesh(this.aoGeo, this.aoMat, MAX_TILES);
     this.aoMesh.count = 0;
     this.aoMesh.frustumCulled = false;
     this.group.add(this.aoMesh);
 
-    // Panaches cotonneux blancs/pêche très doux (~15 Hz, masqués si inactif ou blackout)
-    this.plumeGeo = new THREE.ConeGeometry(0.14, 0.66, 8, 1, true);
-    this.plumeGeo.translate(0, 0.34, 0);
+    // Panaches cotonneux ronds (SphereGeometry, zéro ConeGeometry anguleux)
+    this.plumeGeo = new THREE.SphereGeometry(0.11, 10, 8);
     this.plumeMat = new THREE.MeshBasicMaterial({
       color: 0xfbf7ee,
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.30,
       depthWrite: false,
-      side: THREE.DoubleSide,
     });
     this.plumeMesh = new THREE.InstancedMesh(this.plumeGeo, this.plumeMat, 128);
     this.plumeMesh.count = 0;
@@ -176,19 +389,35 @@ export class BuildingFactory {
     this.group.add(this.plumeMesh);
 
     // Colliers hexagonaux NV.2 / NV.3 (capacité 724 pour Grande Planète complète)
-    this.levelRingGeo = new THREE.TorusGeometry(0.45, 0.017, 6, 6);
+    this.levelRingGeo = new THREE.TorusGeometry(0.43, 0.015, 6, 6);
     this.levelRingGeo.rotateX(Math.PI * 0.5);
     this.levelRingMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.85,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.76,
       depthWrite: false,
     });
     this.levelRingMesh = new THREE.InstancedMesh(this.levelRingGeo, this.levelRingMat, MAX_LEVEL_RINGS);
     this.levelRingMesh.count = 0;
     this.levelRingMesh.frustumCulled = false;
     this.group.add(this.levelRingMesh);
+
+    // Pool pré-alloué de halos additifs doux iOS (remplace UnrealBloomPass sur bâtiments clés)
+    const glowTex = createDioramaGlowTexture();
+    for (let i = 0; i < MAX_GLOW_SPRITES; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: glowTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        opacity: 0,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false;
+      this.glowMats.push(mat);
+      this.glowSprites.push(sp);
+      this.group.add(sp);
+    }
 
     const allSpecs: Record<string, BuildingGeometrySpec> = {
       ...buildEnergyModels(),
@@ -197,15 +426,18 @@ export class BuildingFactory {
     };
 
     for (const [typeId, spec] of Object.entries(allSpecs)) {
-      const baseMat = spec.materialKind === 'solar' ? solarMat : spec.materialKind === 'grid' ? this.gridMat : steelMat;
+      const baseMat = spec.materialKind === 'grid' ? this.gridMat : this.bodyMat;
+      const staticAttrs = createInstancedAttrs(spec.staticGeo);
       const staticMesh = new THREE.InstancedMesh(spec.staticGeo, baseMat, MAX_INSTANCES);
       staticMesh.count = 0;
       staticMesh.frustumCulled = false;
       this.group.add(staticMesh);
 
       let titaniumMesh: THREE.InstancedMesh | undefined;
+      let tiAttrs: ReturnType<typeof createInstancedAttrs> | undefined;
       if (spec.titaniumGeo) {
-        titaniumMesh = new THREE.InstancedMesh(spec.titaniumGeo, titaniumMat, MAX_INSTANCES);
+        tiAttrs = createInstancedAttrs(spec.titaniumGeo);
+        titaniumMesh = new THREE.InstancedMesh(spec.titaniumGeo, this.trimMat, MAX_INSTANCES);
         titaniumMesh.count = 0;
         titaniumMesh.frustumCulled = false;
         this.group.add(titaniumMesh);
@@ -226,10 +458,12 @@ export class BuildingFactory {
       }
 
       let animMesh: THREE.InstancedMesh | undefined;
+      let animAttrs: ReturnType<typeof createInstancedAttrs> | undefined;
       if (spec.animGeo) {
         const isSolar = typeId === 'solar_panel';
+        if (isSolar) animAttrs = createInstancedAttrs(spec.animGeo);
         const anMat = isSolar
-          ? solarMat
+          ? this.solarMat
           : new THREE.MeshBasicMaterial({
               color: 0xffffff,
               toneMapped: true,
@@ -247,6 +481,18 @@ export class BuildingFactory {
         titaniumMesh,
         accentMesh,
         animMesh,
+        staticNormalAttr: staticAttrs.normalAttr,
+        staticTintAttr: staticAttrs.tintAttr,
+        staticPowerAttr: staticAttrs.powerAttr,
+        staticIntegAttr: staticAttrs.integAttr,
+        tiNormalAttr: tiAttrs?.normalAttr,
+        tiTintAttr: tiAttrs?.tintAttr,
+        tiPowerAttr: tiAttrs?.powerAttr,
+        tiIntegAttr: tiAttrs?.integAttr,
+        animNormalAttr: animAttrs?.normalAttr,
+        animTintAttr: animAttrs?.tintAttr,
+        animPowerAttr: animAttrs?.powerAttr,
+        animIntegAttr: animAttrs?.integAttr,
         tiles: [],
         levels: [],
         progress: [],
@@ -270,6 +516,8 @@ export class BuildingFactory {
     }
 
     this.plumeTiles.length = 0;
+    this.glowEntries.length = 0;
+
     for (const b of Object.values(buildings)) {
       const bucket = this.buckets.get(b.typeId);
       if (!bucket || bucket.tiles.length >= MAX_INSTANCES) continue;
@@ -286,6 +534,15 @@ export class BuildingFactory {
           eff,
         });
       }
+      if (GLOW_CONFIG[b.typeId] && b.enabled && b.integrity > 0 && this.glowEntries.length < MAX_GLOW_SPRITES) {
+        const lvlScale = 0.94 + (b.level - 1) * 0.16;
+        this.glowEntries.push({
+          tileId: b.tileId,
+          typeId: b.typeId,
+          eff,
+          lvlHeight: lvlScale * (1 + (b.level - 1) * 0.08),
+        });
+      }
     }
 
     for (const bucket of this.buckets.values()) {
@@ -297,7 +554,7 @@ export class BuildingFactory {
     }
     this.plumeMesh.count = this.plumeTiles.length;
     this.staticDirty = true;
-    this.plumeAccum = 1; // forcer refresh panaches au prochain frame
+    this.plumeAccum = 1;
   }
 
   public setGridHealth(globalEfficiency: number, inBlackout: boolean): void {
@@ -309,16 +566,17 @@ export class BuildingFactory {
     const dt = Math.max(0, Math.min(0.2, timeSec - this.lastTimeSec));
     this.lastTimeSec = timeSec;
     _sunVec.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
+    this.sunUniform.value.copy(_sunVec);
+    this.timeUniform.value = timeSec;
 
     const isBrownout = this.inBlackout || this.gridEff < 0.82;
     const flickerWave = isBrownout
-      ? 0.18 + 0.82 * Math.abs(Math.sin(timeSec * (this.inBlackout ? 18 : 11)) * Math.cos(timeSec * 5.7))
+      ? 0.22 + 0.78 * Math.abs(Math.sin(timeSec * (this.inBlackout ? 16 : 10)) * Math.cos(timeSec * 5.3))
       : 1;
     this.colorUpdateAccum += 1;
     const refreshColors = this.staticDirty || isBrownout || this.colorUpdateAccum >= 6;
     if (refreshColors) this.colorUpdateAccum = 0;
 
-    // BUG-21 : détecter globalement si au moins 1 bâtiment est en cours d'assemblage pour préserver aoMesh & levelRingMesh
     let anyBuildingUp = false;
     for (const bucket of this.buckets.values()) {
       for (let i = 0; i < bucket.tiles.length; i++) {
@@ -332,16 +590,23 @@ export class BuildingFactory {
     const rebuildAllStatic = this.staticDirty || anyBuildingUp;
 
     let aoIdx = 0;
+    let plinthIdx = 0;
     let ringIdx = 0;
-    let gridNightSum = 0;
-    let gridCount = 0;
 
     for (const [typeId, bucket] of this.buckets) {
       const count = bucket.tiles.length;
       if (count === 0) continue;
 
       const hasAnim = Boolean(bucket.animMesh);
-      const isGridMat = bucket.spec.materialKind === 'grid';
+      const catPal = getCategoryPalette(typeId);
+      const bodyRgb = _color.setHex(catPal.body);
+      const bodyR = bodyRgb.r;
+      const bodyG = bodyRgb.g;
+      const bodyB = bodyRgb.b;
+      const trimRgb = _color.setHex(catPal.trim);
+      const trimR = trimRgb.r;
+      const trimG = trimRgb.g;
+      const trimB = trimRgb.b;
 
       for (let i = 0; i < count; i++) {
         const tid = bucket.tiles[i];
@@ -349,11 +614,14 @@ export class BuildingFactory {
         if (!tile) continue;
 
         const bp = Math.max(0.05, Math.min(1, bucket.progress[i]));
-        const r = this.planetRadius + tile.altitude - 0.018;
+        const r = this.planetRadius + tile.altitude - 0.012;
         _normal.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
         const lvl = bucket.levels[i];
         const lvlScale = 0.94 + (lvl - 1) * 0.16;
         const lvlHeight = lvlScale * (1 + (lvl - 1) * 0.08);
+        const eff = bucket.efficiencies[i];
+        const integrity = bucket.integrities[i];
+        const pState = this.inBlackout || eff <= 0.001 ? 0.0 : isBrownout ? 0.5 : 1.0;
 
         if (rebuildAllStatic) {
           _pos.copy(_normal).multiplyScalar(r);
@@ -364,16 +632,38 @@ export class BuildingFactory {
           if (bucket.titaniumMesh) bucket.titaniumMesh.setMatrixAt(i, _mat4);
           if (bucket.accentMesh) bucket.accentMesh.setMatrixAt(i, _mat4);
 
-          if (aoIdx < 362) {
-            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.008);
-            _scale.set(lvlScale * (0.8 + bp * 0.2), 1, lvlScale * (0.8 + bp * 0.2));
+          bucket.staticNormalAttr.setXYZ(i, _normal.x, _normal.y, _normal.z);
+          bucket.staticTintAttr.setXYZ(i, bodyR, bodyG, bodyB);
+          if (bucket.tiNormalAttr && bucket.tiTintAttr) {
+            bucket.tiNormalAttr.setXYZ(i, _normal.x, _normal.y, _normal.z);
+            bucket.tiTintAttr.setXYZ(i, trimR, trimG, trimB);
+          }
+          if (bucket.animNormalAttr && bucket.animTintAttr) {
+            bucket.animNormalAttr.setXYZ(i, _normal.x, _normal.y, _normal.z);
+            bucket.animTintAttr.setXYZ(i, 1, 1, 1);
+          }
+
+          if (plinthIdx < MAX_TILES) {
+            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude - 0.006);
+            _scale.set(lvlScale * (0.86 + bp * 0.14), 1, lvlScale * (0.86 + bp * 0.14));
+            _mat4.compose(_pos, _quat, _scale);
+            this.foundationMesh.setMatrixAt(plinthIdx, _mat4);
+            this.plinthNormalAttr.setXYZ(plinthIdx, _normal.x, _normal.y, _normal.z);
+            getBlendedFoundationColor(tile.biome, _color);
+            this.plinthColorAttr.setXYZ(plinthIdx, _color.r, _color.g, _color.b);
+            plinthIdx++;
+          }
+
+          if (aoIdx < MAX_TILES) {
+            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.006);
+            _scale.set(lvlScale * (0.82 + bp * 0.18), 1, lvlScale * (0.82 + bp * 0.18));
             _mat4.compose(_pos, _quat, _scale);
             this.aoMesh.setMatrixAt(aoIdx++, _mat4);
           }
 
           if (lvl >= 2 && ringIdx < MAX_LEVEL_RINGS) {
-            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.09);
-            _scale.set(lvlScale * 0.95, 1, lvlScale * 0.95);
+            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.075);
+            _scale.set(lvlScale * 0.94, 1, lvlScale * 0.94);
             _mat4.compose(_pos, _quat, _scale);
             this.levelRingMesh.setMatrixAt(ringIdx, _mat4);
             _color.setHex(lvl >= 3 ? 0x6ce0ff : 0xf4be6b);
@@ -381,7 +671,7 @@ export class BuildingFactory {
             ringIdx++;
           }
           if (lvl >= 3 && ringIdx < MAX_LEVEL_RINGS) {
-            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.24);
+            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.21);
             _scale.set(lvlScale * 0.72, 1, lvlScale * 0.72);
             _mat4.compose(_pos, _quat, _scale);
             this.levelRingMesh.setMatrixAt(ringIdx, _mat4);
@@ -391,26 +681,28 @@ export class BuildingFactory {
           }
         }
 
-        const sunDot = _normal.dot(_sunVec);
-        const nightFactor = Math.max(0, Math.min(1, (0.16 - sunDot) / 0.34));
-        const eff = bucket.efficiencies[i];
-        const integrity = bucket.integrities[i];
-        if (isGridMat) {
-          gridNightSum += nightFactor;
-          gridCount++;
+        if (refreshColors) {
+          bucket.staticPowerAttr.setX(i, pState);
+          bucket.staticIntegAttr.setX(i, integrity / 100);
+          if (bucket.tiPowerAttr && bucket.tiIntegAttr) {
+            bucket.tiPowerAttr.setX(i, pState);
+            bucket.tiIntegAttr.setX(i, integrity / 100);
+          }
         }
+
+        const sunDot = _normal.dot(_sunVec);
+        const nightFactor = Math.max(0, Math.min(1, (0.18 - sunDot) / 0.34));
 
         if (bucket.accentMesh && refreshColors) {
           if (this.inBlackout || eff <= 0.001) {
-            _color.setHex(0x3d0d0a).multiplyScalar(0.35 + 0.45 * flickerWave);
+            _color.setHex(0x523438).multiplyScalar(0.42 + 0.38 * flickerWave);
           } else if (isBrownout) {
-            const glowBoost = (0.38 + nightFactor * 0.85) * (0.3 + eff * 0.7) * flickerWave;
-            _color.setHex(0xf2a65a).multiplyScalar(glowBoost);
+            _color.setHex(0xf4be6b).multiplyScalar((0.50 + nightFactor * 0.45) * flickerWave);
           } else if (integrity < 45) {
-            _color.setHex(0xff1e42).multiplyScalar(0.65 + 0.55 * Math.abs(Math.sin(timeSec * 8.5 + tid)));
+            _color.setHex(0xf26b6b).multiplyScalar(0.68 + 0.36 * Math.abs(Math.sin(timeSec * 7.5 + tid)));
           } else {
-            const glowBoost = (0.52 + nightFactor * 0.88) * (0.35 + eff * 0.72);
-            _color.setHex(bucket.spec.accentColor).multiplyScalar(Math.min(1.65, glowBoost));
+            const glowBoost = (0.68 + nightFactor * 0.42) * (0.48 + eff * 0.56);
+            _color.setHex(bucket.spec.accentColor).multiplyScalar(Math.min(1.18, glowBoost));
           }
           bucket.accentMesh.setColorAt(i, _color);
         }
@@ -422,21 +714,20 @@ export class BuildingFactory {
           const at = bucket.spec.animType;
 
           if (at === 'spinY') {
-            _spinQuat.setFromAxisAngle(_up, timeSec * (0.9 + eff * 1.15) + tid);
+            _spinQuat.setFromAxisAngle(_up, timeSec * (0.85 + eff * 1.1) + tid);
             _quat.multiply(_spinQuat);
             _mat4.compose(_pos, _quat, _scale);
           } else if (at === 'spinDrum') {
-            // Tambour d'excavation regolith_extractor : rotation Z locale autour du pivot (0.25, 0.20, 0)
             _tmpMatA.compose(_pos, _quat, _scale);
-            _spinQuat.setFromAxisAngle(_zAxis, -timeSec * (1.2 + eff * 2.2) - tid);
+            _spinQuat.setFromAxisAngle(_zAxis, -timeSec * (1.1 + eff * 2.0) - tid);
             _tmpMatB.makeRotationFromQuaternion(_spinQuat);
             _mat4.copy(_tmpMatA).multiply(_drumPivot).multiply(_tmpMatB).multiply(_drumNegPivot);
           } else if (at === 'pulse') {
-            const p = 1 + 0.08 * Math.sin(timeSec * 3.4 + tid);
+            const p = 1 + 0.07 * Math.sin(timeSec * 3.1 + tid);
             _scale.set(lvlScale * p, lvlHeight * bp, lvlScale * p);
             _mat4.compose(_pos, _quat, _scale);
           } else if (at === 'bobY') {
-            const bob = 0.036 * Math.sin(timeSec * 4.8 + tid);
+            const bob = 0.032 * Math.sin(timeSec * 4.2 + tid);
             _pos.addScaledVector(_normal, bob);
             _mat4.compose(_pos, _quat, _scale);
           } else if (at === 'elevator') {
@@ -445,7 +736,6 @@ export class BuildingFactory {
             _pos.addScaledVector(_normal, elevY);
             _mat4.compose(_pos, _quat, _scale);
           } else if (at === 'tiltSun') {
-            // BUG-22 : base locale orthonormée droite (east, normal, north) pour azimut solaire exact
             if (Math.abs(_normal.y) < 0.9) _refAxis.set(0, 1, 0);
             else _refAxis.set(1, 0, 0);
             _east.crossVectors(_refAxis, _normal).normalize();
@@ -466,14 +756,14 @@ export class BuildingFactory {
           bucket.animMesh.setMatrixAt(i, _mat4);
           if (typeId !== 'solar_panel' && refreshColors) {
             if (this.inBlackout || eff <= 0.001) {
-              _color.setHex(0x2d0b08).multiplyScalar(0.35 + 0.35 * flickerWave);
+              _color.setHex(0x4c2e32).multiplyScalar(0.38 + 0.34 * flickerWave);
             } else if (isBrownout) {
-              _color.setHex(0xf2a65a).multiplyScalar((0.4 + nightFactor * 0.75) * flickerWave);
+              _color.setHex(0xf4be6b).multiplyScalar((0.48 + nightFactor * 0.42) * flickerWave);
             } else if (integrity < 45) {
-              _color.setHex(0xff1e42).multiplyScalar(0.7 + 0.5 * Math.abs(Math.sin(timeSec * 8.5 + tid)));
+              _color.setHex(0xf26b6b).multiplyScalar(0.7 + 0.35 * Math.abs(Math.sin(timeSec * 7.5 + tid)));
             } else {
-              const glowBoost = (0.55 + nightFactor * 0.85) * (0.4 + eff * 0.7);
-              _color.setHex(bucket.spec.accentColor).multiplyScalar(Math.min(1.65, glowBoost));
+              const glowBoost = (0.72 + nightFactor * 0.38) * (0.48 + eff * 0.56);
+              _color.setHex(bucket.spec.accentColor).multiplyScalar(Math.min(1.18, glowBoost));
             }
             bucket.animMesh.setColorAt(i, _color);
           }
@@ -482,8 +772,26 @@ export class BuildingFactory {
 
       if (rebuildAllStatic) {
         bucket.staticMesh.instanceMatrix.needsUpdate = true;
-        if (bucket.titaniumMesh) bucket.titaniumMesh.instanceMatrix.needsUpdate = true;
+        bucket.staticNormalAttr.needsUpdate = true;
+        bucket.staticTintAttr.needsUpdate = true;
+        if (bucket.titaniumMesh && bucket.tiNormalAttr && bucket.tiTintAttr) {
+          bucket.titaniumMesh.instanceMatrix.needsUpdate = true;
+          bucket.tiNormalAttr.needsUpdate = true;
+          bucket.tiTintAttr.needsUpdate = true;
+        }
         if (bucket.accentMesh) bucket.accentMesh.instanceMatrix.needsUpdate = true;
+        if (bucket.animNormalAttr && bucket.animTintAttr) {
+          bucket.animNormalAttr.needsUpdate = true;
+          bucket.animTintAttr.needsUpdate = true;
+        }
+      }
+      if (refreshColors) {
+        bucket.staticPowerAttr.needsUpdate = true;
+        bucket.staticIntegAttr.needsUpdate = true;
+        if (bucket.tiPowerAttr && bucket.tiIntegAttr) {
+          bucket.tiPowerAttr.needsUpdate = true;
+          bucket.tiIntegAttr.needsUpdate = true;
+        }
       }
       if (bucket.accentMesh && refreshColors && bucket.accentMesh.instanceColor) {
         bucket.accentMesh.instanceColor.needsUpdate = true;
@@ -494,17 +802,11 @@ export class BuildingFactory {
       }
     }
 
-    // BUG-20 : modulation dynamique jour/nuit + extinction blackout des hublots industriels (gridMat)
-    if (gridCount > 0) {
-      const avgNight = gridNightSum / gridCount;
-      this.gridMat.emissiveIntensity = this.inBlackout
-        ? 0.0
-        : (0.08 + avgNight * 0.96) * flickerWave;
-    } else {
-      this.gridMat.emissiveIntensity = this.inBlackout ? 0.0 : 0.2;
-    }
-
     if (rebuildAllStatic) {
+      this.foundationMesh.count = plinthIdx;
+      this.foundationMesh.instanceMatrix.needsUpdate = true;
+      this.plinthNormalAttr.needsUpdate = true;
+      this.plinthColorAttr.needsUpdate = true;
       this.aoMesh.count = aoIdx;
       this.aoMesh.instanceMatrix.needsUpdate = true;
       this.levelRingMesh.count = ringIdx;
@@ -513,7 +815,32 @@ export class BuildingFactory {
       this.staticDirty = false;
     }
 
-    // BUG-22 : panaches thermiques mis à jour à ~15 Hz et masqués si inactif/blackout
+    // Halos additifs doux iOS (sans allocation)
+    for (let i = 0; i < MAX_GLOW_SPRITES; i++) {
+      const sp = this.glowSprites[i];
+      if (i >= this.glowEntries.length || this.inBlackout) {
+        sp.visible = false;
+        continue;
+      }
+      const entry = this.glowEntries[i];
+      const cfg = GLOW_CONFIG[entry.typeId];
+      const tile = this.tiles[entry.tileId];
+      if (!cfg || !tile || entry.eff <= 0.05) {
+        sp.visible = false;
+        continue;
+      }
+      _normal.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
+      _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + cfg.height * entry.lvlHeight);
+      sp.position.copy(_pos);
+      const pulse = 0.88 + 0.14 * Math.sin(timeSec * 2.4 + entry.tileId);
+      sp.scale.set(cfg.scale * pulse, cfg.scale * pulse, 1);
+      const mat = this.glowMats[i];
+      mat.color.setHex(isBrownout ? 0xf4be6b : cfg.hex);
+      mat.opacity = cfg.opacity * Math.min(1, entry.eff) * flickerWave;
+      sp.visible = true;
+    }
+
+    // Panaches ronds cotonneux ~15 Hz
     this.plumeAccum += dt;
     if (this.plumeAccum >= 0.066) {
       this.plumeAccum = 0;
@@ -526,15 +853,16 @@ export class BuildingFactory {
           _pos.set(0, 0, 0);
           _quat.identity();
         } else {
+          const phase = (timeSec * 0.42 + pt.tileId * 0.37) % 1;
           _normal.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
-          _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.56);
+          _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.56 + phase * 0.34);
           _quat.setFromUnitVectors(_up, _normal);
-          const pulse = 0.85 + 0.28 * Math.sin(timeSec * 3.1 + pt.tileId * 1.7);
-          _scale.set(pulse, 0.9 + 0.35 * Math.sin(timeSec * 2.4 + pt.tileId), pulse);
+          const sz = (0.55 + Math.sin(phase * Math.PI) * 0.85) * (1 - phase * 0.25);
+          _scale.set(sz, sz, sz);
         }
         _mat4.compose(_pos, _quat, _scale);
         this.plumeMesh.setMatrixAt(i, _mat4);
-        _color.setHex(pt.isCool ? 0xd9f2ff : 0xffe3cc).multiplyScalar(0.92);
+        _color.setHex(pt.isCool ? 0xdff4ff : 0xffe8d6);
         this.plumeMesh.setColorAt(i, _color);
       }
       this.plumeMesh.instanceMatrix.needsUpdate = true;
@@ -553,6 +881,8 @@ export class BuildingFactory {
       bucket.accentMesh?.dispose();
       bucket.animMesh?.dispose();
     }
+    this.foundationGeo.dispose();
+    this.foundationMesh.dispose();
     this.aoGeo.dispose();
     this.aoTex.dispose();
     this.aoMat.dispose();
@@ -563,6 +893,9 @@ export class BuildingFactory {
     this.levelRingGeo.dispose();
     this.levelRingMat.dispose();
     this.levelRingMesh.dispose();
+    for (const m of this.glowMats) m.dispose();
+    this.glowMats.length = 0;
+    this.glowSprites.length = 0;
     for (const m of this.materials) m.dispose();
   }
 }
