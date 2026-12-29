@@ -63,11 +63,11 @@ export class SceneManager {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.96;
-    this.renderer.setClearColor(0x090c10, 1);
+    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.setClearColor(0x0f1d3a, 1);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x090c10);
+    this.scene.background = new THREE.Color(0x0f1d3a);
 
     // Environment Map HDR procédurale
     this.envMapTex = buildProceduralEnvMap(this.renderer);
@@ -75,20 +75,20 @@ export class SceneManager {
       this.scene.environment = this.envMapTex;
     }
 
-    this.camera = new THREE.PerspectiveCamera(44, 1, 0.2, 460);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.2, 460);
     this.planetGroup = new THREE.Group();
     this.scene.add(this.planetGroup);
 
-    // Éclairage 3 points orbital façon photographie ISS (nuit bleu-ardoise lisible, terminateur chaud)
-    this.sunLight = new THREE.DirectionalLight(0xfff0d4, 2.28);
-    this.sunLight.position.set(24, 8, 18);
+    // Éclairage Diorama peint & doux (crème chaude + grand remplissage ciel bleu + ombres indigo veloutées)
+    this.sunLight = new THREE.DirectionalLight(0xfff2d6, 2.15);
+    this.sunLight.position.set(24, 10, 18);
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x3b8ec4, 0.68);
-    this.rimLight.position.set(-22, 12, -20);
+    this.rimLight = new THREE.DirectionalLight(0x64e1ff, 0.85);
+    this.rimLight.position.set(-22, 14, -20);
     this.scene.add(this.rimLight);
 
-    this.ambientLight = new THREE.HemisphereLight(0x4c78a6, 0x101d2e, 0.56);
+    this.ambientLight = new THREE.HemisphereLight(0x8cc8ff, 0x304d82, 0.95);
     this.scene.add(this.ambientLight);
 
     const sunBuilt = this.createSunAssembly();
@@ -168,8 +168,8 @@ export class SceneManager {
       this.composer = new EffectComposer(this.renderer, rt);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = hdrOk
-        ? new UnrealBloomPass(new THREE.Vector2(width, height), 0.26, 0.26, 1.34)
-        : new UnrealBloomPass(new THREE.Vector2(width, height), 0.16, 0.22, 0.96);
+        ? new UnrealBloomPass(new THREE.Vector2(width, height), 0.24, 0.34, 1.28)
+        : new UnrealBloomPass(new THREE.Vector2(width, height), 0.14, 0.24, 0.94);
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
       this.bloomMode = hdrOk ? 'hdr' : 'ldr';
@@ -200,7 +200,7 @@ export class SceneManager {
   public updateSunDirection(dir: [number, number, number], dt: number, eclipseDim = 1.0): void {
     this.timeSec += dt;
     this.sunLight.position.set(dir[0] * 48, dir[1] * 48, dir[2] * 48);
-    this.sunLight.intensity = 2.28 * eclipseDim;
+    this.sunLight.intensity = 2.15 * eclipseDim;
     this.rimLight.position.set(-dir[0] * 38, dir[1] * 18 + 10, -dir[2] * 38);
     this.sunGroup.position.set(dir[0] * 148, dir[1] * 148, dir[2] * 148);
     this.sunGroup.lookAt(this.camera.position);
@@ -244,8 +244,8 @@ export class SceneManager {
         void main() {
           float turb = 0.5 + 0.5 * sin(vPos.x * 1.4 + uTime * 1.2) * cos(vPos.y * 1.6 - uTime * 0.9) * sin(vPos.z * 1.5 + uTime);
           float rim = pow(max(0.0001, vNormal.z), 0.6);
-          vec3 edgeCol = vec3(1.5, 0.55, 0.08);
-          vec3 coreCol = vec3(2.0, 1.65, 1.02);
+          vec3 edgeCol = vec3(1.28, 0.76, 0.42);
+          vec3 coreCol = vec3(1.65, 1.50, 1.18);
           vec3 col = mix(edgeCol, coreCol, rim * (0.78 + turb * 0.22));
           gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(2.2)), 1.0);
         }
@@ -314,17 +314,21 @@ export class SceneManager {
       const tint = Math.random();
       const b = 0.55 + Math.pow(Math.random(), 2.2) * 0.85;
       if (tint < 0.25) {
-        colors[i * 3] = 0.68 * b;
-        colors[i * 3 + 1] = 0.88 * b;
+        colors[i * 3] = 0.74 * b;
+        colors[i * 3 + 1] = 0.90 * b;
         colors[i * 3 + 2] = 1.0 * b;
-      } else if (tint > 0.82) {
+      } else if (tint > 0.72) {
         colors[i * 3] = 1.0 * b;
-        colors[i * 3 + 1] = 0.84 * b;
-        colors[i * 3 + 2] = 0.62 * b;
+        colors[i * 3 + 1] = 0.85 * b;
+        colors[i * 3 + 2] = 0.72 * b;
+      } else if (tint > 0.55) {
+        colors[i * 3] = 0.89 * b;
+        colors[i * 3 + 1] = 0.83 * b;
+        colors[i * 3 + 2] = 1.0 * b;
       } else {
-        colors[i * 3] = b;
-        colors[i * 3 + 1] = b;
-        colors[i * 3 + 2] = b;
+        colors[i * 3] = 1.0 * b;
+        colors[i * 3 + 1] = 0.96 * b;
+        colors[i * 3 + 2] = 0.88 * b;
       }
       sizes[i] = Math.random() < 0.06 ? 4.4 + Math.random() * 2.5 : 1.4 + Math.random() * 2.2;
       phases[i] = Math.random() * Math.PI * 2;
@@ -401,18 +405,18 @@ export class SceneManager {
           float swirl = sin(vPos.x * 0.24 + vPos.z * 0.2) * 1.4 + cos(vPos.y * 0.45) * 0.8;
           float bands = 0.5 + 0.5 * sin(vPos.y * 0.95 + swirl);
           float bands2 = 0.5 + 0.5 * cos(vPos.y * 2.1 - swirl * 0.5);
-          vec3 c1 = vec3(0.06, 0.12, 0.21);
-          vec3 c2 = vec3(0.22, 0.30, 0.38);
-          vec3 c3 = vec3(0.38, 0.29, 0.22);
-          vec3 col = mix(mix(c1, c2, bands), c3, bands2 * 0.32);
+          vec3 c1 = vec3(0.28, 0.36, 0.62);
+          vec3 c2 = vec3(0.54, 0.66, 0.86);
+          vec3 c3 = vec3(0.88, 0.74, 0.68);
+          vec3 col = mix(mix(c1, c2, bands), c3, bands2 * 0.42);
 
           vec3 L = normalize(vec3(0.8, 0.28, 0.55));
           vec3 vd = cameraPosition - vWorldPos;
           vec3 V = vd / max(length(vd), 1e-5);
           vec3 N = vNormal / max(length(vNormal), 1e-5);
-          float light = smoothstep(-0.15, 0.65, dot(N, L));
-          float fres = pow(max(0.0001, 1.0 - max(0.0, dot(N, V))), 3.5);
-          vec3 finalCol = col * (0.04 + light * 0.96) + vec3(0.18, 0.48, 0.78) * fres * (0.15 + light * 0.65);
+          float light = smoothstep(-0.20, 0.72, dot(N, L));
+          float fres = pow(max(0.0001, 1.0 - max(0.0, dot(N, V))), 3.0);
+          vec3 finalCol = col * (0.28 + light * 0.76) + vec3(0.55, 0.82, 1.0) * fres * (0.28 + light * 0.52);
           gl_FragColor = vec4(clamp(finalCol, vec3(0.0), vec3(1.5)), 1.0);
         }
       `,
@@ -448,8 +452,8 @@ export class SceneManager {
           float perp = length(vLocalPos.xy - sun2d * along);
           float shadow = along < 0.0 ? smoothstep(13.5, 16.8, perp) : 1.0;
 
-          vec3 col = mix(vec3(0.42, 0.52, 0.64), vec3(0.76, 0.68, 0.56), fine);
-          gl_FragColor = vec4(col * (0.14 + 0.86 * shadow), clamp(density * (0.18 + 0.32 * fine), 0.0, 0.85));
+          vec3 col = mix(vec3(0.74, 0.86, 0.98), vec3(0.96, 0.88, 0.78), fine);
+          gl_FragColor = vec4(col * (0.36 + 0.64 * shadow), clamp(density * (0.22 + 0.34 * fine), 0.0, 0.82));
         }
       `,
     });

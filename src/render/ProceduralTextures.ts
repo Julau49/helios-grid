@@ -132,24 +132,25 @@ function buildSteelSet(size = 512): PBRTextureSet {
       const panelTone = 0.88 + hash2D(Math.floor(xShift / plateW), row, 81) * 0.24;
       h[y * size + x] = 0.5 + n * 0.2 + fine * 0.08 + seam;
 
-      let base = (52 + n * 34 + fine * 14 + brushed * 48) * panelTone;
-      base -= streak * 26; // coulures weathering
-      if (border < 2.5) base *= 0.35;
-      else if (border < 6) base *= 1.15;
+      let base = (212 + n * 24 + fine * 10 + brushed * 16) * panelTone;
+      base -= streak * 10; // légère patine gouache chaude
+      if (border < 2.5) base *= 0.80;
+      else if (border < 6) base *= 1.04;
 
       const o = (y * size + x) * 4;
-      imgA.data[o] = Math.min(255, Math.max(0, Math.round(base * 0.88)));
-      imgA.data[o + 1] = Math.min(255, Math.max(0, Math.round(base * 0.99)));
-      imgA.data[o + 2] = Math.min(255, Math.max(0, Math.round(base * 1.16)));
+      // Céramique crème chaude (#F1ECE1) façon maquette peinte
+      imgA.data[o] = Math.min(255, Math.max(120, Math.round(base * 1.01)));
+      imgA.data[o + 1] = Math.min(255, Math.max(115, Math.round(base * 0.98)));
+      imgA.data[o + 2] = Math.min(255, Math.max(108, Math.round(base * 0.92)));
       imgA.data[o + 3] = 255;
 
-      // Edges worn smoother, streaks/seams rougher
-      const rVal = border < 2.5 ? 235 : border < 6 ? 78 : Math.round(105 + (1 - n) * 65 + streak * 85 - fine * 20);
-      imgR.data[o] = imgR.data[o + 1] = imgR.data[o + 2] = Math.min(255, Math.max(40, rVal));
+      // Finition céramique mate / satinée douce
+      const rVal = border < 2.5 ? 220 : border < 6 ? 148 : Math.round(162 + (1 - n) * 42 + streak * 25 - fine * 12);
+      imgR.data[o] = imgR.data[o + 1] = imgR.data[o + 2] = Math.min(245, Math.max(115, rVal));
       imgR.data[o + 3] = 255;
 
-      const mVal = border < 2.5 ? 90 : Math.round(215 - streak * 95);
-      imgM.data[o] = imgM.data[o + 1] = imgM.data[o + 2] = Math.min(255, Math.max(40, mVal));
+      const mVal = border < 2.5 ? 20 : Math.round(32 - streak * 12);
+      imgM.data[o] = imgM.data[o + 1] = imgM.data[o + 2] = Math.min(60, Math.max(8, mVal));
       imgM.data[o + 3] = 255;
     }
   }
@@ -157,7 +158,7 @@ function buildSteelSet(size = 512): PBRTextureSet {
   ctxR.putImageData(imgR, 0, 0);
   ctxM.putImageData(imgM, 0, 0);
 
-  // Double rivets & trappes
+  // Rivets laiton doux discrets
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 2; col++) {
       const ox = (col * plateW + (row % 2 === 1 ? plateW * 0.5 : 0)) % size;
@@ -166,44 +167,31 @@ function buildSteelSet(size = 512): PBRTextureSet {
         for (const ry of [12, plateH - 12]) {
           const cx = Math.floor((ox + rx) % size);
           const cy = Math.floor(oy + ry);
-          ctxA.fillStyle = '#4c596d';
+          ctxA.fillStyle = '#c6ad86';
           ctxA.beginPath();
-          ctxA.arc(cx, cy, 2.8, 0, Math.PI * 2);
+          ctxA.arc(cx, cy, 2.5, 0, Math.PI * 2);
           ctxA.fill();
-          ctxA.fillStyle = 'rgba(0,0,0,0.45)';
+          ctxA.fillStyle = 'rgba(58,68,94,0.20)';
           ctxA.beginPath();
-          ctxA.arc(cx + 1, cy + 1, 2.6, 0, Math.PI * 2);
+          ctxA.arc(cx + 1, cy + 1, 2.5, 0, Math.PI * 2);
           ctxA.stroke();
           if (cx >= 2 && cy >= 2 && cx < size - 2 && cy < size - 2) {
-            h[cy * size + cx] += 0.5;
+            h[cy * size + cx] += 0.3;
           }
         }
       }
     }
   }
 
-  // Bande de sécurité industrielle nette
-  ctxA.save();
-  ctxA.beginPath();
-  ctxA.rect(0, size - 28, size, 18);
-  ctxA.clip();
-  ctxA.fillStyle = '#14171c';
-  ctxA.fillRect(0, size - 28, size, 18);
-  ctxA.fillStyle = '#d39a19';
-  for (let i = -size; i < size * 2; i += 34) {
-    ctxA.beginPath();
-    ctxA.moveTo(i, size - 28);
-    ctxA.lineTo(i + 16, size - 28);
-    ctxA.lineTo(i + 4, size - 10);
-    ctxA.lineTo(i - 12, size - 10);
-    ctxA.closePath();
-    ctxA.fill();
-  }
-  ctxA.restore();
+  // Liseré décoratif laiton/corail chaleureux (façon maquette maritime/spatiale)
+  ctxA.fillStyle = '#e47b5b';
+  ctxA.fillRect(0, size - 28, size, 11);
+  ctxA.fillStyle = '#e8b764';
+  ctxA.fillRect(0, size - 17, size, 6);
 
   return {
     albedo: makeTexture(cAlbedo, 1, 1, true),
-    normal: makeTexture(heightToNormalCanvas(h, size, 3.6), 1, 1, false),
+    normal: makeTexture(heightToNormalCanvas(h, size, 1.9), 1, 1, false),
     roughness: makeTexture(cRough, 1, 1, false),
     metalness: makeTexture(cMetal, 1, 1, false),
   };
@@ -230,16 +218,17 @@ function buildTitaniumSet(size = 512): PBRTextureSet {
       const seam = border < 2 ? -0.45 : border < 5 ? 0.12 : 0;
       h[y * size + x] = 0.55 + n * 0.12 + seam;
 
-      const tone = 0.9 + hash2D(Math.floor(x / cell), Math.floor(y / cell), 61) * 0.18;
-      let base = (158 + n * 28) * tone;
-      if (border < 2) base *= 0.36;
+      const tone = 0.92 + hash2D(Math.floor(x / cell), Math.floor(y / cell), 61) * 0.14;
+      let base = (166 + n * 24) * tone;
+      if (border < 2) base *= 0.80;
       const o = (y * size + x) * 4;
-      imgA.data[o] = Math.round(base * 0.95);
-      imgA.data[o + 1] = Math.round(base * 0.98);
-      imgA.data[o + 2] = Math.min(255, Math.round(base * 1.04));
+      // Sarcelle côtière douce / porcelaine bleue (#408EA8 -> #6D9EB5)
+      imgA.data[o] = Math.min(255, Math.round(base * 0.44));
+      imgA.data[o + 1] = Math.min(255, Math.round(base * 0.84));
+      imgA.data[o + 2] = Math.min(255, Math.round(base * 0.99));
       imgA.data[o + 3] = 255;
 
-      const rv = border < 2 ? 220 : Math.round(78 + (1 - n) * 52);
+      const rv = border < 2 ? 195 : Math.round(115 + (1 - n) * 46);
       imgR.data[o] = imgR.data[o + 1] = imgR.data[o + 2] = rv;
       imgR.data[o + 3] = 255;
     }
@@ -247,17 +236,17 @@ function buildTitaniumSet(size = 512): PBRTextureSet {
   ctxA.putImageData(imgA, 0, 0);
   ctxR.putImageData(imgR, 0, 0);
 
-  // Marquages techniques discrets façon module aérospatial
-  ctxA.fillStyle = '#d97706';
+  // Marquages laiton & crème doux
+  ctxA.fillStyle = '#e8b764';
   ctxA.fillRect(18, 22, 42, 6);
-  ctxA.fillStyle = '#334155';
+  ctxA.fillStyle = '#f1ece1';
   ctxA.font = 'bold 14px monospace';
-  ctxA.fillText('HG-04', 18, 46);
+  ctxA.fillText('HG-05', 18, 46);
   ctxA.fillText('SEC-A', size * 0.5 + 18, size * 0.5 + 42);
 
   return {
     albedo: makeTexture(cAlbedo, 1, 1, true),
-    normal: makeTexture(heightToNormalCanvas(h, size, 2.9), 1, 1, false),
+    normal: makeTexture(heightToNormalCanvas(h, size, 1.8), 1, 1, false),
     roughness: makeTexture(cRough, 1, 1, false),
   };
 }
@@ -273,9 +262,9 @@ function buildSolarSet(size = 512): PBRTextureSet {
   const ctxE = cEmissive.getContext('2d')!;
   const h = new Float32Array(size * size);
 
-  ctxA.fillStyle = '#1e293b';
+  ctxA.fillStyle = '#e8dec9';
   ctxA.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#707070';
+  ctxR.fillStyle = '#909090';
   ctxR.fillRect(0, 0, size, size);
   ctxE.fillStyle = '#000000';
   ctxE.fillRect(0, 0, size, size);
@@ -284,28 +273,27 @@ function buildSolarSet(size = 512): PBRTextureSet {
   const step = size / cells;
   for (let gy = 0; gy < cells; gy++) {
     for (let gx = 0; gx < cells; gx++) {
-      const shade = 0.8 + hash2D(gx, gy, 33) * 0.4;
+      const shade = 0.85 + hash2D(gx, gy, 33) * 0.30;
       const grad = ctxA.createLinearGradient(gx * step, gy * step, (gx + 1) * step, (gy + 1) * step);
-      grad.addColorStop(0, `rgb(${Math.round(8 * shade)}, ${Math.round(32 * shade)}, ${Math.round(78 * shade)})`);
-      grad.addColorStop(0.5, `rgb(${Math.round(14 * shade)}, ${Math.round(58 * shade)}, ${Math.round(124 * shade)})`);
-      grad.addColorStop(1, `rgb(${Math.round(10 * shade)}, ${Math.round(42 * shade)}, ${Math.round(98 * shade)})`);
+      grad.addColorStop(0, `rgb(${Math.round(28 * shade)}, ${Math.round(88 * shade)}, ${Math.round(152 * shade)})`);
+      grad.addColorStop(0.5, `rgb(${Math.round(48 * shade)}, ${Math.round(132 * shade)}, ${Math.round(198 * shade)})`);
+      grad.addColorStop(1, `rgb(${Math.round(34 * shade)}, ${Math.round(104 * shade)}, ${Math.round(170 * shade)})`);
       ctxA.fillStyle = grad;
       ctxA.fillRect(gx * step + 3, gy * step + 3, step - 6, step - 6);
 
-      // Micro-collecteurs en peigne
-      ctxA.fillStyle = 'rgba(186, 230, 253, 0.32)';
+      // Micro-collecteurs fins doux
+      ctxA.fillStyle = 'rgba(210, 240, 255, 0.34)';
       for (let ly = 8; ly < step - 6; ly += 6) {
         ctxA.fillRect(gx * step + 4, gy * step + ly, step - 8, 1);
       }
-      // Busbars argentés doubles
-      ctxA.fillStyle = '#cbd5e1';
+      // Busbars laiton champagne doux
+      ctxA.fillStyle = '#f2dfb8';
       ctxA.fillRect(gx * step + step * 0.28, gy * step + 3, 2, step - 6);
       ctxA.fillRect(gx * step + step * 0.72, gy * step + 3, 2, step - 6);
 
-      // Spécularité très faible rugosité sur le verre photovoltaïque
-      ctxR.fillStyle = '#181818';
+      ctxR.fillStyle = '#2d2d2d';
       ctxR.fillRect(gx * step + 3, gy * step + 3, step - 6, step - 6);
-      ctxE.fillStyle = '#03152a';
+      ctxE.fillStyle = '#082442';
       ctxE.fillRect(gx * step + 5, gy * step + 5, step - 10, step - 10);
     }
   }
@@ -337,57 +325,58 @@ function buildIndustrialGridSet(size = 512): PBRTextureSet {
   const ctxE = cEmissive.getContext('2d')!;
   const h = new Float32Array(size * size);
 
-  ctxA.fillStyle = '#1b222d';
+  // Base corail terracotta / ardoise côtière douce (#D98566 / #4B6E8C)
+  ctxA.fillStyle = '#c97759';
   ctxA.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#9e9e9e';
+  ctxR.fillStyle = '#b4b4b4';
   ctxR.fillRect(0, 0, size, size);
   ctxE.fillStyle = '#000000';
   ctxE.fillRect(0, 0, size, size);
 
-  // Persiennes & conduits horizontaux détaillés
+  // Persiennes & moulures crème chaudes façon atelier miniature
   for (let y = 12; y < size; y += 24) {
-    ctxA.fillStyle = '#2d3748';
-    ctxA.fillRect(14, y, size - 28, 9);
-    ctxA.fillStyle = '#0b0f16';
-    ctxA.fillRect(14, y + 9, size - 28, 7);
-    ctxR.fillStyle = '#585858';
-    ctxR.fillRect(14, y, size - 28, 9);
-    for (let ry = y; ry < Math.min(size, y + 9); ry++) {
-      for (let rx = 14; rx < size - 14; rx++) h[ry * size + rx] = 0.85;
+    ctxA.fillStyle = '#e6dac5';
+    ctxA.fillRect(14, y, size - 28, 8);
+    ctxA.fillStyle = '#9f5b44';
+    ctxA.fillRect(14, y + 8, size - 28, 6);
+    ctxR.fillStyle = '#a0a0a0';
+    ctxR.fillRect(14, y, size - 28, 8);
+    for (let ry = y; ry < Math.min(size, y + 8); ry++) {
+      for (let rx = 14; rx < size - 14; rx++) h[ry * size + rx] = 0.80;
     }
   }
 
-  // Bandes verticales structurelles
+  // Bandes verticales sauge/crème
   for (let x = 0; x < size; x += 128) {
-    ctxA.fillStyle = '#242c39';
+    ctxA.fillStyle = '#efe7d6';
     ctxA.fillRect(x, 0, 14, size);
     for (let ry = 0; ry < size; ry++) {
-      for (let rx = x; rx < Math.min(size, x + 14); rx++) h[ry * size + rx] = 0.95;
+      for (let rx = x; rx < Math.min(size, x + 14); rx++) h[ry * size + rx] = 0.90;
     }
   }
 
-  // Fenêtres & hublots nocturnes riches (chauds ambrés + froids cyan)
+  // Fenêtres chaleureuses miel doré + touches aqua nocturnes
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 10; col++) {
       const rnd = hash2D(col, row, 91);
-      if (rnd > 0.36) {
+      if (rnd > 0.34) {
         const wx = 22 + col * 48;
         const wy = 18 + row * 62;
-        const isAmber = hash2D(col, row, 44) > 0.52;
-        const colHex = isAmber ? '#ffb703' : '#00e5ff';
+        const isHoney = hash2D(col, row, 44) > 0.38;
+        const colHex = isHoney ? '#ffd07b' : '#7ce8ff';
         ctxE.fillStyle = colHex;
-        ctxE.fillRect(wx, wy, 20, 8);
-        ctxE.fillStyle = 'rgba(255,255,255,0.65)';
+        ctxE.fillRect(wx, wy, 20, 9);
+        ctxE.fillStyle = 'rgba(255,250,235,0.72)';
         ctxE.fillRect(wx + 2, wy + 2, 16, 4);
-        ctxA.fillStyle = isAmber ? '#d99a1e' : '#32c7db';
-        ctxA.fillRect(wx, wy, 20, 8);
+        ctxA.fillStyle = isHoney ? '#f2c16b' : '#6ccbe0';
+        ctxA.fillRect(wx, wy, 20, 9);
       }
     }
   }
 
   return {
     albedo: makeTexture(cAlbedo, 1, 1, true),
-    normal: makeTexture(heightToNormalCanvas(h, size, 3.0), 1, 1, false),
+    normal: makeTexture(heightToNormalCanvas(h, size, 1.9), 1, 1, false),
     roughness: makeTexture(cRough, 1, 1, false),
     emissive: makeTexture(cEmissive, 1, 1, true),
   };
@@ -415,24 +404,24 @@ function buildPlanetSurfaceSet(size = 512): PBRTextureSet {
       const heightVal = n * 0.72 + micro * 0.18 + strata * 0.1;
       h[y * size + x] = heightVal;
 
-      const v = Math.round(145 + (heightVal - 0.5) * 130);
+      const v = Math.round(176 + (heightVal - 0.5) * 86);
       const o = (y * size + x) * 4;
-      imgA.data[o] = imgA.data[o + 1] = imgA.data[o + 2] = Math.min(255, Math.max(70, v));
+      imgA.data[o] = imgA.data[o + 1] = imgA.data[o + 2] = Math.min(255, Math.max(115, v));
       imgA.data[o + 3] = 255;
 
-      const rv = Math.round(165 + (1 - heightVal) * 85);
-      imgR.data[o] = imgR.data[o + 1] = imgR.data[o + 2] = Math.min(255, Math.max(90, rv));
+      const rv = Math.round(182 + (1 - heightVal) * 58);
+      imgR.data[o] = imgR.data[o + 1] = imgR.data[o + 2] = Math.min(248, Math.max(125, rv));
       imgR.data[o + 3] = 255;
     }
   }
   ctxA.putImageData(imgA, 0, 0);
   ctxR.putImageData(imgR, 0, 0);
 
-  // Cratères multi-échelles avec remparts dans la normal map
-  for (let i = 0; i < 42; i++) {
+  // Doux cratères / ondulations peintes gouache
+  for (let i = 0; i < 28; i++) {
     const cx = hash2D(i, 3, 22) * size;
     const cy = hash2D(i, 9, 55) * size;
-    const rad = 5 + hash2D(i, 1, 77) * 24;
+    const rad = 8 + hash2D(i, 1, 77) * 26;
     const rInt = Math.ceil(rad * 1.25);
     for (let dy = -rInt; dy <= rInt; dy++) {
       for (let dx = -rInt; dx <= rInt; dx++) {
@@ -440,19 +429,18 @@ function buildPlanetSurfaceSet(size = 512): PBRTextureSet {
         if (d > 1.25) continue;
         const px = ((Math.floor(cx + dx) % size) + size) % size;
         const py = ((Math.floor(cy + dy) % size) + size) % size;
-        // Profil cuvette + bourrelet
         let craterH = 0;
-        if (d < 0.8) craterH = -0.35 * (1 - (d / 0.8) ** 2);
-        else craterH = 0.22 * Math.sin(((d - 0.8) / 0.45) * Math.PI);
+        if (d < 0.8) craterH = -0.18 * (1 - (d / 0.8) ** 2);
+        else craterH = 0.12 * Math.sin(((d - 0.8) / 0.45) * Math.PI);
         h[py * size + px] = Math.max(0, Math.min(1, h[py * size + px] + craterH));
       }
     }
-    ctxA.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctxA.lineWidth = 1.6;
+    ctxA.strokeStyle = 'rgba(255,250,240,0.28)';
+    ctxA.lineWidth = 2.0;
     ctxA.beginPath();
     ctxA.arc(cx, cy, rad, 0, Math.PI * 2);
     ctxA.stroke();
-    ctxA.fillStyle = 'rgba(0,0,0,0.25)';
+    ctxA.fillStyle = 'rgba(30,50,90,0.12)';
     ctxA.beginPath();
     ctxA.arc(cx, cy, rad * 0.78, 0, Math.PI * 2);
     ctxA.fill();
@@ -460,7 +448,7 @@ function buildPlanetSurfaceSet(size = 512): PBRTextureSet {
 
   return {
     albedo: makeTexture(cAlbedo, 2, 2, true),
-    normal: makeTexture(heightToNormalCanvas(h, size, 4.2), 2, 2, false),
+    normal: makeTexture(heightToNormalCanvas(h, size, 2.2), 2, 2, false),
     roughness: makeTexture(cRough, 2, 2, false),
   };
 }
@@ -534,9 +522,9 @@ function buildNebulaTexture(width = 512, height = 256): THREE.CanvasTexture {
       const dust = Math.max(0, Math.min(1, (n2 - 0.32) * 1.8));
       const violet = Math.max(0, Math.min(1, (fbm(dx * 2.4 + 8.0, dy * 2.8 + dz * 1.9, 577, 3) - 0.48) * 2.0));
 
-      const r = 3 + band * (n1 * 22 + Math.pow(n1, 1.8) * 38 * Math.max(0, dx * 0.5 + 0.5)) + violet * 14;
-      const g = 5 + band * (n1 * 28 + dust * 26) + violet * 7;
-      const b = 10 + band * (n1 * 48 + dust * 46) + violet * 24;
+      const r = 15 + band * (n1 * 24 + Math.pow(n1, 1.8) * 32 * Math.max(0, dx * 0.5 + 0.5)) + violet * 22 + dust * 6;
+      const g = 29 + band * (n1 * 34 + dust * 30) + violet * 12;
+      const b = 58 + band * (n1 * 60 + dust * 48) + violet * 38;
 
       const o = (y * width + x) * 4;
       img.data[o] = Math.min(255, Math.round(r));
