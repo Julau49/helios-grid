@@ -354,6 +354,7 @@ export interface EconomyConfig {
     lowIntegrityEffMult: number;
     repairCostCreditsPerIntegrity: number;
     repairCostTicPerIntegrity: number;
+    droneRepairCostPerHP?: number;
     shieldWearReduction: number;
     regolithArmorReduction: number;
   };
@@ -414,5 +415,6 @@ export interface EconomyConfig {
     minIntervalTicks: number;
     maxIntervalTicks: number;
     dilemmaIntervalTicks: number;
+    eclipseDurationTicks?: number;
   };
 }

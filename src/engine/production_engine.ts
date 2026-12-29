@@ -155,8 +155,7 @@ export function stepProduction(
 
   const dtBuild = 1 / 1.5; // 1.5 s d'animation
   const ticksPerCycle = ECONOMY_CONFIG.ticksPerCycle;
-  const droneCostPerHP =
-    (ECONOMY_CONFIG.maintenance as { droneRepairCostPerHP?: number }).droneRepairCostPerHP ?? 0.35;
+  const droneCostPerHP = ECONOMY_CONFIG.maintenance.droneRepairCostPerHP ?? 0.35;
 
   for (const b of orderedBuildings) {
     const def = BUILDING_MAP[b.typeId];
@@ -236,7 +235,8 @@ export function stepProduction(
           const isT1 = r === 'fe' || r === 'si' || r === 'h2o';
           const tierMult = isT1 ? mods.t1ProdMult : mods.industryProdMult;
           const he3Mult = r === 'he3' ? mods.he3ProdMult : 1;
-          const prod = amt * lvlMult * biomeBonus * tierMult * he3Mult * planetMod.prodMult * eff;
+          const stormBoost = b.typeId === 'storm_condenser' && r === 'he3' && isStormActive ? 4.0 : 1;
+          const prod = amt * lvlMult * biomeBonus * tierMult * he3Mult * stormBoost * planetMod.prodMult * eff;
           state.resources[r] = Math.min(state.storageCap, state.resources[r] + prod);
           netResourcesPerTick[r] += prod;
         }

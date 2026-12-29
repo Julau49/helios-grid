@@ -215,11 +215,9 @@ export function solvePowerGrid(
       if (isBuilt[nid]) {
         const nb = state.buildings[nid];
         const ndef = nb ? BUILDING_MAP[nb.typeId] : undefined;
-        const edgeLambda = Math.min(
-          baseLambda,
-          def?.transmissionLossOverride ?? baseLambda,
-          ndef?.transmissionLossOverride ?? baseLambda
-        );
+        const lossU = def?.id === 'hv_pylon' && mods.htCabling ? 0.015 : (def?.transmissionLossOverride ?? baseLambda);
+        const lossV = ndef?.id === 'hv_pylon' && mods.htCabling ? 0.015 : (ndef?.transmissionLossOverride ?? baseLambda);
+        const edgeLambda = Math.min(baseLambda, lossU, lossV);
         adj.get(tid)!.push({ to: nid, lambda: edgeLambda, isLaser: false });
       }
     }

@@ -342,10 +342,34 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     expect(hotRes.globalHeat).toBeLessThan(heatNoRelic);
   });
 
-  it('BUG-10 : ticksPerCycle = 180, Ère 2 = 10 cycles, hv_pylon > hv_cabling avant tech', () => {
+  it('BUG-10 : ticksPerCycle = 180, Ère 2 = 10 cycles, hv_pylon > hv_cabling avant tech, boost He³ en tempête', () => {
     expect(ECONOMY_CONFIG.ticksPerCycle).toBe(180);
     expect(ECONOMY_CONFIG.eras[1].reqCyclesSurvived).toBe(10);
     expect(BUILDING_MAP['hv_pylon'].transmissionLossOverride).toBeGreaterThan(ECONOMY_CONFIG.powerGrid.htCableLoss);
     expect(BUILDING_MAP['storm_condenser'].outputs?.he3).toBeLessThanOrEqual(0.002);
+
+    const sim = new HeliosSimulation(undefined, 1010);
+    sim.state.buildings = {};
+    sim.state.hqTileId = 10;
+    const n0 = sim.tiles[10].neighbors[0];
+    const n1 = sim.tiles[10].neighbors[1];
+    sim.state.buildings[n0] = {
+      uid: 'pyl', typeId: 'hv_pylon', tileId: n0, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 0,
+    };
+    sim.state.buildings[n1] = {
+      uid: 'sc', typeId: 'storm_condenser', tileId: n1, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 0,
+    };
+    const modsBase = computeModifiers(sim.state);
+    const snapBase = solvePowerGrid(sim.state, sim.tiles, modsBase, { brownoutTimerSec: 0, blackoutRemainingSec: 0 }, 1, 0, 0, false);
+    sim.state.unlockedTechs.push('hv_cabling');
+    const modsHT = computeModifiers(sim.state);
+    const snapHT = solvePowerGrid(sim.state, sim.tiles, modsHT, { brownoutTimerSec: 0, blackoutRemainingSec: 0 }, 1, 0, 0, false);
+    expect(snapHT.tileTransmissionEff[n0]).toBeGreaterThan(snapBase.tileTransmissionEff[n0]);
+
+    const repCalm = stepProduction(sim.state, sim.tiles, modsHT, snapHT, 1, false);
+    const repStorm = stepProduction(sim.state, sim.tiles, modsHT, snapHT, 1, true);
+    expect(repStorm.netResourcesPerTick.he3).toBeGreaterThan(repCalm.netResourcesPerTick.he3 * 3.5);
   });
 });
