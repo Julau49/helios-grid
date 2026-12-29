@@ -3,7 +3,8 @@ import { TECH_MAP, TECH_TREE } from '../engine/data_registry';
 import { canUnlockTech } from '../engine/tech_engine';
 import type { TechNodeDef } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
-import { CheckIcon, CloseIcon, LockIcon, ResetIcon, ShieldIcon, ZoomInIcon, ZoomOutIcon } from './Icons';
+import { CheckIcon, LockIcon, ResetIcon, ShieldIcon, ZoomInIcon, ZoomOutIcon } from './Icons';
+import { ModalShell } from './ModalShell';
 
 const BRANCHES: Array<{ id: TechNodeDef['branch']; label: string; color: string }> = [
   { id: 'energy', label: 'Énergie', color: '#F2A65A' },
@@ -170,20 +171,16 @@ export function TechTreeModal() {
   }, [focusTechId]);
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#090C10] flex flex-col safe-top safe-bottom">
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#F2A65A]/22 bg-[#10161E] shrink-0">
-        <div>
-          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[#F2A65A]">
-            Bureau d’Études // {hud.unlockedTechs.length}/54 Validés
-          </div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-[#EAE4D3]">
-            Arbre Technologique
-          </h2>
-          <p className="text-[10.5px] font-telemetry text-[#8C96A4]">
-            {Math.round(hud.science)} Ω · {Math.round(hud.credits).toLocaleString('fr-FR')} ₡
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5">
+    <ModalShell
+      onClose={() => openModal(null)}
+      eyebrow={`Bureau d’Études // ${hud.unlockedTechs.length}/54 Validés`}
+      title="Arbre Technologique"
+      subtitle={`${Math.round(hud.science)} Ω · ${Math.round(hud.credits).toLocaleString('fr-FR')} ₡`}
+      maxWidthClass="max-w-5xl"
+      fullHeight
+      noBodyScroll
+      headerRight={
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => {
@@ -191,7 +188,7 @@ export function TechTreeModal() {
               setZoom(nz);
               setPan((p) => clampPan(p.x, p.y, nz));
             }}
-            className="w-8 h-8 aero-btn bg-[#090C10] border border-[#EAE4D3]/20 flex items-center justify-center text-[#EAE4D3]"
+            className="min-w-[36px] min-h-[36px] aero-btn bg-[var(--hg-bg)] border border-[var(--hg-line-dim)] flex items-center justify-center text-[var(--hg-ivory)]"
             aria-label="Dézoomer"
           >
             <ZoomOutIcon className="w-3.5 h-3.5" />
@@ -203,7 +200,7 @@ export function TechTreeModal() {
               setZoom(nz);
               setPan((p) => clampPan(p.x, p.y, nz));
             }}
-            className="w-8 h-8 aero-btn bg-[#090C10] border border-[#EAE4D3]/20 flex items-center justify-center text-[#EAE4D3]"
+            className="min-w-[36px] min-h-[36px] aero-btn bg-[var(--hg-bg)] border border-[var(--hg-line-dim)] flex items-center justify-center text-[var(--hg-ivory)]"
             aria-label="Zoomer"
           >
             <ZoomInIcon className="w-3.5 h-3.5" />
@@ -211,25 +208,18 @@ export function TechTreeModal() {
           <button
             type="button"
             onClick={() => { setZoom(0.86); setPan({ x: 16, y: 12 }); }}
-            className="w-8 h-8 aero-btn bg-[#090C10] border border-[#EAE4D3]/20 flex items-center justify-center text-[#EAE4D3]"
+            className="min-w-[36px] min-h-[36px] aero-btn bg-[var(--hg-bg)] border border-[var(--hg-line-dim)] flex items-center justify-center text-[var(--hg-ivory)]"
             aria-label="Recentrer"
           >
             <ResetIcon className="w-3.5 h-3.5" />
           </button>
-          <button
-            type="button"
-            onClick={() => openModal(null)}
-            className="w-8 h-8 aero-btn bg-[#090C10] border border-[#F2A65A]/45 flex items-center justify-center text-[#EAE4D3]"
-            aria-label="Fermer"
-          >
-            <CloseIcon className="w-4 h-4" />
-          </button>
         </div>
-      </div>
-
+      }
+    >
+      <div className="flex flex-col h-full min-h-0">
       <div
         ref={viewportRef}
-        className="flex-1 min-h-0 relative overflow-hidden cursor-grab active:cursor-grabbing bg-[radial-gradient(circle_at_25%_20%,rgba(242,166,90,0.06),transparent_50%)]"
+        className="flex-1 min-h-0 relative overflow-hidden cursor-grab active:cursor-grabbing bg-[radial-gradient(circle_at_25%_20%,rgba(244,190,107,0.08),transparent_50%)]"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -403,6 +393,7 @@ export function TechTreeModal() {
           </button>
         ))}
       </div>
-    </div>
+      </div>
+    </ModalShell>
   );
 }

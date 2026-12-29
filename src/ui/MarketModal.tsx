@@ -2,7 +2,8 @@ import { ALL_RESOURCES, ECONOMY_CONFIG, FACTIONS_CONFIG } from '../engine/data_r
 import { getLaunchCost } from '../engine/market_engine';
 import { computeModifiers } from '../engine/tech_engine';
 import { useGameStore } from '../store/useGameStore';
-import { CloseIcon, TrendDownIcon, TrendUpIcon } from './Icons';
+import { TrendDownIcon, TrendUpIcon } from './Icons';
+import { ModalShell } from './ModalShell';
 
 export function MarketModal() {
   const hud = useGameStore((s) => s.hud);
@@ -19,28 +20,15 @@ export function MarketModal() {
   const launch50 = getLaunchCost(sim.state, 50, mods);
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#090C10] flex flex-col safe-top safe-bottom">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#F2A65A]/22 bg-[#10161E] shrink-0">
-        <div>
-          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[#F2A65A]">
-            Bourse Orbitale // Cotations Live
-          </div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-[#EAE4D3]">Marché & Fret</h2>
-          <p className="text-[10px] font-telemetry text-[#8C96A4]">
-            Taxe orbite : {launch50.waivedByElevator ? '0 ₡ (Ascenseur)' : `${launch50.credits} ₡`}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => openModal(null)}
-          className="w-9 h-9 aero-btn bg-[#090C10] border border-[#F2A65A]/35 flex items-center justify-center text-[#EAE4D3]"
-          aria-label="Fermer"
-        >
-          <CloseIcon className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+    <ModalShell
+      onClose={() => openModal(null)}
+      eyebrow="Bourse Orbitale // Cotations Live"
+      title="Marché & Fret"
+      subtitle={`Taxe orbite : ${launch50.waivedByElevator ? '0 ₡ (Ascenseur)' : `${launch50.credits} ₡`}`}
+      maxWidthClass="max-w-3xl"
+      fullHeight
+      bodyClassName="px-3 py-3 space-y-2.5"
+    >
         {ALL_RESOURCES.map((rid) => {
           const cfg = ECONOMY_CONFIG.resources[rid];
           const entry = hud.market[rid];
@@ -196,7 +184,6 @@ export function MarketModal() {
             ))}
           </div>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

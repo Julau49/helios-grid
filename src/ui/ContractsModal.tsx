@@ -9,7 +9,8 @@ import { ECONOMY_CONFIG, FACTIONS_CONFIG } from '../engine/data_registry';
 import { computeModifiers } from '../engine/tech_engine';
 import type { ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
-import { CheckIcon, CloseIcon } from './Icons';
+import { CheckIcon } from './Icons';
+import { ModalShell } from './ModalShell';
 
 function formatTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -29,28 +30,15 @@ export function ContractsModal() {
   const cooldowns = getActiveSlotCooldowns(sim.state);
 
   return (
-    <div className="fixed inset-0 z-40 bg-[var(--hg-bg)] flex flex-col safe-top safe-bottom">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--hg-line)] bg-[var(--hg-panel)] shrink-0">
-        <div>
-          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[var(--hg-amber)]">
-            Mandats Inter-Systèmes // Actifs {hud.activeContracts.length}/3
-          </div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-[var(--hg-ivory)]">Contrats Orbitaux</h2>
-          <p className="text-[10px] font-telemetry text-[var(--hg-muted)]">
-            Série validée : {hud.contractStreak} (T1 max +20 %)
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => openModal(null)}
-          className="min-w-[44px] min-h-[44px] aero-btn bg-[var(--hg-bg)] border border-[var(--hg-line)] flex items-center justify-center text-[var(--hg-ivory)]"
-          aria-label="Fermer"
-        >
-          <CloseIcon className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+    <ModalShell
+      onClose={() => openModal(null)}
+      eyebrow={`Mandats Inter-Systèmes // Actifs ${hud.activeContracts.length}/3`}
+      title="Contrats Orbitaux"
+      subtitle={`Série validée : ${hud.contractStreak} (T1 max +20 %)`}
+      maxWidthClass="max-w-3xl"
+      fullHeight
+      bodyClassName="px-3 py-3 space-y-3"
+    >
         <div className="grid grid-cols-3 gap-2">
           {(['helios', 'aegis', 'vespera'] as const).map((fid) => {
             const f = FACTIONS_CONFIG.factions[fid];
@@ -215,7 +203,6 @@ export function ContractsModal() {
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
