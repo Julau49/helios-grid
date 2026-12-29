@@ -16,7 +16,7 @@ const _mat = new THREE.Matrix4();
 export class OrbitalTrafficSystem {
   public group: THREE.Group;
   private mesh: THREE.InstancedMesh;
-  private geo: THREE.BoxGeometry;
+  private geo: THREE.SphereGeometry;
   private mat: THREE.MeshStandardMaterial;
   private orbitR = new Float32Array(MAX_SATS);
   private speed = new Float32Array(MAX_SATS);
@@ -27,13 +27,14 @@ export class OrbitalTrafficSystem {
 
   constructor(planetRadius: number) {
     this.group = new THREE.Group();
-    this.geo = new THREE.BoxGeometry(0.24, 0.03, 0.06);
+    this.geo = new THREE.SphereGeometry(0.044, 8, 6);
+    this.geo.scale(1.45, 0.72, 0.92);
     this.mat = new THREE.MeshStandardMaterial({
-      color: 0xeae4d3,
-      emissive: new THREE.Color(0xf2a65a),
-      emissiveIntensity: 0.75,
-      metalness: 0.7,
-      roughness: 0.3,
+      color: 0xf4efe4,
+      emissive: new THREE.Color(0xf4c772),
+      emissiveIntensity: 0.32,
+      metalness: 0.12,
+      roughness: 0.55,
     });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, MAX_SATS);
     this.mesh.frustumCulled = false;

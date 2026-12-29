@@ -23,15 +23,14 @@ export class DroneSwarmSystem {
   private count = 6;
 
   constructor(planetRadius: number) {
-    this.geo = new THREE.OctahedronGeometry(0.065, 0);
-    this.geo.scale(1.8, 0.55, 0.9);
+    this.geo = new THREE.SphereGeometry(0.036, 8, 6);
+    this.geo.scale(1.45, 0.62, 0.9);
     this.mat = new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      emissive: new THREE.Color(0x00e5ff),
-      emissiveIntensity: 1.4,
-      roughness: 0.3,
-      metalness: 0.7,
-      toneMapped: false,
+      color: 0xf4efe4,
+      emissive: new THREE.Color(0x62dcff),
+      emissiveIntensity: 0.35,
+      roughness: 0.5,
+      metalness: 0.12,
     });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, MAX_DRONES);
     this.mesh.frustumCulled = false;

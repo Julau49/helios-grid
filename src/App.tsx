@@ -594,6 +594,7 @@ export function App() {
 
       if (!modalOpaque) {
         sceneMgr.render();
+        planetMesh.verifyCompiled(sceneMgr.renderer);
       }
 
       // Snapshot UI React throttlé strictement à 4 Hz (250 ms)

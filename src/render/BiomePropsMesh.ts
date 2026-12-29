@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { BuildingInstance, TileData } from '../engine/types';
 import { mergeParts } from './buildings/EnergyModels';
-import { BIOME_PALETTE, STYLIZED_LIGHTING_GLSL } from './StylizedShader';
+import { STYLIZED_LIGHTING_GLSL } from './StylizedShader';
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _n = new THREE.Vector3();
@@ -157,11 +157,11 @@ export class BiomePropsMesh {
     ]);
     const iceMat = makePropShaderMaterial(0.24, 28.0, 0.30, [0.76, 0.93, 1.0], this.sunUniform);
 
-    // 4. geothermal_rift : galets volcaniques lisses prune-ardoise (ZÉRO donut/tore rose !)
+    // 4. geothermal_rift : galets volcaniques lisses sur la croûte prune externe (hors du bassin de lave !)
     const pebbleGeo = mergeParts([
-      tintPart(new THREE.SphereGeometry(0.075, 9, 7).scale(1.2, 0.56, 0.95).translate(0.21, 0.018, 0.06), '#524264'),
-      tintPart(new THREE.SphereGeometry(0.062, 9, 7).scale(1.1, 0.62, 1.05).translate(-0.20, 0.016, -0.10), '#463756'),
-      tintPart(new THREE.SphereGeometry(0.048, 8, 6).scale(1.3, 0.52, 0.9).translate(-0.08, 0.014, 0.22), '#685278'),
+      tintPart(new THREE.SphereGeometry(0.068, 9, 7).scale(1.2, 0.52, 0.95).translate(0.32, 0.016, 0.12), '#524264'),
+      tintPart(new THREE.SphereGeometry(0.056, 9, 7).scale(1.1, 0.58, 1.05).translate(-0.30, 0.014, -0.15), '#463756'),
+      tintPart(new THREE.SphereGeometry(0.045, 8, 6).scale(1.3, 0.50, 0.9).translate(-0.12, 0.012, 0.33), '#685278'),
     ]);
     const pebbleMat = makePropShaderMaterial(0.10, 14.0, 0.24, [1.0, 0.72, 0.54], this.sunUniform);
 
@@ -176,11 +176,11 @@ export class BiomePropsMesh {
     ]);
     const treeMat = makePropShaderMaterial(0.06, 12.0, 0.22, [0.74, 0.94, 0.78], this.sunUniform);
 
-    // 6. regolith : fines crêtes de sable fondues au biome + rare buisson sauge désertique
+    // 6. regolith : très fines ondulations de sable fondues au biome (zéro pastille orange)
     const duneGeo = mergeParts([
-      tintPart(new THREE.SphereGeometry(0.14, 10, 7).scale(1.7, 0.22, 0.85).translate(0.04, 0.004, -0.04), BIOME_PALETTE.regolith.accentHex),
-      tintPart(new THREE.SphereGeometry(0.09, 9, 6).scale(1.5, 0.24, 0.80).translate(-0.10, 0.004, 0.09), BIOME_PALETTE.regolith.secondaryHex),
-      tintPart(new THREE.SphereGeometry(0.044, 8, 6).scale(1.1, 0.85, 1.0).translate(0.12, 0.028, 0.10), '#7DA67A'),
+      tintPart(new THREE.SphereGeometry(0.12, 10, 7).scale(1.65, 0.14, 0.78).translate(0.04, 0.002, -0.04), '#E5B26E'),
+      tintPart(new THREE.SphereGeometry(0.082, 9, 6).scale(1.45, 0.15, 0.72).translate(-0.09, 0.002, 0.08), '#D69859'),
+      tintPart(new THREE.SphereGeometry(0.036, 8, 6).scale(1.1, 0.78, 1.0).translate(0.11, 0.022, 0.09), '#7DA67A'),
     ]);
     const duneMat = makePropShaderMaterial(0.04, 10.0, 0.16, [1.0, 0.88, 0.70], this.sunUniform);
 
@@ -269,7 +269,7 @@ export class BiomePropsMesh {
         this.ventSteamTiles.push(t.id);
       } else if (t.biome === 'basalt_plateau' && r1 > 0.38) {
         this.treeMesh.setMatrixAt(ti++, _m);
-      } else if (t.biome === 'regolith' && r1 > 0.60) {
+      } else if (t.biome === 'regolith' && r1 > 0.68) {
         this.duneMesh.setMatrixAt(di++, _m);
       }
     }

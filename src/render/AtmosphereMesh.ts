@@ -82,25 +82,25 @@ export class AtmosphereMesh {
           // Tangente exacte du limbe planétaire dans le repère de la sphère atmosphérique
           float edgeNv = sqrt(max(0.01, 1.0 - uPlanetRatio * uPlanetRatio));
           // Descente douce côté espace (nv -> 0) et intensité maximale collée au limbe (nv >= edgeNv)
-          float outerRamp = pow(max(0.0001, smoothstep(0.0, edgeNv, nv)), 2.35);
+          float outerRamp = pow(max(0.0001, smoothstep(0.0, edgeNv, nv)), 2.85);
           float innerRamp = smoothstep(0.99, edgeNv, nv);
-          float halo = outerRamp * mix(0.32, 1.0, innerRamp);
+          float halo = outerRamp * mix(0.28, 1.0, innerRamp);
 
           float sunDot = dot(N, L);
           float day = smoothstep(-0.34, 0.48, sunDot);
           float tDist = (sunDot + 0.02) * 3.8;
           float terminator = exp(-(tDist * tDist));
 
-          vec3 nightCol = vec3(0.16, 0.33, 0.60);  // #285499 indigo doux
-          vec3 dayCol = vec3(0.33, 0.80, 1.00);    // #55CBFF azur vif
-          vec3 horizonCol = vec3(0.70, 0.93, 1.00);// #B2ECFF ciel clair
-          vec3 peachCol = vec3(1.00, 0.69, 0.54);  // #FFB18A pêche crépusculaire
+          vec3 nightCol = vec3(0.03, 0.11, 0.34);   // indigo profond (linéaire)
+          vec3 dayCol = vec3(0.10, 0.56, 0.98);     // azur lumineux (linéaire)
+          vec3 horizonCol = vec3(0.38, 0.82, 1.00); // ciel clair (linéaire)
+          vec3 peachCol = vec3(0.92, 0.38, 0.22);   // pêche crépusculaire (linéaire)
 
-          vec3 col = mix(nightCol, mix(dayCol, horizonCol, outerRamp * 0.58), day);
-          col = mix(col, peachCol, terminator * 0.54);
+          vec3 col = mix(nightCol, mix(dayCol, horizonCol, outerRamp * 0.52), day);
+          col = mix(col, peachCol, terminator * 0.48);
 
-          float alpha = clamp(halo * (0.28 + day * 0.48 + terminator * 0.14), 0.0, 0.78);
-          gl_FragColor = vec4(clamp(col * halo * 1.02, vec3(0.0), vec3(1.25)), alpha);
+          float alpha = clamp(halo * (0.24 + day * 0.46 + terminator * 0.12), 0.0, 0.72);
+          gl_FragColor = vec4(clamp(col * halo * 0.96, vec3(0.0), vec3(1.15)), alpha);
         }
       `,
     });
@@ -143,16 +143,16 @@ export class AtmosphereMesh {
           vec3 N = nLen > 0.0001 ? vWorldNormal / nLen : vec3(0.0, 1.0, 0.0);
 
           float ndv = clamp(dot(N, V), 0.0, 1.0);
-          float fresnel = pow(max(0.0001, 1.0 - ndv), 3.2);
+          float fresnel = pow(max(0.0001, 1.0 - ndv), 4.2);
           float sunDot = dot(N, L);
           float day = smoothstep(-0.28, 0.42, sunDot);
           float tDist = (sunDot + 0.02) * 3.8;
           float terminator = exp(-(tDist * tDist));
 
-          vec3 col = mix(vec3(0.16, 0.33, 0.60), vec3(0.68, 0.92, 1.00), day);
-          col = mix(col, vec3(1.00, 0.69, 0.54), terminator * 0.55);
-          float alpha = clamp(fresnel * (0.20 + day * 0.36), 0.0, 0.52);
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.15)), alpha);
+          vec3 col = mix(vec3(0.04, 0.12, 0.36), vec3(0.28, 0.68, 0.96), day);
+          col = mix(col, vec3(0.96, 0.44, 0.28), terminator * 0.50);
+          float alpha = clamp(fresnel * (0.12 + day * 0.24), 0.0, 0.38);
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.0)), alpha);
         }
       `,
     });
@@ -260,21 +260,21 @@ export class AtmosphereMesh {
           vec3 V = safeNormalize(cameraPosition - vWorldPos);
           vec3 L = safeNormalize(uSunDir);
 
-          // Dessus blanc crème #FFFDF9, dessous bleu ciel pastel #A2C7EC
-          float topMask = smoothstep(-0.14, 0.14, vLocalY);
-          vec3 albedo = mix(vec3(0.64, 0.78, 0.93), vec3(1.00, 0.99, 0.98), topMask);
+          // Dessus crème doux, dessous bleu ciel pastel (valeurs linéaires -> zéro blanc cramé)
+          float topMask = smoothstep(-0.16, 0.16, vLocalY);
+          vec3 albedo = mix(vec3(0.36, 0.56, 0.84), vec3(0.86, 0.84, 0.79), topMask);
           vec3 col = applyDioramaLight(
             albedo,
             N,
             V,
             L,
-            0.04,
-            10.0,
-            0.28,
-            vec3(0.88, 0.95, 1.0),
-            mix(0.84, 1.0, topMask)
+            0.02,
+            8.0,
+            0.16,
+            vec3(0.62, 0.82, 1.0),
+            mix(0.82, 1.0, topMask)
           );
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.22)), 1.0);
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.05)), 1.0);
         }
       `,
     });

@@ -19,18 +19,435 @@ const OVERLAY_MAP: Record<OverlayMode, number> = {
   biome: 3,
 };
 
+export const PLANET_VERTEX_SHADER = /* glsl */ `
+  precision highp float;
+  attribute float aTileId;
+  attribute float aBiomeId;
+  attribute float aEdgeFactor;
+  attribute vec3 aCenterNormal;
+  attribute vec3 aLocalPos;
+  attribute float aAo;
+
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec3 vCenterNormal;
+  varying vec3 vLocalDir;
+  varying vec2 vUv;
+  varying float vTileId;
+  varying float vBiomeId;
+  varying float vEdgeFactor;
+  varying float vAo;
+
+  void main() {
+    vec3 n = mat3(modelMatrix) * normal;
+    vec3 cn = mat3(modelMatrix) * aCenterNormal;
+    float nLen = length(n);
+    float cnLen = length(cn);
+    float lLen = length(aLocalPos);
+    vNormal = nLen > 0.0001 ? n / nLen : vec3(0.0, 1.0, 0.0);
+    vCenterNormal = cnLen > 0.0001 ? cn / cnLen : vec3(0.0, 1.0, 0.0);
+    vLocalDir = lLen > 0.0001 ? aLocalPos / lLen : vec3(0.0, 1.0, 0.0);
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vUv = uv;
+    vTileId = aTileId;
+    vBiomeId = aBiomeId;
+    vEdgeFactor = aEdgeFactor;
+    vAo = aAo;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+export const PLANET_FRAGMENT_SHADER = /* glsl */ `
+  precision highp float;
+
+  uniform vec3 uSunDir;
+  uniform int uOverlayMode;
+  uniform sampler2D uTileData;
+  uniform sampler2D uCloudMap;
+  uniform float uTime;
+
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec3 vCenterNormal;
+  varying vec3 vLocalDir;
+  varying vec2 vUv;
+  varying float vTileId;
+  varying float vBiomeId;
+  varying float vEdgeFactor;
+  varying float vAo;
+
+  ${STYLIZED_NOISE_GLSL}
+  ${STYLIZED_LIGHTING_GLSL}
+
+  vec3 toLinear(vec3 c) {
+    return pow(max(c, vec3(0.0001)), vec3(2.2));
+  }
+
+  vec3 getOverlayBiomeColor(float bid) {
+    if (bid < 0.5) return vec3(${BIOME_PALETTE.regolith.base.map((v) => v.toFixed(3)).join(', ')});
+    if (bid < 1.5) return vec3(${BIOME_PALETTE.silicon_crater.base.map((v) => v.toFixed(3)).join(', ')});
+    if (bid < 2.5) return vec3(${BIOME_PALETTE.geothermal_rift.secondary.map((v) => v.toFixed(3)).join(', ')});
+    if (bid < 3.5) return vec3(${BIOME_PALETTE.cryo_pole.base.map((v) => v.toFixed(3)).join(', ')});
+    if (bid < 4.5) return vec3(${BIOME_PALETTE.basalt_plateau.base.map((v) => v.toFixed(3)).join(', ')});
+    return vec3(${BIOME_PALETTE.stratosphere_peak.base.map((v) => v.toFixed(3)).join(', ')});
+  }
+
+  vec3 heatGradient(float h) {
+    vec3 cold = vec3(0.18, 0.42, 0.78);
+    vec3 mid = vec3(0.32, 0.80, 0.86);
+    vec3 warm = vec3(0.98, 0.74, 0.34);
+    vec3 hot = vec3(0.96, 0.34, 0.32);
+    if (h < 0.33) return mix(cold, mid, h * 3.0);
+    if (h < 0.66) return mix(mid, warm, (h - 0.33) * 3.0);
+    return mix(warm, hot, (h - 0.66) * 3.0);
+  }
+
+  void main() {
+    vec4 td = texture2D(uTileData, vec2((vTileId + 0.5) / 512.0, 0.5));
+    float heat = td.r;
+    float pEff = td.g;
+    float selectState = td.b;
+    float builtFlag = td.a;
+
+    vec3 N = safeNormalize(vNormal);
+    vec3 CN = safeNormalize(vCenterNormal);
+    vec3 V = safeNormalize(cameraPosition - vWorldPos);
+    vec3 L = safeNormalize(uSunDir);
+    vec3 pDir = safeNormalize(vLocalDir);
+
+    float sunDotCenter = dot(CN, L);
+    float dayFactor = smoothstep(-0.24, 0.38, sunDotCenter);
+    float nightFactor = smoothstep(0.18, -0.24, sunDotCenter);
+
+    // Ombre portée très douce des nuages dérivant lentement sur le sol ensoleillé
+    float cLon = atan(pDir.z, pDir.x) * 0.15915494 + 0.5;
+    float cLat = clamp(pDir.y * 0.5 + 0.5, 0.02, 0.98);
+    float cloudAlpha = texture2D(uCloudMap, vec2(fract(cLon - uTime * 0.012), cLat)).a;
+    float cloudShadow = mix(1.0, 0.88, cloudAlpha * dayFactor * 0.85);
+
+    vec3 albedo = vec3(0.8);
+    vec3 emissiveAdd = vec3(0.0);
+    float specStrength = 0.08;
+    float shininess = 18.0;
+    float rimStrength = 0.22;
+    vec3 rimColor = vec3(0.62, 0.86, 1.0);
+
+    if (vBiomeId < 0.5) {
+      // 1. Dunes d'Ocre & Abricot (#F4CE88 -> #DE9556)
+      vec3 warpP = vec3(pDir.x * 5.8, pDir.y * 11.5, pDir.z * 5.8);
+      float dune = fbm3(warpP + vec3(fbm3(pDir * 3.6) * 0.9));
+      float crest = smoothstep(0.36, 0.72, dune);
+      float ripple = 0.5 + 0.5 * sin(dot(pDir, vec3(9.0, 20.0, 7.0)) + dune * 6.5);
+      vec3 sandLow = vec3(0.87, 0.58, 0.34);
+      vec3 sandHigh = vec3(0.96, 0.81, 0.53);
+      albedo = mix(sandLow, sandHigh, crest * 0.82 + ripple * 0.18);
+      albedo = mix(albedo, vec3(0.76, 0.45, 0.38), (1.0 - crest) * 0.16);
+      specStrength = 0.06;
+      shininess = 14.0;
+      rimColor = vec3(1.0, 0.84, 0.66);
+    } else if (vBiomeId < 1.5) {
+      // 2. Lagons Cristallins Azur (eau + caustiques + écume pastel)
+      float shore = smoothstep(0.56, 0.92, vEdgeFactor);
+      vec3 deepAzur = vec3(0.12, 0.43, 0.75);
+      vec3 shallowTurq = vec3(0.28, 0.79, 0.92);
+      albedo = mix(deepAzur, shallowTurq, shore * 0.88 + 0.12 * fbm3(pDir * 7.0));
+
+      vec3 cCoord1 = pDir * 15.0 + vec3(uTime * 0.14, uTime * 0.06, -uTime * 0.10);
+      vec3 cCoord2 = pDir * 22.0 + vec3(-uTime * 0.11, uTime * 0.09, uTime * 0.13);
+      float caustic = cellCaustic3D(cCoord1) * 0.60 + cellCaustic3D(cCoord2) * 0.40;
+      albedo += vec3(0.46, 0.86, 0.96) * smoothstep(0.48, 0.92, caustic) * 0.18;
+
+      float foamWave = 0.5 + 0.5 * fbm3(pDir * 24.0 + vec3(uTime * 0.2));
+      float foam = smoothstep(0.78, 0.94, vEdgeFactor) * smoothstep(0.32, 0.78, foamWave);
+      albedo = mix(albedo, vec3(0.87, 0.97, 1.0), foam * 0.62);
+
+      specStrength = 0.72;
+      shininess = 48.0;
+      rimStrength = 0.34;
+      rimColor = vec3(0.60, 0.90, 1.0);
+    } else if (vBiomeId < 2.5) {
+      // 3. Calderas Magmatiques Calmes (croûte prune veloutée + bassin de lave domain-warpé)
+      float nEdge = fbm3(pDir * 12.0);
+      float r = length(vUv - vec2(0.5)) * 2.0 + (nEdge - 0.5) * 0.24;
+
+      vec3 crustOuter = vec3(0.26, 0.21, 0.32);
+      vec3 crustInner = vec3(0.36, 0.29, 0.43);
+      float crustGrad = smoothstep(0.96, 0.52, r);
+      vec3 crustCol = mix(crustOuter, crustInner, crustGrad);
+      float bounceGlow = smoothstep(0.84, 0.50, r);
+      crustCol += vec3(0.52, 0.24, 0.18) * bounceGlow * 0.36;
+
+      vec3 lFlow1 = pDir * 8.5 + vec3(uTime * 0.055, -uTime * 0.032, uTime * 0.04);
+      vec3 lFlow2 = pDir * 13.5 + vec3(-uTime * 0.04, uTime * 0.05, -uTime * 0.025);
+      float swirl = fbm3Warped(lFlow1, 1.35) * 0.62 + fbm3(lFlow2) * 0.38;
+      float ripple = 0.5 + 0.5 * sin(r * 16.0 - uTime * 0.9 + swirl * 3.0);
+      float heatCore = clamp(1.0 - r * 1.45 + (swirl - 0.45) * 0.72 + ripple * 0.08, 0.0, 1.0);
+
+      vec3 lavaEdge = vec3(0.42, 0.13, 0.24);
+      vec3 lavaCoral = vec3(0.90, 0.33, 0.20);
+      vec3 lavaApricot = vec3(1.00, 0.58, 0.24);
+      vec3 lavaHoney = vec3(1.00, 0.88, 0.54);
+
+      vec3 lavaCol = mix(lavaEdge, lavaCoral, smoothstep(0.08, 0.40, heatCore));
+      lavaCol = mix(lavaCol, lavaApricot, smoothstep(0.38, 0.72, heatCore));
+      lavaCol = mix(lavaCol, lavaHoney, smoothstep(0.70, 0.96, heatCore));
+
+      float poolMask = 1.0 - smoothstep(0.44, 0.55, r);
+      float rimLip = smoothstep(0.47, 0.52, r) * (1.0 - smoothstep(0.52, 0.59, r));
+      albedo = mix(crustCol, lavaCol * 0.58, poolMask);
+      emissiveAdd = clamp(lavaCol * poolMask * 0.72 + vec3(0.92, 0.52, 0.28) * rimLip * 0.26, vec3(0.0), vec3(1.15));
+
+      specStrength = mix(0.10, 0.28, poolMask);
+      shininess = 22.0;
+      rimColor = vec3(1.0, 0.70, 0.56);
+    } else if (vBiomeId < 3.5) {
+      // 4. Neige Nacrée & Glace Ciel (#F4FAFF <-> #B4DDF8 + bords #8AD2F4)
+      float drift = fbm3(pDir * 9.5 + vec3(0.0, 2.3, 1.1));
+      vec3 snowBright = vec3(0.96, 0.98, 1.00);
+      vec3 snowBlue = vec3(0.71, 0.87, 0.97);
+      albedo = mix(snowBlue, snowBright, smoothstep(0.32, 0.72, drift));
+      float iceRim = smoothstep(0.70, 0.94, vEdgeFactor);
+      albedo = mix(albedo, vec3(0.54, 0.82, 0.96), iceRim * 0.42);
+      float sparkle = smoothstep(0.68, 0.86, fbm3(pDir * 28.0)) * dayFactor * smoothstep(0.32, 0.88, dot(N, L));
+      emissiveAdd += vec3(0.86, 0.96, 1.0) * sparkle * 0.22;
+      specStrength = 0.28;
+      shininess = 32.0;
+      rimColor = vec3(0.76, 0.93, 1.0);
+    } else if (vBiomeId < 4.5) {
+      // 5. Terrasses Émeraude & Mousse (#4D9E6C / #70C782 / #B3DF8A)
+      float hill = fbm3(pDir * 7.8);
+      float mossPatch = fbm3(pDir * 16.5 + vec3(4.2, 1.1, 7.3));
+      vec3 mossDeep = vec3(0.30, 0.62, 0.42);
+      vec3 meadow = vec3(0.44, 0.78, 0.51);
+      vec3 limeSun = vec3(0.70, 0.87, 0.54);
+      albedo = mix(mossDeep, meadow, smoothstep(0.28, 0.68, hill));
+      albedo = mix(albedo, limeSun, smoothstep(0.56, 0.86, mossPatch) * 0.48);
+      float meadowBlossom = smoothstep(0.68, 0.88, fbm3(pDir * 24.0 + vec3(2.1, 6.3, 1.7)));
+      albedo = mix(albedo, vec3(0.94, 0.92, 0.72), meadowBlossom * dayFactor * 0.22);
+      specStrength = 0.05;
+      shininess = 12.0;
+      rimColor = vec3(0.68, 0.94, 0.78);
+    } else {
+      // 6. Crêtes Lavande & Cimes Rosées (#7C8BC2 -> #A8B3DC -> #F7ECE9)
+      float ridge = fbm3(pDir * 8.8);
+      vec3 lavBase = vec3(0.49, 0.55, 0.76);
+      vec3 lavLight = vec3(0.66, 0.70, 0.86);
+      vec3 peakRose = vec3(0.97, 0.93, 0.91);
+      albedo = mix(lavBase, lavLight, smoothstep(0.30, 0.72, ridge));
+      float summitMask = 1.0 - smoothstep(0.18, 0.52, vEdgeFactor + (ridge - 0.5) * 0.25);
+      albedo = mix(albedo, peakRose, summitMask * 0.85);
+      specStrength = 0.14;
+      shininess = 22.0;
+      rimColor = vec3(0.86, 0.82, 0.98);
+    }
+
+    float ao = mix(0.68, 1.0, vAo) * (1.0 - smoothstep(0.84, 1.0, vEdgeFactor) * 0.14);
+    vec3 color = applyDioramaLight(
+      toLinear(albedo),
+      N,
+      V,
+      L,
+      specStrength,
+      shininess,
+      rimStrength * 0.55,
+      toLinear(rimColor),
+      ao
+    );
+    color *= cloudShadow;
+    color += toLinear(clamp(emissiveAdd, vec3(0.0), vec3(1.15))) * 0.95;
+
+    // Lueur de confort nocturne miel sur les tuiles bâties
+    if (builtFlag > 0.5) {
+      float lanternGlow = smoothstep(0.55, 0.10, vEdgeFactor) * nightFactor;
+      color += toLinear(vec3(1.0, 0.82, 0.48)) * lanternGlow * 0.24;
+      color += toLinear(vec3(0.46, 0.82, 0.96)) * smoothstep(0.72, 0.92, vEdgeFactor) * nightFactor * 0.10;
+    }
+
+    // Anneau corail fin & pulsant en cas de surchauffe locale (mode standard)
+    if (uOverlayMode == 0 && heat > 0.56) {
+      float heatLvl = clamp((heat - 0.56) / 0.44, 0.0, 1.0);
+      float hPulse = 0.65 + 0.35 * sin(uTime * 4.2 + vTileId);
+      float hRing = smoothstep(0.70, 0.88, vEdgeFactor) * (1.0 - smoothstep(0.95, 1.0, vEdgeFactor));
+      color = mix(color, toLinear(vec3(0.98, 0.42, 0.34)), hRing * heatLvl * hPulse * 0.82);
+    }
+
+    // 4 Modes d'Overlay tactiques
+    if (uOverlayMode == 1) {
+      color = mix(color * 0.30, toLinear(heatGradient(heat)), 0.80);
+    } else if (uOverlayMode == 2) {
+      vec3 pCol = pEff < 0.05
+        ? vec3(0.24, 0.31, 0.46)
+        : pEff < 0.6
+          ? vec3(0.96, 0.44, 0.36)
+          : pEff < 0.88
+            ? vec3(0.98, 0.78, 0.40)
+            : vec3(0.36, 0.86, 0.66);
+      color = mix(color * 0.30, toLinear(pCol), 0.74);
+    } else if (uOverlayMode == 3) {
+      color = mix(toLinear(getOverlayBiomeColor(vBiomeId)) * 1.05, color, 0.26);
+    }
+
+    // Arêtes biseautées très discrètes (0.06–0.11 : fin de l'effet ballon de foot)
+    float gridLine = smoothstep(0.86, 0.985, vEdgeFactor);
+    float edgeOpacity = mix(0.06, 0.11, dayFactor);
+    vec3 edgeTint = toLinear(mix(vec3(0.68, 0.84, 0.98), vec3(0.98, 0.94, 0.86), dayFactor));
+    color = mix(color, edgeTint, gridLine * edgeOpacity);
+
+    // Surbrillance sélection / ciblage mission / portée / hover
+    if (selectState > 0.85) {
+      float pulse = 0.78 + 0.22 * sin(uTime * 5.0);
+      color += toLinear(vec3(0.34, 0.86, 1.0)) * (0.16 + gridLine * 0.72) * pulse;
+    } else if (selectState > 0.74) {
+      float pulse = 0.65 + 0.35 * sin(uTime * 4.5);
+      color += toLinear(vec3(0.98, 0.78, 0.30)) * (0.20 + gridLine * 0.80) * pulse;
+    } else if (selectState > 0.62) {
+      color += toLinear(vec3(0.34, 0.88, 0.66)) * (0.10 + gridLine * 0.42);
+    } else if (selectState > 0.48) {
+      color += toLinear(vec3(0.96, 0.72, 0.32)) * (0.09 + gridLine * 0.36);
+    } else if (selectState > 0.35) {
+      color += toLinear(vec3(0.46, 0.84, 0.98)) * (0.06 + gridLine * 0.32);
+    }
+
+    gl_FragColor = vec4(clamp(color, vec3(0.0), vec3(1.5)), 1.0);
+  }
+`;
+
+/** Géométrie prismatique Goldberg exportée pour vérification unitaire anti-NaN et attributs. */
+export function buildGoldbergPrismGeometry(tiles: TileData[], radius: number): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const tileIds: number[] = [];
+  const biomeIds: number[] = [];
+  const edgeFactors: number[] = [];
+  const centerNormals: number[] = [];
+  const localPositions: number[] = [];
+  const aos: number[] = [];
+
+  const pushVertex = (
+    px: number, py: number, pz: number,
+    nx: number, ny: number, nz: number,
+    u: number, v: number,
+    tid: number, bid: number, edge: number,
+    cn: [number, number, number], ao: number,
+    rgb: [number, number, number]
+  ) => {
+    positions.push(px, py, pz);
+    normals.push(nx, ny, nz);
+    uvs.push(u, v);
+    colors.push(rgb[0] * ao, rgb[1] * ao, rgb[2] * ao);
+    tileIds.push(tid);
+    biomeIds.push(bid);
+    edgeFactors.push(edge);
+    centerNormals.push(cn[0], cn[1], cn[2]);
+    localPositions.push(px, py, pz);
+    aos.push(ao);
+  };
+
+  const skirtRadius = radius - 0.18;
+
+  for (const tile of tiles) {
+    const topR = radius + tile.altitude;
+    const bevelR = topR - 0.042;
+    const bid = BIOME_ID_MAP[tile.biome];
+    const rgb = BIOME_PALETTE[tile.biome].base;
+    const cn = tile.normal;
+    const cx = cn[0] * topR;
+    const cy = cn[1] * topR;
+    const cz = cn[2] * topR;
+
+    const k = tile.vertices.length;
+    const innerVerts: [number, number, number][] = [];
+    const outerVerts: [number, number, number][] = [];
+    const bottomVerts: [number, number, number][] = [];
+
+    for (let i = 0; i < k; i++) {
+      const vx = tile.vertices[i][0];
+      const vy = tile.vertices[i][1];
+      const vz = tile.vertices[i][2];
+      const ix = cn[0] * 0.072 + vx * 0.928;
+      const iy = cn[1] * 0.072 + vy * 0.928;
+      const iz = cn[2] * 0.072 + vz * 0.928;
+      const ilen = Math.hypot(ix, iy, iz) || 1;
+      innerVerts.push([(ix / ilen) * topR, (iy / ilen) * topR, (iz / ilen) * topR]);
+      outerVerts.push([vx * bevelR, vy * bevelR, vz * bevelR]);
+      bottomVerts.push([vx * skirtRadius, vy * skirtRadius, vz * skirtRadius]);
+    }
+
+    for (let i = 0; i < k; i++) {
+      const ni = (i + 1) % k;
+      const a0 = (i / k) * Math.PI * 2;
+      const a1 = ((i + 1) / k) * Math.PI * 2;
+
+      pushVertex(cx, cy, cz, cn[0], cn[1], cn[2], 0.5, 0.5, tile.id, bid, 0.0, cn, 1.0, rgb);
+      pushVertex(
+        innerVerts[i][0], innerVerts[i][1], innerVerts[i][2],
+        cn[0], cn[1], cn[2],
+        0.5 + Math.cos(a0) * 0.45, 0.5 + Math.sin(a0) * 0.45,
+        tile.id, bid, 0.85, cn, 0.94, rgb
+      );
+      pushVertex(
+        innerVerts[ni][0], innerVerts[ni][1], innerVerts[ni][2],
+        cn[0], cn[1], cn[2],
+        0.5 + Math.cos(a1) * 0.45, 0.5 + Math.sin(a1) * 0.45,
+        tile.id, bid, 0.85, cn, 0.94, rgb
+      );
+
+      const b1 = innerVerts[i];
+      const b2 = innerVerts[ni];
+      const o1 = outerVerts[i];
+      const o2 = outerVerts[ni];
+      const bn = computeFaceNormal(b1, o1, o2);
+      pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.90, rgb);
+      pushVertex(o1[0], o1[1], o1[2], bn[0], bn[1], bn[2], 0, 1, tile.id, bid, 1.0, cn, 0.68, rgb);
+      pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.68, rgb);
+
+      pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.90, rgb);
+      pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.68, rgb);
+      pushVertex(b2[0], b2[1], b2[2], bn[0], bn[1], bn[2], 1, 0, tile.id, bid, 0.9, cn, 0.90, rgb);
+
+      const d1 = bottomVerts[i];
+      const d2 = bottomVerts[ni];
+      const sn = computeFaceNormal(o1, d1, d2);
+      pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.68, rgb);
+      pushVertex(d1[0], d1[1], d1[2], sn[0], sn[1], sn[2], 0, 1, tile.id, bid, 1.0, cn, 0.34, rgb);
+      pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.34, rgb);
+
+      pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.68, rgb);
+      pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.34, rgb);
+      pushVertex(o2[0], o2[1], o2[2], sn[0], sn[1], sn[2], 1, 0, tile.id, bid, 1.0, cn, 0.68, rgb);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('aTileId', new THREE.Float32BufferAttribute(tileIds, 1));
+  geo.setAttribute('aBiomeId', new THREE.Float32BufferAttribute(biomeIds, 1));
+  geo.setAttribute('aEdgeFactor', new THREE.Float32BufferAttribute(edgeFactors, 1));
+  geo.setAttribute('aCenterNormal', new THREE.Float32BufferAttribute(centerNormals, 3));
+  geo.setAttribute('aLocalPos', new THREE.Float32BufferAttribute(localPositions, 3));
+  geo.setAttribute('aAo', new THREE.Float32BufferAttribute(aos, 1));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 /**
- * Maillage planétaire Goldberg « Diorama Peint & Doux » (v6.0) :
+ * Maillage planétaire Goldberg « Diorama Peint & Doux » (v6.0.1) :
  * - 6 vrais shaders continus en coordonnées 3D sphériques (aLocalPos) via StylizedShader.ts
- * - Zéro texture PBR rugueuse (uSurfaceMap / uNormalMap / uRoughMap retirées)
- * - Zéro bruit sin*cos pour la lave : calderas organiques domain-warpées douces
- * - Ombres portées de nuages glissant lentement (uCloudMap)
- * - Arêtes discrètes (0.06–0.11, fin de l'effet ballon de foot)
- * - 100 % iOS Safari 60 FPS safe (precision highp float, zéro dérivée écran, anti-NaN)
+ * - Filet anti-disparition : si un GPU échoue à compiler le shader, bascule sur MeshLambertMaterial vertexColors
+ * - side: FrontSide, depthWrite: true, transparent: false, renderOrder: 0
  */
 export class PlanetMesh {
   public mesh: THREE.Mesh;
   private material: THREE.ShaderMaterial;
+  private fallbackMaterial: THREE.MeshLambertMaterial;
+  private usedFallback = false;
+  private programChecked = false;
   private dataArray: Uint8Array;
   private dataTex: THREE.DataTexture;
   private planetRadius: number;
@@ -49,10 +466,20 @@ export class PlanetMesh {
     this.dataTex.magFilter = THREE.NearestFilter;
     this.dataTex.needsUpdate = true;
 
-    const geo = this.buildGoldbergPrismGeometry(tiles, planetRadius);
+    const geo = buildGoldbergPrismGeometry(tiles, planetRadius);
     const atlas = getProceduralTextures();
 
+    this.fallbackMaterial = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      side: THREE.FrontSide,
+      transparent: false,
+      depthWrite: true,
+    });
+
     this.material = new THREE.ShaderMaterial({
+      side: THREE.FrontSide,
+      transparent: false,
+      depthWrite: true,
       uniforms: {
         uSunDir: { value: new THREE.Vector3(0.8, 0.25, 0.5).normalize() },
         uOverlayMode: { value: 0 },
@@ -60,412 +487,44 @@ export class PlanetMesh {
         uCloudMap: { value: atlas.clouds },
         uTime: { value: 0 },
       },
-      vertexShader: /* glsl */ `
-        precision highp float;
-        attribute float aTileId;
-        attribute float aBiomeId;
-        attribute float aEdgeFactor;
-        attribute vec3 aCenterNormal;
-        attribute vec3 aLocalPos;
-        attribute float aAo;
-
-        varying vec3 vNormal;
-        varying vec3 vWorldPos;
-        varying vec3 vCenterNormal;
-        varying vec3 vLocalDir;
-        varying vec2 vUv;
-        varying float vTileId;
-        varying float vBiomeId;
-        varying float vEdgeFactor;
-        varying float vAo;
-
-        void main() {
-          vec3 n = mat3(modelMatrix) * normal;
-          vec3 cn = mat3(modelMatrix) * aCenterNormal;
-          float nLen = length(n);
-          float cnLen = length(cn);
-          float lLen = length(aLocalPos);
-          vNormal = nLen > 0.0001 ? n / nLen : vec3(0.0, 1.0, 0.0);
-          vCenterNormal = cnLen > 0.0001 ? cn / cnLen : vec3(0.0, 1.0, 0.0);
-          vLocalDir = lLen > 0.0001 ? aLocalPos / lLen : vec3(0.0, 1.0, 0.0);
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          vUv = uv;
-          vTileId = aTileId;
-          vBiomeId = aBiomeId;
-          vEdgeFactor = aEdgeFactor;
-          vAo = aAo;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        precision highp float;
-
-        uniform vec3 uSunDir;
-        uniform int uOverlayMode;
-        uniform sampler2D uTileData;
-        uniform sampler2D uCloudMap;
-        uniform float uTime;
-
-        varying vec3 vNormal;
-        varying vec3 vWorldPos;
-        varying vec3 vCenterNormal;
-        varying vec3 vLocalDir;
-        varying vec2 vUv;
-        varying float vTileId;
-        varying float vBiomeId;
-        varying float vEdgeFactor;
-        varying float vAo;
-
-        ${STYLIZED_NOISE_GLSL}
-        ${STYLIZED_LIGHTING_GLSL}
-
-        vec3 getOverlayBiomeColor(float bid) {
-          if (bid < 0.5) return vec3(${BIOME_PALETTE.regolith.base.map((v) => v.toFixed(3)).join(', ')});
-          if (bid < 1.5) return vec3(${BIOME_PALETTE.silicon_crater.base.map((v) => v.toFixed(3)).join(', ')});
-          if (bid < 2.5) return vec3(${BIOME_PALETTE.geothermal_rift.secondary.map((v) => v.toFixed(3)).join(', ')});
-          if (bid < 3.5) return vec3(${BIOME_PALETTE.cryo_pole.base.map((v) => v.toFixed(3)).join(', ')});
-          if (bid < 4.5) return vec3(${BIOME_PALETTE.basalt_plateau.base.map((v) => v.toFixed(3)).join(', ')});
-          return vec3(${BIOME_PALETTE.stratosphere_peak.base.map((v) => v.toFixed(3)).join(', ')});
-        }
-
-        vec3 heatGradient(float h) {
-          vec3 cold = vec3(0.18, 0.42, 0.78);
-          vec3 mid = vec3(0.32, 0.80, 0.86);
-          vec3 warm = vec3(0.98, 0.74, 0.34);
-          vec3 hot = vec3(0.96, 0.34, 0.32);
-          if (h < 0.33) return mix(cold, mid, h * 3.0);
-          if (h < 0.66) return mix(mid, warm, (h - 0.33) * 3.0);
-          return mix(warm, hot, (h - 0.66) * 3.0);
-        }
-
-        void main() {
-          vec4 td = texture2D(uTileData, vec2((vTileId + 0.5) / 512.0, 0.5));
-          float heat = td.r;
-          float pEff = td.g;
-          float selectState = td.b;
-          float builtFlag = td.a;
-
-          vec3 N = safeNormalize(vNormal);
-          vec3 CN = safeNormalize(vCenterNormal);
-          vec3 V = safeNormalize(cameraPosition - vWorldPos);
-          vec3 L = safeNormalize(uSunDir);
-          vec3 pDir = safeNormalize(vLocalDir);
-
-          float sunDotCenter = dot(CN, L);
-          float dayFactor = smoothstep(-0.24, 0.38, sunDotCenter);
-          float nightFactor = smoothstep(0.18, -0.24, sunDotCenter);
-
-          // Ombre portée très douce des nuages dérivant lentement sur le sol ensoleillé
-          float cLon = atan(pDir.z, pDir.x) * 0.15915494 + 0.5;
-          float cLat = clamp(pDir.y * 0.5 + 0.5, 0.02, 0.98);
-          float cloudAlpha = texture2D(uCloudMap, vec2(fract(cLon - uTime * 0.012), cLat)).a;
-          float cloudShadow = mix(1.0, 0.88, cloudAlpha * dayFactor * 0.85);
-
-          vec3 albedo = vec3(0.8);
-          vec3 emissiveAdd = vec3(0.0);
-          float specStrength = 0.08;
-          float shininess = 18.0;
-          float rimStrength = 0.22;
-          vec3 rimColor = vec3(0.62, 0.86, 1.0);
-
-          if (vBiomeId < 0.5) {
-            // 1. Dunes d'Ocre & Abricot (#F4CE88 -> #DE9556)
-            vec3 warpP = vec3(pDir.x * 5.8, pDir.y * 11.5, pDir.z * 5.8);
-            float dune = fbm3(warpP + vec3(fbm3(pDir * 3.6) * 0.9));
-            float crest = smoothstep(0.36, 0.72, dune);
-            float ripple = 0.5 + 0.5 * sin(dot(pDir, vec3(9.0, 20.0, 7.0)) + dune * 6.5);
-            vec3 sandLow = vec3(0.87, 0.58, 0.34);
-            vec3 sandHigh = vec3(0.96, 0.81, 0.53);
-            albedo = mix(sandLow, sandHigh, crest * 0.82 + ripple * 0.18);
-            // Légères nuances cannelle-rosé dans les creux
-            albedo = mix(albedo, vec3(0.76, 0.45, 0.38), (1.0 - crest) * 0.16);
-            specStrength = 0.06;
-            shininess = 14.0;
-            rimColor = vec3(1.0, 0.84, 0.66);
-          } else if (vBiomeId < 1.5) {
-            // 2. Lagons Cristallins Azur (vrai shader eau : #1F6EBE -> #48C9EA + caustiques + écume)
-            float shore = smoothstep(0.56, 0.92, vEdgeFactor);
-            vec3 deepAzur = vec3(0.12, 0.43, 0.75);
-            vec3 shallowTurq = vec3(0.28, 0.79, 0.92);
-            albedo = mix(deepAzur, shallowTurq, shore * 0.88 + 0.12 * fbm3(pDir * 7.0));
-
-            vec3 cCoord1 = pDir * 15.0 + vec3(uTime * 0.14, uTime * 0.06, -uTime * 0.10);
-            vec3 cCoord2 = pDir * 22.0 + vec3(-uTime * 0.11, uTime * 0.09, uTime * 0.13);
-            float caustic = cellCaustic3D(cCoord1) * 0.60 + cellCaustic3D(cCoord2) * 0.40;
-            albedo += vec3(0.46, 0.86, 0.96) * smoothstep(0.48, 0.92, caustic) * 0.18;
-
-            // Fin liseré d'écume pastel sur les rivages de tuile
-            float foamWave = 0.5 + 0.5 * fbm3(pDir * 24.0 + vec3(uTime * 0.2));
-            float foam = smoothstep(0.78, 0.94, vEdgeFactor) * smoothstep(0.32, 0.78, foamWave);
-            albedo = mix(albedo, vec3(0.87, 0.97, 1.0), foam * 0.62);
-
-            specStrength = 0.72;
-            shininess = 48.0;
-            rimStrength = 0.34;
-            rimColor = vec3(0.60, 0.90, 1.0);
-          } else if (vBiomeId < 2.5) {
-            // 3. Calderas Magmatiques Calmes (croûte prune veloutée + bassin de lave domain-warpé)
-            float nEdge = fbm3(pDir * 12.0);
-            float r = length(vUv - vec2(0.5)) * 2.0 + (nEdge - 0.5) * 0.24;
-
-            vec3 crustOuter = vec3(0.26, 0.21, 0.32); // #423552
-            vec3 crustInner = vec3(0.36, 0.29, 0.43); // #5D4B6E
-            float crustGrad = smoothstep(0.96, 0.52, r);
-            vec3 crustCol = mix(crustOuter, crustInner, crustGrad);
-            // Rebond abricot chaleureux sur le rebord volcanique près du bassin
-            float bounceGlow = smoothstep(0.84, 0.50, r);
-            crustCol += vec3(0.52, 0.24, 0.18) * bounceGlow * 0.36;
-
-            // Bassin de lave stylisé (convection lente domain-warpée, clamp <= 1.15)
-            vec3 lFlow1 = pDir * 8.5 + vec3(uTime * 0.055, -uTime * 0.032, uTime * 0.04);
-            vec3 lFlow2 = pDir * 13.5 + vec3(-uTime * 0.04, uTime * 0.05, -uTime * 0.025);
-            float swirl = fbm3Warped(lFlow1, 1.35) * 0.62 + fbm3(lFlow2) * 0.38;
-            float ripple = 0.5 + 0.5 * sin(r * 16.0 - uTime * 0.9 + swirl * 3.0);
-            float heatCore = clamp(1.0 - r * 1.45 + (swirl - 0.45) * 0.72 + ripple * 0.08, 0.0, 1.0);
-
-            vec3 lavaEdge = vec3(0.42, 0.13, 0.24);   // #6B213D bordeaux velours
-            vec3 lavaCoral = vec3(0.90, 0.33, 0.20);  // #E65532 corail-vermilion
-            vec3 lavaApricot = vec3(1.00, 0.58, 0.24);// #FF943D abricot ardent
-            vec3 lavaHoney = vec3(1.00, 0.88, 0.54);  // #FFE08A miel doré
-
-            vec3 lavaCol = mix(lavaEdge, lavaCoral, smoothstep(0.08, 0.40, heatCore));
-            lavaCol = mix(lavaCol, lavaApricot, smoothstep(0.38, 0.72, heatCore));
-            lavaCol = mix(lavaCol, lavaHoney, smoothstep(0.70, 0.96, heatCore));
-
-            float poolMask = 1.0 - smoothstep(0.44, 0.55, r);
-            float rimLip = smoothstep(0.47, 0.52, r) * (1.0 - smoothstep(0.52, 0.59, r));
-            albedo = mix(crustCol, lavaCol * 0.58, poolMask);
-            emissiveAdd = clamp(lavaCol * poolMask * 0.72 + vec3(0.92, 0.52, 0.28) * rimLip * 0.26, vec3(0.0), vec3(1.15));
-
-            specStrength = mix(0.10, 0.28, poolMask);
-            shininess = 22.0;
-            rimColor = vec3(1.0, 0.70, 0.56);
-          } else if (vBiomeId < 3.5) {
-            // 4. Neige Nacrée & Glace Ciel (#F4FAFF <-> #B4DDF8 + bords #8AD2F4)
-            float drift = fbm3(pDir * 9.5 + vec3(0.0, 2.3, 1.1));
-            vec3 snowBright = vec3(0.96, 0.98, 1.00);
-            vec3 snowBlue = vec3(0.71, 0.87, 0.97);
-            albedo = mix(snowBlue, snowBright, smoothstep(0.32, 0.72, drift));
-            float iceRim = smoothstep(0.70, 0.94, vEdgeFactor);
-            albedo = mix(albedo, vec3(0.54, 0.82, 0.96), iceRim * 0.42);
-            // Légers scintillements cristallins directionnels au soleil
-            float sparkleNoise = hgHash31(floor(pDir * 90.0));
-            float sparkle = smoothstep(0.975, 0.999, sparkleNoise) * dayFactor * smoothstep(0.25, 0.85, dot(N, L));
-            emissiveAdd += vec3(0.88, 0.96, 1.0) * sparkle * 0.42;
-            specStrength = 0.28;
-            shininess = 32.0;
-            rimColor = vec3(0.76, 0.93, 1.0);
-          } else if (vBiomeId < 4.5) {
-            // 5. Terrasses Émeraude & Mousse (#4D9E6C / #70C782 / #B3DF8A)
-            float hill = fbm3(pDir * 7.8);
-            float patch = fbm3(pDir * 16.5 + vec3(4.2, 1.1, 7.3));
-            vec3 mossDeep = vec3(0.30, 0.62, 0.42);
-            vec3 meadow = vec3(0.44, 0.78, 0.51);
-            vec3 limeSun = vec3(0.70, 0.87, 0.54);
-            albedo = mix(mossDeep, meadow, smoothstep(0.28, 0.68, hill));
-            albedo = mix(albedo, limeSun, smoothstep(0.56, 0.86, patch) * 0.48);
-            // Minuscules touches florales crème très discrètes au soleil
-            float flowerDot = smoothstep(0.962, 0.985, hgHash31(floor(pDir * 72.0)));
-            albedo = mix(albedo, vec3(0.98, 0.95, 0.82), flowerDot * dayFactor * 0.55);
-            specStrength = 0.05;
-            shininess = 12.0;
-            rimColor = vec3(0.68, 0.94, 0.78);
-          } else {
-            // 6. Crêtes Lavande & Cimes Rosées (#7C8BC2 -> #A8B3DC -> #F7ECE9)
-            float ridge = fbm3(pDir * 8.8);
-            vec3 lavBase = vec3(0.49, 0.55, 0.76);
-            vec3 lavLight = vec3(0.66, 0.70, 0.86);
-            vec3 peakRose = vec3(0.97, 0.93, 0.91);
-            albedo = mix(lavBase, lavLight, smoothstep(0.30, 0.72, ridge));
-            float summitMask = 1.0 - smoothstep(0.18, 0.52, vEdgeFactor + (ridge - 0.5) * 0.25);
-            albedo = mix(albedo, peakRose, summitMask * 0.85);
-            specStrength = 0.14;
-            shininess = 22.0;
-            rimColor = vec3(0.86, 0.82, 0.98);
-          }
-
-          float ao = mix(0.68, 1.0, vAo) * (1.0 - smoothstep(0.84, 1.0, vEdgeFactor) * 0.14);
-          vec3 color = applyDioramaLight(albedo, N, V, L, specStrength, shininess, rimStrength, rimColor, ao);
-          color *= cloudShadow;
-          color += emissiveAdd;
-
-          // Lueur de confort nocturne miel sur les tuiles bâties (zéro noir plat la nuit)
-          if (builtFlag > 0.5) {
-            float lanternGlow = smoothstep(0.55, 0.10, vEdgeFactor) * nightFactor;
-            color += vec3(1.0, 0.82, 0.48) * lanternGlow * 0.22;
-            color += vec3(0.46, 0.82, 0.96) * smoothstep(0.72, 0.92, vEdgeFactor) * nightFactor * 0.10;
-          }
-
-          // Anneau corail fin & pulsant en cas de surchauffe locale (mode standard)
-          if (uOverlayMode == 0 && heat > 0.56) {
-            float heatLvl = clamp((heat - 0.56) / 0.44, 0.0, 1.0);
-            float hPulse = 0.65 + 0.35 * sin(uTime * 4.2 + vTileId);
-            float hRing = smoothstep(0.70, 0.88, vEdgeFactor) * (1.0 - smoothstep(0.95, 1.0, vEdgeFactor));
-            color = mix(color, vec3(0.98, 0.42, 0.34), hRing * heatLvl * hPulse * 0.82);
-          }
-
-          // 4 Modes d'Overlay tactiques
-          if (uOverlayMode == 1) {
-            color = mix(color * 0.30, heatGradient(heat), 0.80);
-          } else if (uOverlayMode == 2) {
-            vec3 pCol = pEff < 0.05
-              ? vec3(0.24, 0.31, 0.46)
-              : pEff < 0.6
-                ? vec3(0.96, 0.44, 0.36)
-                : pEff < 0.88
-                  ? vec3(0.98, 0.78, 0.40)
-                  : vec3(0.36, 0.86, 0.66);
-            color = mix(color * 0.30, pCol, 0.74);
-          } else if (uOverlayMode == 3) {
-            color = mix(getOverlayBiomeColor(vBiomeId) * 1.08, color, 0.26);
-          }
-
-          // Arêtes biseautées très discrètes (0.06–0.11 : fin de l'effet ballon de foot)
-          float gridLine = smoothstep(0.86, 0.985, vEdgeFactor);
-          float edgeOpacity = mix(0.06, 0.11, dayFactor);
-          vec3 edgeTint = mix(vec3(0.68, 0.84, 0.98), vec3(0.98, 0.94, 0.86), dayFactor);
-          color = mix(color, edgeTint, gridLine * edgeOpacity);
-
-          // Surbrillance sélection / ciblage mission / portée / hover
-          if (selectState > 0.85) {
-            float pulse = 0.78 + 0.22 * sin(uTime * 5.0);
-            color += vec3(0.34, 0.86, 1.0) * (0.14 + gridLine * 0.76) * pulse;
-          } else if (selectState > 0.74) {
-            float pulse = 0.65 + 0.35 * sin(uTime * 4.5);
-            color += vec3(0.98, 0.78, 0.30) * (0.18 + gridLine * 0.84) * pulse;
-          } else if (selectState > 0.62) {
-            color += vec3(0.34, 0.88, 0.66) * (0.10 + gridLine * 0.42);
-          } else if (selectState > 0.48) {
-            color += vec3(0.96, 0.72, 0.32) * (0.09 + gridLine * 0.36);
-          } else if (selectState > 0.35) {
-            color += vec3(0.46, 0.84, 0.98) * (0.06 + gridLine * 0.32);
-          }
-
-          gl_FragColor = vec4(clamp(color, vec3(0.0), vec3(1.5)), 1.0);
-        }
-      `,
+      vertexShader: PLANET_VERTEX_SHADER,
+      fragmentShader: PLANET_FRAGMENT_SHADER,
     });
 
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.name = 'HeliosPlanet';
+    this.mesh.visible = true;
+    this.mesh.renderOrder = 0;
   }
 
-  private buildGoldbergPrismGeometry(tiles: TileData[], radius: number): THREE.BufferGeometry {
-    const positions: number[] = [];
-    const normals: number[] = [];
-    const uvs: number[] = [];
-    const tileIds: number[] = [];
-    const biomeIds: number[] = [];
-    const edgeFactors: number[] = [];
-    const centerNormals: number[] = [];
-    const localPositions: number[] = [];
-    const aos: number[] = [];
-
-    const pushVertex = (
-      px: number, py: number, pz: number,
-      nx: number, ny: number, nz: number,
-      u: number, v: number,
-      tid: number, bid: number, edge: number,
-      cn: [number, number, number], ao: number
-    ) => {
-      positions.push(px, py, pz);
-      normals.push(nx, ny, nz);
-      uvs.push(u, v);
-      tileIds.push(tid);
-      biomeIds.push(bid);
-      edgeFactors.push(edge);
-      centerNormals.push(cn[0], cn[1], cn[2]);
-      localPositions.push(px, py, pz);
-      aos.push(ao);
+  /** Vérifie le link GLSL réel après premier rendu et bascule sur fallback vertexColors si erreur GPU. */
+  public verifyCompiled(renderer: THREE.WebGLRenderer): void {
+    if (this.programChecked || this.usedFallback) return;
+    const matProps = renderer.properties.get(this.material) as {
+      programs?: Map<string, { program?: WebGLProgram; diagnostics?: { runnable?: boolean; programLog?: string; vertexShader?: { log?: string }; fragmentShader?: { log?: string } } }>;
+      currentProgram?: { program?: WebGLProgram; diagnostics?: { runnable?: boolean; programLog?: string } };
     };
+    const candidates = matProps.programs
+      ? Array.from(matProps.programs.values())
+      : matProps.currentProgram
+        ? [matProps.currentProgram]
+        : [];
+    if (candidates.length === 0) return;
 
-    const skirtRadius = radius - 0.18;
-
-    for (const tile of tiles) {
-      const topR = radius + tile.altitude;
-      const bevelR = topR - 0.042;
-      const bid = BIOME_ID_MAP[tile.biome];
-      const cn = tile.normal;
-      const cx = cn[0] * topR;
-      const cy = cn[1] * topR;
-      const cz = cn[2] * topR;
-
-      const k = tile.vertices.length;
-      const innerVerts: [number, number, number][] = [];
-      const outerVerts: [number, number, number][] = [];
-      const bottomVerts: [number, number, number][] = [];
-
-      for (let i = 0; i < k; i++) {
-        const vx = tile.vertices[i][0];
-        const vy = tile.vertices[i][1];
-        const vz = tile.vertices[i][2];
-        const ix = cn[0] * 0.072 + vx * 0.928;
-        const iy = cn[1] * 0.072 + vy * 0.928;
-        const iz = cn[2] * 0.072 + vz * 0.928;
-        const ilen = Math.hypot(ix, iy, iz) || 1;
-        innerVerts.push([(ix / ilen) * topR, (iy / ilen) * topR, (iz / ilen) * topR]);
-        outerVerts.push([vx * bevelR, vy * bevelR, vz * bevelR]);
-        bottomVerts.push([vx * skirtRadius, vy * skirtRadius, vz * skirtRadius]);
-      }
-
-      for (let i = 0; i < k; i++) {
-        const ni = (i + 1) % k;
-        const a0 = (i / k) * Math.PI * 2;
-        const a1 = ((i + 1) / k) * Math.PI * 2;
-
-        pushVertex(cx, cy, cz, cn[0], cn[1], cn[2], 0.5, 0.5, tile.id, bid, 0.0, cn, 1.0);
-        pushVertex(
-          innerVerts[i][0], innerVerts[i][1], innerVerts[i][2],
-          cn[0], cn[1], cn[2],
-          0.5 + Math.cos(a0) * 0.45, 0.5 + Math.sin(a0) * 0.45,
-          tile.id, bid, 0.85, cn, 0.94
-        );
-        pushVertex(
-          innerVerts[ni][0], innerVerts[ni][1], innerVerts[ni][2],
-          cn[0], cn[1], cn[2],
-          0.5 + Math.cos(a1) * 0.45, 0.5 + Math.sin(a1) * 0.45,
-          tile.id, bid, 0.85, cn, 0.94
-        );
-
-        const b1 = innerVerts[i];
-        const b2 = innerVerts[ni];
-        const o1 = outerVerts[i];
-        const o2 = outerVerts[ni];
-        const bn = computeFaceNormal(b1, o1, o2);
-        pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.90);
-        pushVertex(o1[0], o1[1], o1[2], bn[0], bn[1], bn[2], 0, 1, tile.id, bid, 1.0, cn, 0.68);
-        pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.68);
-
-        pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.90);
-        pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.68);
-        pushVertex(b2[0], b2[1], b2[2], bn[0], bn[1], bn[2], 1, 0, tile.id, bid, 0.9, cn, 0.90);
-
-        const d1 = bottomVerts[i];
-        const d2 = bottomVerts[ni];
-        const sn = computeFaceNormal(o1, d1, d2);
-        pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.68);
-        pushVertex(d1[0], d1[1], d1[2], sn[0], sn[1], sn[2], 0, 1, tile.id, bid, 1.0, cn, 0.34);
-        pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.34);
-
-        pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.68);
-        pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.34);
-        pushVertex(o2[0], o2[1], o2[2], sn[0], sn[1], sn[2], 1, 0, tile.id, bid, 1.0, cn, 0.68);
+    this.programChecked = true;
+    const gl = renderer.getContext();
+    for (const p of candidates) {
+      const ok = p.program ? Boolean(gl.getProgramParameter(p.program, gl.LINK_STATUS)) : p.diagnostics?.runnable !== false;
+      if (!ok) {
+        const log = p.program
+          ? gl.getProgramInfoLog(p.program) ?? 'LINK_STATUS false'
+          : p.diagnostics?.programLog ?? 'Shader compilation failed';
+        console.error('[PlanetMesh] Erreur shader détectée — bascule fallback MeshLambertMaterial:', log);
+        this.usedFallback = true;
+        this.mesh.material = this.fallbackMaterial;
+        break;
       }
     }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setAttribute('aTileId', new THREE.Float32BufferAttribute(tileIds, 1));
-    geo.setAttribute('aBiomeId', new THREE.Float32BufferAttribute(biomeIds, 1));
-    geo.setAttribute('aEdgeFactor', new THREE.Float32BufferAttribute(edgeFactors, 1));
-    geo.setAttribute('aCenterNormal', new THREE.Float32BufferAttribute(centerNormals, 3));
-    geo.setAttribute('aLocalPos', new THREE.Float32BufferAttribute(localPositions, 3));
-    geo.setAttribute('aAo', new THREE.Float32BufferAttribute(aos, 1));
-    geo.computeBoundingSphere();
-    return geo;
   }
 
   public setOverlay(mode: OverlayMode): void {
@@ -526,6 +585,7 @@ export class PlanetMesh {
   public dispose(): void {
     this.mesh.geometry.dispose();
     this.material.dispose();
+    this.fallbackMaterial.dispose();
     this.dataTex.dispose();
   }
 }

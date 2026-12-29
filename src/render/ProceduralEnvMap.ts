@@ -69,7 +69,7 @@ export function buildProceduralEnvMap(renderer: THREE.WebGLRenderer): THREE.Text
     peachPanel.lookAt(0, 0, 0);
     envScene.add(peachPanel);
 
-    const rt = pmrem.fromScene(envScene, 0.045);
+    const rt = pmrem.fromScene(envScene, 0.035);
     domeGeo.dispose();
     domeMat.dispose();
     sunDisc.geometry.dispose();

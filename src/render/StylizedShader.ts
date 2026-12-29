@@ -211,39 +211,39 @@ vec3 applyDioramaLight(
   float wrapLow = smoothstep(-0.34, 0.18, ndl);
   float wrapHigh = smoothstep(0.26, 0.82, ndl);
 
-  // Rampe peinte propre : les ombres virent vers l'indigo/prune velouté (jamais boueux)
-  vec3 shadowHue = mix(albedo * 0.50, vec3(0.15, 0.24, 0.50), 0.42);
-  vec3 midHue = albedo * vec3(0.98, 0.96, 0.92);
-  vec3 litHue = albedo * vec3(1.10, 1.07, 0.98);
+  // Rampe peinte en espace linéaire (évite le voile laiteux après ACES + sRGB)
+  vec3 shadowHue = mix(albedo * 0.40, vec3(0.035, 0.065, 0.22), 0.42);
+  vec3 midHue = albedo * vec3(0.96, 0.94, 0.90);
+  vec3 litHue = albedo * vec3(1.16, 1.12, 1.02);
 
   vec3 col = mix(shadowHue, midHue, wrapLow);
-  col = mix(col, litHue, wrapHigh * 0.65);
+  col = mix(col, litHue, wrapHigh * 0.72);
 
-  // Terminateur crépusculaire pêche-corail doux
-  float tDist = (ndl + 0.04) * 3.6;
+  // Terminateur crépusculaire pêche-corail doux (valeurs linéaires)
+  float tDist = (ndl + 0.04) * 3.8;
   float twilight = exp(-(tDist * tDist));
-  col += vec3(1.0, 0.62, 0.46) * twilight * 0.24;
+  col += vec3(0.95, 0.34, 0.16) * twilight * 0.16;
 
-  // Lumière de rebond ciel (douce sur la face nuit pour une silhouette lisible)
+  // Lumière de rebond ciel (face nuit indigo lisible sans délaver le jour)
   float hemi = 0.5 + 0.5 * nN.y;
-  float nightMask = 1.0 - smoothstep(-0.18, 0.28, ndl);
-  vec3 hemiFill = mix(vec3(0.11, 0.16, 0.34), vec3(0.22, 0.32, 0.54), hemi);
-  col += hemiFill * (0.14 + nightMask * 0.24);
+  float nightMask = 1.0 - smoothstep(-0.20, 0.26, ndl);
+  vec3 hemiFill = mix(vec3(0.020, 0.038, 0.115), vec3(0.055, 0.105, 0.24), hemi);
+  col += hemiFill * (0.10 + nightMask * 0.42);
 
-  // AO teinté indigo (jamais noir sale)
-  col *= mix(vec3(0.46, 0.56, 0.82), vec3(1.0), clamp(ambientAO, 0.0, 1.0));
+  // AO teinté indigo (linéaire)
+  col *= mix(vec3(0.30, 0.40, 0.70), vec3(1.0), clamp(ambientAO, 0.0, 1.0));
 
   // Spécularité satinée douce (Blinn-Phong anti-NaN)
   vec3 H = safeNormalize(nL + nV);
   float ndh = max(0.0001, dot(nN, H));
-  float specMask = smoothstep(-0.08, 0.32, ndl);
+  float specMask = smoothstep(-0.06, 0.32, ndl);
   float spec = pow(ndh, max(2.0, shininess)) * specStrength * specMask;
-  col += vec3(1.0, 0.97, 0.91) * spec;
+  col += vec3(1.0, 0.94, 0.84) * spec;
 
-  // Contour Fresnel doux pour détacher les volumes sans post-processing bloom
+  // Contour Fresnel doux pour détacher les volumes
   float ndv = max(0.0, dot(nN, nV));
-  float rim = pow(max(0.0001, 1.0 - ndv), 2.6) * rimStrength;
-  float rimTint = mix(0.60, 1.0, smoothstep(-0.35, 0.55, ndl));
+  float rim = pow(max(0.0001, 1.0 - ndv), 2.8) * rimStrength;
+  float rimTint = mix(0.42, 0.95, smoothstep(-0.35, 0.55, ndl));
   col += rimColor * rim * rimTint;
 
   return col;

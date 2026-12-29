@@ -8,12 +8,16 @@ const _norm = new THREE.Vector3();
 const _hqNorm = new THREE.Vector3(0, 1, 0);
 const _pos = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
+const _spin = new THREE.Quaternion();
 const _scale = new THREE.Vector3();
 const _mat = new THREE.Matrix4();
 const _col = new THREE.Color();
 
 /**
- * Balises sonar d'anomalies planétaires + drone d'exploration avec faisceau de scan conique.
+ * Balises d'anomalies Diorama (v6.0.1) :
+ * - Petit losange/octaèdre lumineux aqua-miel flottant doucement au-dessus de la tuile
+ * - Fin halo plat ras du sol pulsant tranquillement (aucun anneau épais ni tige grise rigide)
+ * - Drone éclaireur + cône de scan doux pendant l'expédition
  * Zéro allocation new THREE.* dans update().
  */
 export class AnomalyMarkers {
@@ -22,7 +26,7 @@ export class AnomalyMarkers {
   private planetRadius: number;
 
   private ringMesh: THREE.InstancedMesh;
-  private beamMesh: THREE.InstancedMesh;
+  private gemMesh: THREE.InstancedMesh;
   private droneMesh: THREE.Mesh;
   private scanCone: THREE.Mesh;
   private scanConeMat: THREE.MeshBasicMaterial;
@@ -37,56 +41,57 @@ export class AnomalyMarkers {
     this.planetRadius = planetRadius;
     this.group = new THREE.Group();
 
-    const ringGeo = new THREE.RingGeometry(0.18, 0.28, 20);
+    // Fin halo plat ras du sol
+    const ringGeo = new THREE.RingGeometry(0.16, 0.21, 24);
     ringGeo.rotateX(-Math.PI * 0.5);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.62,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     this.ringMesh = new THREE.InstancedMesh(ringGeo, ringMat, MAX_MARKERS);
     this.ringMesh.count = 0;
     this.ringMesh.frustumCulled = false;
 
-    const beamGeo = new THREE.CylinderGeometry(0.015, 0.045, 1.35, 6, 1, true);
-    beamGeo.translate(0, 0.68, 0);
-    const beamMat = new THREE.MeshBasicMaterial({
+    // Petit cristal/octaèdre flottant aqua-miel (remplace la tige rigide)
+    const gemGeo = new THREE.OctahedronGeometry(0.088, 0);
+    gemGeo.scale(0.92, 1.35, 0.92);
+    const gemMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.42,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
+      opacity: 0.92,
+      depthWrite: true,
     });
-    this.beamMesh = new THREE.InstancedMesh(beamGeo, beamMat, MAX_MARKERS);
-    this.beamMesh.count = 0;
-    this.beamMesh.frustumCulled = false;
+    this.gemMesh = new THREE.InstancedMesh(gemGeo, gemMat, MAX_MARKERS);
+    this.gemMesh.count = 0;
+    this.gemMesh.frustumCulled = false;
 
-    const droneGeo = new THREE.OctahedronGeometry(0.085, 0);
-    droneGeo.scale(1.6, 0.5, 1.0);
-    const droneMat = new THREE.MeshBasicMaterial({ color: 0x5bf0ff });
+    // Drone éclaireur arrondi doux
+    const droneGeo = new THREE.SphereGeometry(0.052, 10, 8);
+    droneGeo.scale(1.45, 0.62, 0.95);
+    const droneMat = new THREE.MeshBasicMaterial({ color: 0x7ce8ff });
     this.droneMesh = new THREE.Mesh(droneGeo, droneMat);
     this.droneMesh.visible = false;
 
-    const coneGeo = new THREE.ConeGeometry(0.32, 0.85, 12, 1, true);
-    coneGeo.translate(0, -0.425, 0);
+    const coneGeo = new THREE.ConeGeometry(0.28, 0.72, 14, 1, true);
+    coneGeo.translate(0, -0.36, 0);
     this.scanConeMat = new THREE.MeshBasicMaterial({
-      color: 0x5bf0ff,
+      color: 0x7ce8ff,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.28,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     this.scanCone = new THREE.Mesh(coneGeo, this.scanConeMat);
     this.droneMesh.add(this.scanCone);
 
-    this.geos.push(ringGeo, beamGeo, droneGeo, coneGeo);
-    this.mats.push(ringMat, beamMat, droneMat, this.scanConeMat);
-    this.group.add(this.ringMesh, this.beamMesh, this.droneMesh);
+    this.geos.push(ringGeo, gemGeo, droneGeo, coneGeo);
+    this.mats.push(ringMat, gemMat, droneMat, this.scanConeMat);
+    this.group.add(this.ringMesh, this.gemMesh, this.droneMesh);
   }
 
   public syncAnomalies(
@@ -97,7 +102,7 @@ export class AnomalyMarkers {
     this.activeList.length = 0;
     if (!anomalies) {
       this.ringMesh.count = 0;
-      this.beamMesh.count = 0;
+      this.gemMesh.count = 0;
       this.droneMesh.visible = false;
       return;
     }
@@ -107,7 +112,7 @@ export class AnomalyMarkers {
       }
     }
     this.ringMesh.count = this.activeList.length;
-    this.beamMesh.count = this.activeList.length;
+    this.gemMesh.count = this.activeList.length;
   }
 
   public update(timeSec: number, currentTick: number): void {
@@ -120,42 +125,48 @@ export class AnomalyMarkers {
       if (!tile) continue;
 
       _norm.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
-      const baseR = this.planetRadius + tile.altitude + 0.04;
+      const groundR = this.planetRadius + tile.altitude + 0.025;
       _quat.setFromUnitVectors(_up, _norm);
 
-      const pulse = inst.status === 'resolved' ? 0.72 : 0.85 + 0.42 * (0.5 + 0.5 * Math.sin(timeSec * 3.8 + i));
-      _pos.copy(_norm).multiplyScalar(baseR);
+      // Fin halo plat pulsant tranquillement
+      const pulse = inst.status === 'resolved' ? 0.68 : 0.88 + 0.28 * (0.5 + 0.5 * Math.sin(timeSec * 2.6 + i));
+      _pos.copy(_norm).multiplyScalar(groundR);
       _scale.set(pulse, pulse, pulse);
       _mat.compose(_pos, _quat, _scale);
       this.ringMesh.setMatrixAt(i, _mat);
 
-      const beamH = inst.status === 'resolved' ? 0.25 : inst.status === 'scanning' ? 1.55 : 1.0 + 0.25 * Math.sin(timeSec * 2.5 + i);
-      _scale.set(1, beamH, 1);
+      // Petit losange lumineux flottant au-dessus de la tuile
+      const bob = inst.status === 'resolved' ? 0.14 : 0.24 + 0.06 * Math.sin(timeSec * 2.3 + i * 1.4);
+      const gemScale = inst.status === 'resolved' ? 0.55 : inst.status === 'scanning' ? 1.05 : 0.92;
+      _pos.copy(_norm).multiplyScalar(groundR + bob);
+      _spin.setFromAxisAngle(_up, timeSec * 1.1 + i * 0.9);
+      _quat.multiply(_spin);
+      _scale.set(gemScale, gemScale, gemScale);
       _mat.compose(_pos, _quat, _scale);
-      this.beamMesh.setMatrixAt(i, _mat);
+      this.gemMesh.setMatrixAt(i, _mat);
 
       if (inst.status === 'scanning') {
-        _col.setHex(0x5bf0ff);
+        _col.setHex(0x62dcff);
         scanTarget = inst;
       } else if (inst.status === 'awaiting_choice') {
-        _col.setHex(0x34d399);
+        _col.setHex(0x6de0a8);
       } else if (inst.status === 'resolved') {
-        _col.setHex(0x506070).multiplyScalar(0.45);
+        _col.setHex(0x88a4be);
       } else {
-        _col.setHex(0xf2a65a);
+        // Alterne douceur miel/aqua pour repère immédiatement lisible sans agressivité
+        _col.setHex(i % 2 === 0 ? 0xf4c772 : 0x62dcff);
       }
       this.ringMesh.setColorAt(i, _col);
-      this.beamMesh.setColorAt(i, _col);
+      this.gemMesh.setColorAt(i, _col);
     }
 
     if (n > 0) {
       this.ringMesh.instanceMatrix.needsUpdate = true;
-      this.beamMesh.instanceMatrix.needsUpdate = true;
+      this.gemMesh.instanceMatrix.needsUpdate = true;
       if (this.ringMesh.instanceColor) this.ringMesh.instanceColor.needsUpdate = true;
-      if (this.beamMesh.instanceColor) this.beamMesh.instanceColor.needsUpdate = true;
+      if (this.gemMesh.instanceColor) this.gemMesh.instanceColor.needsUpdate = true;
     }
 
-    // Drone éclaireur en vol vers l'anomalie scannée + faisceau de scan conique
     if (scanTarget) {
       const tt = this.tiles[scanTarget.tileId];
       const ht = this.tiles[this.hqTileId];
@@ -163,12 +174,11 @@ export class AnomalyMarkers {
         const start = scanTarget.scanStartedAtTick ?? currentTick;
         const end = scanTarget.scanEndsAtTick ?? start + 25;
         const prog = Math.max(0, Math.min(1, (currentTick - start) / Math.max(1, end - start)));
-        // Aller (0..0.25), scan stationnaire (0.25..0.95), retour léger
         const arcP = Math.min(1, prog / 0.24);
         _hqNorm.set(ht.normal[0], ht.normal[1], ht.normal[2]).normalize();
         _norm.set(tt.normal[0], tt.normal[1], tt.normal[2]).normalize();
         _pos.copy(_hqNorm).lerp(_norm, arcP).normalize();
-        const alt = this.planetRadius + 0.85 + Math.sin(arcP * Math.PI) * 1.15;
+        const alt = this.planetRadius + 0.78 + Math.sin(arcP * Math.PI) * 1.05;
         _pos.multiplyScalar(alt);
 
         this.droneMesh.visible = true;
@@ -177,7 +187,7 @@ export class AnomalyMarkers {
         const scanning = prog >= 0.22;
         this.scanCone.visible = scanning;
         if (scanning) {
-          this.scanConeMat.opacity = 0.22 + 0.22 * (0.5 + 0.5 * Math.sin(timeSec * 8.0));
+          this.scanConeMat.opacity = 0.18 + 0.16 * (0.5 + 0.5 * Math.sin(timeSec * 6.0));
         }
       }
     } else {

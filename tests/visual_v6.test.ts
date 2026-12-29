@@ -1,9 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { generatePlanet } from '../src/engine/planet_generator';
 import { getSunDirection } from '../src/engine/power_grid';
 import { HeliosSimulation } from '../src/engine/simulation';
 import type { BuildingInstance } from '../src/engine/types';
+import {
+  buildGoldbergPrismGeometry,
+  PLANET_FRAGMENT_SHADER,
+  PLANET_VERTEX_SHADER,
+} from '../src/render/PlanetMesh';
 
 function read(relPath: string): string {
   return fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
@@ -110,6 +116,84 @@ describe('VISUAL_REBUILD_V6 — Verrous shaders, matériaux & géométries diora
     expect(sheetCode).not.toContain('°K');
     expect(simCode).not.toContain('/cycle');
     expect(simCode).toContain('/min');
+  });
+
+  it('v6.0.1 — GLSL ES 1.00 assemblé de PlanetMesh : 0 mot réservé, 0 doublon, attributs/varyings exacts', () => {
+    const vs = stripComments(PLANET_VERTEX_SHADER);
+    const fsCode = stripComments(PLANET_FRAGMENT_SHADER);
+
+    // 1. Exactement 1 déclaration precision highp float par shader
+    expect(vs.match(/precision\s+highp\s+float\s*;/g)?.length).toBe(1);
+    expect(fsCode.match(/precision\s+highp\s+float\s*;/g)?.length).toBe(1);
+
+    // 2. Zéro déclaration de fonction dupliquée
+    for (const [label, src] of [['VS', vs], ['FS', fsCode]] as const) {
+      const fnNames = Array.from(src.matchAll(/\b(?:void|float|int|vec2|vec3|vec4|mat3|mat4)\s+([a-zA-Z_]\w*)\s*\([^;]*\)\s*\{/g)).map((m) => m[1]);
+      const seen = new Set<string>();
+      for (const fn of fnNames) {
+        expect(seen.has(fn), `${label}: fonction dupliquée ${fn}`).toBe(false);
+        seen.add(fn);
+      }
+
+      // 3. Zéro mot-clé interdit / réservé ES 1.00 (inclut `patch`, cause du crash v6.0.0 !)
+      expect(src, `${label}: mot réservé GLSL patch`).not.toMatch(/\bpatch\b/);
+      expect(src, `${label}: mot-clé ES3 uint`).not.toMatch(/\buint\b/);
+      expect(src, `${label}: switch(`).not.toMatch(/\bswitch\s*\(/);
+      expect(src, `${label}: texture(`).not.toMatch(/\btexture\s*\(/);
+      expect(src, `${label}: round(`).not.toMatch(/\bround\s*\(/);
+      expect(src, `${label}: dFdx(`).not.toMatch(/\bdFdx\s*\(/);
+      expect(src, `${label}: dFdy(`).not.toMatch(/\bdFdy\s*\(/);
+      expect(src, `${label}: inversesqrt(`).not.toMatch(/\binversesqrt\s*\(/);
+    }
+
+    // 4. Correspondance exacte des varyings VS <-> FS
+    const parseVaryings = (src: string) =>
+      new Map(Array.from(src.matchAll(/varying\s+(float|vec2|vec3|vec4)\s+(\w+)\s*;/g)).map((m) => [m[2], m[1]]));
+    const vsVar = parseVaryings(vs);
+    const fsVar = parseVaryings(fsCode);
+    for (const [name, type] of fsVar.entries()) {
+      expect(vsVar.get(name), `varying ${name} absent ou de mauvais type dans VS`).toBe(type);
+    }
+
+    // 5. Géométrie réelle Goldberg : attributs, comptes, zéro NaN, boundingSphere valide
+    const tiles = generatePlanet(2049, 'standard', 'balanced');
+    const geo = buildGoldbergPrismGeometry(tiles, 5.0);
+    const pos = geo.getAttribute('position');
+    const localPos = geo.getAttribute('aLocalPos');
+    expect(localPos.count).toBe(pos.count);
+
+    const vsAttrs = Array.from(vs.matchAll(/attribute\s+(?:float|vec2|vec3|vec4)\s+(\w+)\s*;/g)).map((m) => m[1]);
+    for (const attr of vsAttrs) {
+      const a = geo.getAttribute(attr);
+      expect(a, `attribut ${attr} manquant sur BufferGeometry`).toBeDefined();
+      expect(a.count, `attribut ${attr} count != position.count`).toBe(pos.count);
+    }
+
+    for (const attr of ['position', 'normal', 'aLocalPos', 'aCenterNormal', 'color']) {
+      const arr = geo.getAttribute(attr).array;
+      for (let i = 0; i < arr.length; i++) {
+        expect(Number.isFinite(arr[i]), `valeur non finie dans ${attr}[${i}]`).toBe(true);
+      }
+    }
+
+    expect(geo.boundingSphere).not.toBeNull();
+    expect(geo.boundingSphere!.radius).toBeGreaterThan(4.8);
+    expect(geo.boundingSphere!.radius).toBeLessThan(6.0);
+    geo.dispose();
+  });
+
+  it('v6.0.1 — AnomalyMarkers sans tige rigide, OrbitalTraffic/DroneSwarm sans metalness 0.7', () => {
+    const anom = stripComments(read('src/render/AnomalyMarkers.ts'));
+    expect(anom).not.toContain('beamMesh');
+    expect(anom).not.toContain('beamGeo');
+    expect(anom).toContain('OctahedronGeometry');
+
+    const traffic = stripComments(read('src/render/OrbitalTrafficSystem.ts'));
+    expect(traffic).toContain('SphereGeometry');
+    expect(traffic).not.toContain('0.24, 0.03, 0.06');
+
+    const swarm = stripComments(read('src/render/DroneSwarmSystem.ts'));
+    expect(swarm).not.toMatch(/toneMapped\s*:\s*false/);
   });
 });
 
