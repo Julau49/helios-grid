@@ -1285,7 +1285,12 @@ function createNewGameState(
       (t) => Math.abs(t.normal[1]) < 0.34 && (t.biome === 'basalt_plateau' || t.biome === 'regolith')
     );
   }
-  const anchor = eqCandidates.length > 0 ? eqCandidates[rng.int(0, eqCandidates.length - 1)] : tiles[0];
+  const isLandTile = (id: number) => tiles[id]?.biome === 'regolith' || tiles[id]?.biome === 'basalt_plateau';
+  const richLandCandidates = eqCandidates.filter(
+    (t) => t.neighbors.filter((nid) => nid !== t.id && isLandTile(nid)).length >= 3
+  );
+  const pool = richLandCandidates.length > 0 ? richLandCandidates : eqCandidates;
+  const anchor = pool.length > 0 ? pool[rng.int(0, pool.length - 1)] : tiles[0];
   const anchorLon = Math.atan2(anchor.normal[2], anchor.normal[0]);
   // Placer le soleil ~70 s avant le premier coucher de soleil (selon ticksPerCycle)
   const ticksBeforeSunset = Math.min(70, Math.round(ECONOMY_CONFIG.ticksPerCycle * 0.39));
@@ -1301,15 +1306,23 @@ function createNewGameState(
   state.hasSeenFirstNight = false;
   state.nightBlackoutsCount = 0;
 
-  // Assigner chaque bâtiment de départ à une tuile voisine libre respectant preferredBiome en priorité (BUG-16)
+  // Assigner chaque bâtiment de départ par priorité : preferredBiome -> terre -> non-eau -> fallback
   const neighborIds = anchor.neighbors.filter((nid) => nid !== anchor.id);
   const usedStart = new Set<number>();
+  const rankNeighbor = (nid: number, pref: string): number => {
+    const b = tiles[nid]?.biome;
+    if (b === pref) return 0;
+    if (b === 'regolith' || b === 'basalt_plateau') return 1;
+    if (b !== 'silicon_crater') return 2;
+    return 3;
+  };
   start.starterBuildings.forEach((sb, idx) => {
     const def = BUILDING_MAP[sb.typeId];
     if (!def) return;
-    const freeNbrs = neighborIds.filter((nid) => !usedStart.has(nid));
-    const preferred = freeNbrs.find((nid) => tiles[nid]?.biome === sb.preferredBiome);
-    const tid = preferred ?? freeNbrs[0];
+    const freeNbrs = neighborIds
+      .filter((nid) => !usedStart.has(nid))
+      .sort((a, b) => rankNeighbor(a, sb.preferredBiome) - rankNeighbor(b, sb.preferredBiome));
+    const tid = freeNbrs[0];
     if (tid === undefined) return;
     usedStart.add(tid);
     state.buildings[tid] = {

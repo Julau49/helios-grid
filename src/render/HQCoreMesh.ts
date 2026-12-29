@@ -116,12 +116,13 @@ export class HQCoreMesh {
 
     const creamMat = makeHQMat('#F4EFE4', 0.10, 18.0, 0.26, [0.96, 0.94, 0.88], this.sunUniform);
     const tealMat = makeHQMat('#4BAFA8', 0.18, 24.0, 0.28, [0.68, 0.94, 0.92], this.sunUniform);
-    const domeMat = makeHQMat('#FFF3DA', 0.28, 30.0, 0.34, [1.0, 0.90, 0.72], this.sunUniform, this.domeGlow);
-    const ringMat = makeHQMat('#E8B85C', 0.24, 28.0, 0.28, [1.0, 0.88, 0.62], this.sunUniform, this.ringGlow);
+    const domeMat = makeHQMat('#EDE5D2', 0.16, 20.0, 0.22, [0.96, 0.88, 0.72], this.sunUniform, this.domeGlow);
+    const ringMat = makeHQMat('#E0AE50', 0.22, 26.0, 0.24, [1.0, 0.88, 0.62], this.sunUniform, this.ringGlow);
+    const windowBandMat = makeHQMat('#62C8DF', 0.36, 32.0, 0.30, [0.70, 0.94, 1.0], this.sunUniform);
     this.plinthMat = makeHQMat('#E9DFC9', 0.06, 12.0, 0.16, [0.95, 0.92, 0.86], this.sunUniform);
     this.beaconMat = new THREE.MeshBasicMaterial({ color: 0x62dcff });
 
-    this.mats.push(creamMat, tealMat, domeMat, ringMat, this.plinthMat, this.beaconMat);
+    this.mats.push(creamMat, tealMat, domeMat, ringMat, windowBandMat, this.plinthMat, this.beaconMat);
 
     // Plinthe basse chanfreinée fondue au biome
     const plinthGeo = new THREE.CylinderGeometry(0.45, 0.49, 0.055, 6);
@@ -145,9 +146,21 @@ export class HQCoreMesh {
       new THREE.BoxGeometry(0.14, 0.09, 0.24).translate(0, 0.16, 0.30),
     ]);
 
-    // Dôme habitable crème-miel lisse
-    const domeGeo = new THREE.SphereGeometry(0.24, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    // Dôme habitable crème chaud mat (zéro bille blanche lumineuse) + 3 nervures méridiennes & collier
+    const domeGeo = new THREE.SphereGeometry(0.235, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55);
     domeGeo.translate(0, 0.22, 0);
+
+    const domeRibGeo = mergeParts([
+      new THREE.TorusGeometry(0.242, 0.013, 6, 18, Math.PI).rotateY(0).translate(0, 0.22, 0),
+      new THREE.TorusGeometry(0.242, 0.013, 6, 18, Math.PI).rotateY(Math.PI / 3).translate(0, 0.22, 0),
+      new THREE.TorusGeometry(0.242, 0.013, 6, 18, Math.PI).rotateY((2 * Math.PI) / 3).translate(0, 0.22, 0),
+      new THREE.TorusGeometry(0.115, 0.018, 6, 18).rotateX(Math.PI * 0.5).translate(0, 0.43, 0),
+      new THREE.CylinderGeometry(0.065, 0.088, 0.055, 14).translate(0, 0.445, 0),
+    ]);
+
+    const windowBandGeo = new THREE.TorusGeometry(0.228, 0.018, 6, 20);
+    windowBandGeo.rotateX(Math.PI * 0.5);
+    windowBandGeo.translate(0, 0.275, 0);
 
     // Anneau laiton doux autour de la base
     const ringGeo = new THREE.TorusGeometry(0.41, 0.018, 8, 18);
@@ -158,12 +171,14 @@ export class HQCoreMesh {
     const beaconBulbGeo = new THREE.SphereGeometry(0.044, 10, 8);
     beaconBulbGeo.translate(0, 0.038, 0);
 
-    this.geos.push(plinthGeo, baseGeo, superGeo, domeGeo, ringGeo, beaconBarGeo, beaconBulbGeo);
+    this.geos.push(plinthGeo, baseGeo, superGeo, domeGeo, domeRibGeo, windowBandGeo, ringGeo, beaconBarGeo, beaconBulbGeo);
 
     this.coreGroup.add(new THREE.Mesh(plinthGeo, this.plinthMat));
     this.coreGroup.add(new THREE.Mesh(baseGeo, creamMat));
     this.coreGroup.add(new THREE.Mesh(superGeo, tealMat));
     this.coreGroup.add(new THREE.Mesh(domeGeo, domeMat));
+    this.coreGroup.add(new THREE.Mesh(domeRibGeo, ringMat));
+    this.coreGroup.add(new THREE.Mesh(windowBandGeo, windowBandMat));
     this.coreGroup.add(new THREE.Mesh(ringGeo, ringMat));
 
     this.beaconPivot = new THREE.Group();
@@ -263,13 +278,13 @@ export class HQCoreMesh {
 
     if (this.emergency) {
       const strobe = 0.55 + 0.45 * Math.sin(timeSec * 6.5);
-      this.domeGlow.value.set(0.32 * strobe + 0.14, 0.08 * strobe, 0.07 * strobe);
-      this.ringGlow.value.set(0.36 * strobe, 0.10 * strobe, 0.08 * strobe);
+      this.domeGlow.value.set(0.20 * strobe + 0.06, 0.05 * strobe, 0.04 * strobe);
+      this.ringGlow.value.set(0.22 * strobe, 0.06 * strobe, 0.04 * strobe);
       this.beaconMat.color.setHex(0xf26b6b);
     } else {
-      const breath = 0.82 + 0.18 * Math.sin(timeSec * 1.5);
-      this.domeGlow.value.set(0.24 * breath, 0.19 * breath, 0.09 * breath);
-      this.ringGlow.value.set(0.16 * breath, 0.12 * breath, 0.04 * breath);
+      const breath = 0.85 + 0.15 * Math.sin(timeSec * 1.5);
+      this.domeGlow.value.set(0.055 * breath, 0.042 * breath, 0.018 * breath);
+      this.ringGlow.value.set(0.04 * breath, 0.03 * breath, 0.01 * breath);
       this.beaconMat.color.setHex(0x62dcff);
     }
 
