@@ -4,11 +4,11 @@
   "github_repo": "Julau49/helios-grid",
   "pages_url": "https://julau49.github.io/helios-grid/",
   "current_phase": 3,
-  "current_step": "ux-pass-4",
-  "last_verified_commit": "33e1a17",
+  "current_step": "v3.1-released",
+  "last_verified_commit": "64e9f73",
   "last_build_status": "PASS",
-  "completed_steps": ["v3.0-release", "ux-pass-1", "ux-pass-2", "ux-pass-3"],
-  "next_step_instructions": "Valider tests/mission_clarity.test.ts, audit responsive final et déploiement v3.1.0 GitHub Pages.",
+  "completed_steps": ["v3.0-release", "ux-pass-1", "ux-pass-2", "ux-pass-3", "ux-pass-4", "v3.1-release"],
+  "next_step_instructions": "Déploiement v3.1.0 terminé et vérifié sur GitHub Pages.",
   "verified_files": [
     "UX_BREATHING_AND_MISSION_CLARITY.md",
     "src/data/campaign_missions.json",
@@ -20,6 +20,7 @@
     "src/render/CameraRig.ts",
     "src/render/PlanetMesh.ts",
     "src/engine/mission_guidance.ts",
-    "src/store/useGameStore.ts"
+    "src/store/useGameStore.ts",
+    "tests/mission_clarity.test.ts"
   ]
 }
