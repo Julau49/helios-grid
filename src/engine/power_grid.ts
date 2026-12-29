@@ -8,6 +8,8 @@ export interface PowerSolverRuntime {
   blackoutRemainingSec: number;
 }
 
+const TICK_HOUR_SCALE = 1 / 30; // 1 MWh stocké couvre 30 ticks à 1 MW (unifié actif + blackout)
+
 export function getSunDirection(sunAngle: number, modifier: GameState['planetModifier']): [number, number, number] {
   const angle = modifier === 'tidally_locked' ? 0.35 : sunAngle;
   // Inclinaison axiale légère pour illuminer les deux hémisphères au fil du cycle
@@ -20,12 +22,13 @@ export function getSunDirection(sunAngle: number, modifier: GameState['planetMod
 }
 
 /**
- * Solveur électrique exact Dijkstra multi-sources par composante connexe :
+ * Solveur électrique exact Dijkstra multi-sources par vraie composante connexe (BFS/DFS) :
  * - Poids d'arête w(u,v) = -ln(1 - lambda_edge)
  * - Rendement exact eta(v) = exp(-dist[v])
+ * - Composantes strictement isolées (aucun transfert sans fil de MW, batteries ou cogénération)
  * - Relais Laser Orbital : arête virtuelle sans perte (lambda = 0)
- * - Batteries (rendement 85 %, 96 % avec tech)
- * - Délestage par PriorityTier si Délestage Intelligent débloqué
+ * - Batteries (rendement 85 %, 96 % avec tech) + relique RL-02 (capacité & tenue nocturne)
+ * - Délestage par PriorityTier si Délestage Intelligent débloqué (blackout uniquement si Tier 1 en défaut)
  */
 export function solvePowerGrid(
   state: GameState,
@@ -35,7 +38,8 @@ export function solvePowerGrid(
   eventSolarMult: number,
   eventStormBonusMW: number,
   dissipatedHeatTotal: number,
-  mutateBatteries = true
+  mutateBatteries = true,
+  fusionFuelGrants?: Map<number, number>
 ): PowerGridSnapshot {
   const n = tiles.length;
   const tilePowerRatio = new Float32Array(n);
@@ -44,6 +48,7 @@ export function solvePowerGrid(
   const sunDir = getSunDirection(state.sunAngle, state.planetModifier);
   const planetMod = ECONOMY_CONFIG.prestige.modifiers[state.planetModifier];
   const relicMods = getRelicModifiers(state);
+  const batteryNightMult = relicMods.batteryNightMult;
   const eclipseActive = (state.eclipseRemainingTicks ?? 0) > 0;
   const eclipseSolarMult = eclipseActive ? Math.min(1, 0.1 + relicMods.eclipseSolarBonus) : 1;
   const eqLoopLossMult = state.equatorialLoopFormed ? 0.75 : 1;
@@ -57,29 +62,29 @@ export function solvePowerGrid(
     relicMods.lineLossMult *
     eqLoopLossMult;
 
-  // 1. Calcul de la production brute et de la demande par tuile bâtie
+  const chargeEff = mods.batteryTechEff
+    ? ECONOMY_CONFIG.powerGrid.batteryTechChargeEff
+    : ECONOMY_CONFIG.powerGrid.batteryBaseChargeEff;
+
+  // 1. Calcul de la production brute, demande et poids de refroidissement par tuile bâtie
   const prodMW = new Float32Array(n);
   const demandMW = new Float32Array(n);
+  const coolingWeight = new Float32Array(n);
   const tierArr = new Uint8Array(n);
+  const isBatFlag = new Uint8Array(n);
   const builtIds: number[] = [];
+  const isBuilt = new Uint8Array(n);
 
-  let totalBatteryCap = 0;
-  let totalStored = 0;
-  let maxChargeMW = 0;
-  let maxDischargeMW = 0;
-  const batteryTiles: number[] = [];
-
-  // Noyau de Commandement (Q.G.) : ancre énergétique indestructible (15 MW + 10 MWh secours)
   const hqTid = state.hqTileId !== undefined && state.hqTileId >= 0 && state.hqTileId < n ? state.hqTileId : -1;
   if (hqTid >= 0) {
     builtIds.push(hqTid);
+    isBuilt[hqTid] = 1;
     tierArr[hqTid] = 1;
     prodMW[hqTid] = 15;
-    totalBatteryCap += 10;
-    totalStored += Math.min(10, state.hqStoredMWh ?? 7);
-    maxChargeMW += 8;
-    maxDischargeMW += 10;
+    isBatFlag[hqTid] = 1;
   }
+
+  let totalCoolingWeight = 0;
 
   for (const b of Object.values(state.buildings)) {
     const def = BUILDING_MAP[b.typeId];
@@ -87,25 +92,30 @@ export function solvePowerGrid(
     const tid = b.tileId;
     const tile = tiles[tid];
     if (!tile) continue;
-    builtIds.push(tid);
+    if (!isBuilt[tid]) {
+      builtIds.push(tid);
+      isBuilt[tid] = 1;
+    }
     tierArr[tid] = def.priorityTier;
 
     if (!b.enabled || b.integrity <= 0 || b.buildProgress < 1) continue;
 
     const lvlOut = def.levelOutputMult[b.level - 1];
     const lvlPow = def.levelPowerMult[b.level - 1];
-    const integMult = b.integrity < ECONOMY_CONFIG.maintenance.lowIntegrityThreshold
-      ? ECONOMY_CONFIG.maintenance.lowIntegrityEffMult
-      : 1;
-    const heatMult = b.localHeat > ECONOMY_CONFIG.thermal.localOverheatTemp
-      ? ECONOMY_CONFIG.thermal.overheatEffMult
-      : 1;
+    const integMult =
+      b.integrity < ECONOMY_CONFIG.maintenance.lowIntegrityThreshold
+        ? ECONOMY_CONFIG.maintenance.lowIntegrityEffMult
+        : 1;
+    const heatMult =
+      b.localHeat > ECONOMY_CONFIG.thermal.localOverheatTemp
+        ? ECONOMY_CONFIG.thermal.overheatEffMult
+        : 1;
     const biomeBonus =
       def.preferredBiomes?.includes(tile.biome) && def.preferredBiomeBonus
         ? def.preferredBiomeBonus
         : 1;
 
-    // Production
+    // Production brute
     let p = 0;
     if (def.powerType === 'solar') {
       const sunDot =
@@ -134,9 +144,13 @@ export function solvePowerGrid(
         integMult *
         heatMult;
     } else if (def.powerType === 'fusion') {
-      const reqD2 = (def.inputs?.d2 ?? 0) * lvlPow;
-      const hasFuel = state.resources.d2 >= reqD2;
-      if (hasFuel) {
+      // Si la simulation fournit un ratio de carburant pré-réservé (BUG-05), l'utiliser ; sinon vérifier d2
+      const grant = fusionFuelGrants
+        ? (fusionFuelGrants.get(tid) ?? 0)
+        : state.resources.d2 >= (def.inputs?.d2 ?? 0) * lvlOut
+          ? 1
+          : 0;
+      if (grant > 0) {
         p =
           def.powerProdMW *
           lvlOut *
@@ -144,7 +158,8 @@ export function solvePowerGrid(
           mods.energyProdBonus *
           biomeBonus *
           integMult *
-          heatMult;
+          heatMult *
+          grant;
       }
     } else if (def.powerType === 'storm') {
       p =
@@ -158,21 +173,17 @@ export function solvePowerGrid(
     // Demande
     demandMW[tid] = def.powerDemandMW * lvlPow * mods.powerDemandMult;
 
-    // Stockage batterie
+    // Capacité batterie
     if (def.storageMWh && def.storageMWh > 0) {
-      const cap = def.storageMWh * lvlOut * mods.batteryCapMult * relicMods.batteryNightMult;
-      totalBatteryCap += cap;
-      totalStored += Math.min(cap, b.storedMWh ?? 0);
-      maxChargeMW += (def.chargeRateMW ?? 20) * lvlOut * mods.batteryRateMult;
-      maxDischargeMW += (def.dischargeRateMW ?? 20) * lvlOut * mods.batteryRateMult;
-      batteryTiles.push(tid);
+      isBatFlag[tid] = 1;
     }
-  }
 
-  // Bonus de cogénération (tech 26) : répartit la puissance cogénérée sur les producteurs/refroidisseurs
-  let cogenMW = 0;
-  if (mods.cogeneration && dissipatedHeatTotal > 0) {
-    cogenMW = dissipatedHeatTotal * ECONOMY_CONFIG.powerGrid.cogenHeatToMWFactor;
+    // Poids de cogénération associé aux tours de refroidissement actives
+    if (def.coolingOutput && def.coolingOutput > 0) {
+      const cw = def.coolingOutput * lvlOut * mods.coolingMult;
+      coolingWeight[tid] = cw;
+      totalCoolingWeight += cw;
+    }
   }
 
   // 2. Graphe d'adjacence (filaire entre tuiles bâties voisines + relais laser)
@@ -183,7 +194,7 @@ export function solvePowerGrid(
     const b = state.buildings[tid];
     const def = b ? BUILDING_MAP[b.typeId] : undefined;
     for (const nid of tiles[tid].neighbors) {
-      if (state.buildings[nid] || nid === hqTid) {
+      if (isBuilt[nid]) {
         const nb = state.buildings[nid];
         const ndef = nb ? BUILDING_MAP[nb.typeId] : undefined;
         const edgeLambda = Math.min(
@@ -194,169 +205,374 @@ export function solvePowerGrid(
         adj.get(tid)!.push({ to: nid, lambda: edgeLambda, isLaser: false });
       }
     }
-    if (b && def?.isLaserRelay && b.enabled && b.integrity > 0 && b.linkedTileId !== undefined && (state.buildings[b.linkedTileId] || b.linkedTileId === hqTid)) {
+    if (
+      b &&
+      def?.isLaserRelay &&
+      b.enabled &&
+      b.integrity > 0 &&
+      b.linkedTileId !== undefined &&
+      isBuilt[b.linkedTileId] &&
+      b.linkedTileId !== tid
+    ) {
       const target = b.linkedTileId;
       adj.get(tid)!.push({ to: target, lambda: 0, isLaser: true });
       adj.get(target)!.push({ to: tid, lambda: 0, isLaser: true });
     }
   }
 
-  // 3. Dijkstra multi-sources sur l'ensemble des tuiles bâties
+  // 3. Partition en vraies composantes connexes C_1..C_k (BFS)
+  const compVisited = new Uint8Array(n);
+  const components: number[][] = [];
+  for (const startTid of builtIds) {
+    if (compVisited[startTid]) continue;
+    const comp: number[] = [];
+    const stack: number[] = [startTid];
+    compVisited[startTid] = 1;
+    while (stack.length > 0) {
+      const u = stack.pop()!;
+      comp.push(u);
+      const edges = adj.get(u);
+      if (!edges) continue;
+      for (const e of edges) {
+        if (!compVisited[e.to]) {
+          compVisited[e.to] = 1;
+          stack.push(e.to);
+        }
+      }
+    }
+    components.push(comp);
+  }
+
+  // Cogénération totale (répartie uniquement entre les composantes disposant de refroidisseurs actifs)
+  const totalCogenMW =
+    mods.cogeneration && dissipatedHeatTotal > 0
+      ? dissipatedHeatTotal * ECONOMY_CONFIG.powerGrid.cogenHeatToMWFactor
+      : 0;
+
+  let fallbackCogenCompIdx = -1;
+  let maxRawCompProd = -1;
+  if (totalCogenMW > 0 && totalCoolingWeight <= 0) {
+    for (let ci = 0; ci < components.length; ci++) {
+      let cp = 0;
+      for (const tid of components[ci]) cp += prodMW[tid];
+      if (cp > maxRawCompProd) {
+        maxRawCompProd = cp;
+        fallbackCogenCompIdx = ci;
+      }
+    }
+  }
+
+  // Agrégats globaux pour le snapshot
+  let totalProductionMW = 0;
+  let totalDemandMW = 0;
+  let totalGrossDemandAll = 0;
+  let totalLossMW = 0;
+  let totalStoredMWh = 0;
+  let totalBatteryCapMWh = 0;
+  let totalAvailableMW = 0;
+  let poweredGrossDemandMW = 0;
+  let poweredAvailableMW = 0;
+  let tier1GrossDemandMW = 0;
+  let tier1AvailableMW = 0;
+
+  const isBlackout = runtime.blackoutRemainingSec > 0;
+  if (isBlackout && mutateBatteries) {
+    runtime.blackoutRemainingSec = Math.max(0, runtime.blackoutRemainingSec - 1);
+  }
+
   const dist = new Float64Array(n);
   dist.fill(Infinity);
-  const visited = new Uint8Array(n);
-  const queue: number[] = [];
+  const dijkVisited = new Uint8Array(n);
+  const seenEdge = new Set<number>();
 
-  for (const tid of builtIds) {
-    if (prodMW[tid] > 0.01) {
-      dist[tid] = 0;
-      queue.push(tid);
-    }
-  }
+  // 4. Résolution exacte indépendante par composante connexe
+  for (let ci = 0; ci < components.length; ci++) {
+    const comp = components[ci];
+    let compRawProdMW = 0;
+    let compCoolW = 0;
+    let compBatteryCap = 0;
+    let compStoredBefore = 0;
+    let compMaxChargeMW = 0;
+    let compMaxDischargeMW = 0;
+    let compHasHq = false;
+    const compBatteryTiles: number[] = [];
 
-  // Sélection min linéaire (<= 362 tuiles → < 0.05 ms, zéro allocation heap)
-  while (queue.length > 0) {
-    let bestIdx = 0;
-    let bestDist = dist[queue[0]];
-    for (let i = 1; i < queue.length; i++) {
-      const d = dist[queue[i]];
-      if (d < bestDist) {
-        bestDist = d;
-        bestIdx = i;
-      }
-    }
-    const u = queue[bestIdx];
-    queue[bestIdx] = queue[queue.length - 1];
-    queue.pop();
-    if (visited[u]) continue;
-    visited[u] = 1;
+    for (const tid of comp) {
+      compRawProdMW += prodMW[tid];
+      compCoolW += coolingWeight[tid];
+      totalDemandMW += demandMW[tid];
 
-    const edges = adj.get(u);
-    if (!edges) continue;
-    for (const e of edges) {
-      const w = e.lambda <= 0 ? 0 : -Math.log(Math.max(1e-5, 1 - e.lambda));
-      const nd = dist[u] + w;
-      if (nd < dist[e.to]) {
-        dist[e.to] = nd;
-        queue.push(e.to);
-      }
-    }
-  }
-
-  // Rendement exact et bilan brut global
-  let totalProductionMW = cogenMW;
-  let totalDemandMW = 0;
-  let totalGrossDemandMW = 0;
-
-  for (const tid of builtIds) {
-    totalProductionMW += prodMW[tid];
-    const eff = Number.isFinite(dist[tid]) ? Math.exp(-dist[tid]) : 0;
-    tileTransmissionEff[tid] = eff;
-    totalDemandMW += demandMW[tid];
-    if (demandMW[tid] > 0 && eff > 0) {
-      totalGrossDemandMW += demandMW[tid] / eff;
-    } else if (demandMW[tid] > 0) {
-      // Tuile isolée sans source dans sa composante
-      totalGrossDemandMW += demandMW[tid];
-    }
-  }
-
-  const totalLossMW = Math.max(0, totalGrossDemandMW - totalDemandMW);
-
-  // 4. Gestion blackout actif
-  if (runtime.blackoutRemainingSec > 0) {
-    if (mutateBatteries) {
-      runtime.blackoutRemainingSec = Math.max(0, runtime.blackoutRemainingSec - 1);
-    }
-    // Recharge minimale de secours pendant le blackout
-    const charge = Math.min(maxChargeMW, totalProductionMW) * (mods.batteryTechEff ? ECONOMY_CONFIG.powerGrid.batteryTechChargeEff : ECONOMY_CONFIG.powerGrid.batteryBaseChargeEff);
-    if (mutateBatteries && totalBatteryCap > 0 && charge > 0) {
-      totalStored = Math.min(totalBatteryCap, totalStored + charge / 3600 * 60);
-      distributeBatteryStorage(state, batteryTiles, totalStored, totalBatteryCap, mods, hqTid >= 0);
-    }
-    return {
-      totalProductionMW,
-      totalDemandMW,
-      totalLossMW,
-      storedMWh: totalStored,
-      maxStorageMWh: totalBatteryCap,
-      netFlowMW: totalProductionMW - totalGrossDemandMW,
-      globalEfficiency: 0,
-      brownoutTimerSec: runtime.brownoutTimerSec,
-      blackoutRemainingSec: runtime.blackoutRemainingSec,
-      tilePowerRatio,
-      tileTransmissionEff,
-      activeLinks,
-    };
-  }
-
-  // 5. Batteries : excédent -> charge, déficit -> décharge (unité de tick = 1 s équiv. 1/60 d'heure virtuelle pour équilibrer l'autonomie nocturne)
-  const chargeEff = mods.batteryTechEff
-    ? ECONOMY_CONFIG.powerGrid.batteryTechChargeEff
-    : ECONOMY_CONFIG.powerGrid.batteryBaseChargeEff;
-  const tickHourScale = 1 / 30; // 1 MWh stocké couvre 30 ticks à 1 MW
-
-  let availableMW = totalProductionMW;
-  const netBeforeBattery = totalProductionMW - totalGrossDemandMW;
-
-  if (netBeforeBattery > 0 && totalBatteryCap > totalStored) {
-    const canChargeMW = Math.min(netBeforeBattery, maxChargeMW);
-    const addedMWh = canChargeMW * tickHourScale * chargeEff;
-    const actualAdded = Math.min(totalBatteryCap - totalStored, addedMWh);
-    totalStored += actualAdded;
-    availableMW = totalProductionMW;
-  } else if (netBeforeBattery < 0 && totalStored > 0) {
-    const deficitMW = -netBeforeBattery;
-    const maxFromStoredMW = totalStored / tickHourScale;
-    const dischargedMW = Math.min(deficitMW, maxDischargeMW, maxFromStoredMW);
-    totalStored = Math.max(0, totalStored - dischargedMW * tickHourScale);
-    availableMW += dischargedMW;
-  }
-
-  if (mutateBatteries && (batteryTiles.length > 0 || hqTid >= 0)) {
-    distributeBatteryStorage(state, batteryTiles, totalStored, totalBatteryCap, mods, hqTid >= 0);
-  }
-
-  // 6. Allocation finale (Délestage intelligent par PriorityTier ou uniforme)
-  let globalEfficiency = 1;
-  if (totalGrossDemandMW > 0) {
-    globalEfficiency = Math.min(1, availableMW / totalGrossDemandMW);
-  }
-
-  if (mods.smartLoadShed && availableMW < totalGrossDemandMW) {
-    let remaining = availableMW;
-    for (const tier of [1, 2, 3] as PriorityTier[]) {
-      let tierGross = 0;
-      for (const tid of builtIds) {
-        if (tierArr[tid] === tier && demandMW[tid] > 0 && tileTransmissionEff[tid] > 0) {
-          tierGross += demandMW[tid] / tileTransmissionEff[tid];
+      if (tid === hqTid) {
+        compHasHq = true;
+        compBatteryCap += 10;
+        compStoredBefore += Math.min(10, Math.max(0, state.hqStoredMWh ?? 7));
+        compMaxChargeMW += 8;
+        compMaxDischargeMW += 10;
+      } else {
+        const b = state.buildings[tid];
+        const def = b ? BUILDING_MAP[b.typeId] : undefined;
+        if (b && def?.storageMWh && def.storageMWh > 0 && b.enabled && b.integrity > 0 && b.buildProgress >= 1) {
+          const lvlOut = def.levelOutputMult[b.level - 1];
+          const cap = def.storageMWh * lvlOut * mods.batteryCapMult * batteryNightMult;
+          compBatteryCap += cap;
+          compStoredBefore += Math.min(cap, Math.max(0, b.storedMWh ?? 0));
+          compMaxChargeMW += (def.chargeRateMW ?? 20) * lvlOut * mods.batteryRateMult;
+          compMaxDischargeMW += (def.dischargeRateMW ?? 20) * lvlOut * mods.batteryRateMult;
+          compBatteryTiles.push(tid);
         }
       }
-      const tierRatio = tierGross <= 0 ? 1 : Math.min(1, remaining / tierGross);
-      for (const tid of builtIds) {
-        if (tierArr[tid] === tier) {
-          if (demandMW[tid] <= 0) {
-            tilePowerRatio[tid] = prodMW[tid] > 0 ? 1 : tileTransmissionEff[tid] > 0 ? 1 : 0;
-          } else {
-            tilePowerRatio[tid] = tileTransmissionEff[tid] > 0 ? tierRatio : 0;
+    }
+
+    const compCogenMW =
+      totalCogenMW > 0
+        ? totalCoolingWeight > 0
+          ? totalCogenMW * (compCoolW / totalCoolingWeight)
+          : ci === fallbackCogenCompIdx
+            ? totalCogenMW
+            : 0
+        : 0;
+    const compProdMW = compRawProdMW + compCogenMW;
+    totalProductionMW += compProdMW;
+    totalBatteryCapMWh += compBatteryCap;
+
+    // Dijkstra multi-sources restreint à cette composante (sources actives ou batteries chargées)
+    const queue: number[] = [];
+    for (const tid of comp) {
+      const isActiveSource =
+        prodMW[tid] > 0.01 ||
+        (compCogenMW > 0.01 && coolingWeight[tid] > 0) ||
+        (tid === hqTid && Math.min(10, Math.max(0, state.hqStoredMWh ?? 7)) > 0.01) ||
+        (isBatFlag[tid] === 1 && tid !== hqTid && (state.buildings[tid]?.storedMWh ?? 0) > 0.01 && state.buildings[tid]?.enabled && state.buildings[tid]?.integrity > 0 && state.buildings[tid]?.buildProgress >= 1);
+      if (isActiveSource) {
+        dist[tid] = 0;
+        queue.push(tid);
+      }
+    }
+
+    while (queue.length > 0) {
+      let bestIdx = 0;
+      let bestDist = dist[queue[0]];
+      for (let i = 1; i < queue.length; i++) {
+        const d = dist[queue[i]];
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      const u = queue[bestIdx];
+      queue[bestIdx] = queue[queue.length - 1];
+      queue.pop();
+      if (dijkVisited[u]) continue;
+      dijkVisited[u] = 1;
+
+      const edges = adj.get(u);
+      if (!edges) continue;
+      for (const e of edges) {
+        const w = e.lambda <= 0 ? 0 : -Math.log(Math.max(1e-5, 1 - e.lambda));
+        const nd = dist[u] + w;
+        if (nd < dist[e.to]) {
+          dist[e.to] = nd;
+          queue.push(e.to);
+        }
+      }
+    }
+
+    // Demande brute & pertes uniquement sur les tuiles réellement joignables dans C_i
+    let compReachableDemand = 0;
+    let compGrossDemand = 0;
+    for (const tid of comp) {
+      const eff = Number.isFinite(dist[tid]) ? Math.exp(-dist[tid]) : 0;
+      tileTransmissionEff[tid] = eff;
+      if (demandMW[tid] > 0 && eff > 0) {
+        compReachableDemand += demandMW[tid];
+        compGrossDemand += demandMW[tid] / eff;
+      }
+    }
+
+    const compLoss = Math.max(0, compGrossDemand - compReachableDemand);
+    totalLossMW += compLoss;
+    totalGrossDemandAll += compGrossDemand;
+
+    // Pendant un blackout actif : aucune distribution, seule une recharge locale de secours à TICK_HOUR_SCALE unifié
+    let compStoredAfter = compStoredBefore;
+    if (isBlackout) {
+      const chargeMW = Math.min(compMaxChargeMW, compProdMW);
+      if (mutateBatteries && compBatteryCap > 0 && chargeMW > 0) {
+        compStoredAfter = Math.min(
+          compBatteryCap,
+          compStoredBefore + chargeMW * TICK_HOUR_SCALE * chargeEff
+        );
+        distributeBatteryStorage(
+          state,
+          compBatteryTiles,
+          compStoredAfter,
+          compBatteryCap,
+          mods,
+          batteryNightMult,
+          compHasHq
+        );
+      }
+      totalStoredMWh += compStoredAfter;
+      continue;
+    }
+
+    // Batteries locales de la composante (0 fuite inter-composante, 0 clipping RL-02)
+    const compNetBeforeBattery = compProdMW - compGrossDemand;
+    let compAvailMW = compProdMW;
+    if (compNetBeforeBattery > 0 && compBatteryCap > compStoredBefore) {
+      const canChargeMW = Math.min(compNetBeforeBattery, compMaxChargeMW);
+      const addedMWh = canChargeMW * TICK_HOUR_SCALE * chargeEff;
+      compStoredAfter = Math.min(compBatteryCap, compStoredBefore + addedMWh);
+    } else if (compNetBeforeBattery < 0 && compStoredBefore > 0) {
+      const deficitMW = -compNetBeforeBattery;
+      const maxFromStoredMW = compStoredBefore / TICK_HOUR_SCALE;
+      const dischargedMW = Math.min(deficitMW, compMaxDischargeMW, maxFromStoredMW);
+      compStoredAfter = Math.max(0, compStoredBefore - dischargedMW * TICK_HOUR_SCALE);
+      compAvailMW += dischargedMW;
+    }
+
+    // BUG-04 : états charge/décharge calculés STRICTEMENT sur l'état avant mutation de fin de tick
+    const compIsCharging = compNetBeforeBattery > 0.5 && compBatteryCap > compStoredBefore;
+    const compIsDischarging = compNetBeforeBattery < -0.5 && compStoredBefore > 0;
+
+    if (mutateBatteries && (compBatteryTiles.length > 0 || compHasHq)) {
+      distributeBatteryStorage(
+        state,
+        compBatteryTiles,
+        compStoredAfter,
+        compBatteryCap,
+        mods,
+        batteryNightMult,
+        compHasHq
+      );
+    }
+    totalStoredMWh += compStoredAfter;
+
+    // Allocation dans la composante (smartLoadShed Tier 1 -> 2 -> 3 ou uniforme)
+    const compHasPowerSource = compProdMW > 0.01 || compStoredBefore > 0.01;
+    const compEff =
+      compGrossDemand > 0
+        ? Math.min(1, compAvailMW / compGrossDemand)
+        : compHasPowerSource
+          ? 1
+          : 0;
+
+    if (compHasPowerSource && compGrossDemand > 0) {
+      poweredGrossDemandMW += compGrossDemand;
+      poweredAvailableMW += Math.min(compGrossDemand, compAvailMW);
+      totalAvailableMW += Math.min(compGrossDemand, compAvailMW);
+    }
+
+    if (mods.smartLoadShed && compAvailMW < compGrossDemand) {
+      let remaining = compAvailMW;
+      for (const tier of [1, 2, 3] as PriorityTier[]) {
+        let tierGross = 0;
+        for (const tid of comp) {
+          if (tierArr[tid] === tier && demandMW[tid] > 0 && tileTransmissionEff[tid] > 0) {
+            tierGross += demandMW[tid] / tileTransmissionEff[tid];
           }
         }
+        const tierSupplied = Math.min(tierGross, remaining);
+        const tierRatio = tierGross <= 0 ? 1 : Math.min(1, remaining / tierGross);
+        if (tier === 1 && compHasPowerSource && tierGross > 0) {
+          tier1GrossDemandMW += tierGross;
+          tier1AvailableMW += tierSupplied;
+        }
+        for (const tid of comp) {
+          if (tierArr[tid] === tier) {
+            if (demandMW[tid] <= 0) {
+              tilePowerRatio[tid] = prodMW[tid] > 0 || tileTransmissionEff[tid] > 0 ? 1 : 0;
+            } else {
+              tilePowerRatio[tid] = tileTransmissionEff[tid] > 0 ? tierRatio : 0;
+            }
+          }
+        }
+        remaining = Math.max(0, remaining - tierGross);
       }
-      remaining = Math.max(0, remaining - tierGross);
+    } else {
+      for (const tid of comp) {
+        if (tierArr[tid] === 1 && compHasPowerSource && demandMW[tid] > 0 && tileTransmissionEff[tid] > 0) {
+          const g = demandMW[tid] / tileTransmissionEff[tid];
+          tier1GrossDemandMW += g;
+          tier1AvailableMW += g * compEff;
+        }
+        if (demandMW[tid] <= 0) {
+          tilePowerRatio[tid] = prodMW[tid] > 0 || tileTransmissionEff[tid] > 0 ? 1 : 0;
+        } else {
+          tilePowerRatio[tid] = tileTransmissionEff[tid] > 0 ? compEff : 0;
+        }
+      }
     }
-  } else {
-    for (const tid of builtIds) {
-      if (demandMW[tid] <= 0) {
-        tilePowerRatio[tid] = prodMW[tid] > 0 || tileTransmissionEff[tid] > 0 ? 1 : 0;
-      } else {
-        tilePowerRatio[tid] = tileTransmissionEff[tid] > 0 ? globalEfficiency : 0;
+
+    // Liens actifs ORIENTÉS dans C_i (Q.G. inclus comme batterie dans flowKind)
+    for (const tid of comp) {
+      const edges = adj.get(tid);
+      if (!edges) continue;
+      for (const e of edges) {
+        const a = Math.min(tid, e.to);
+        const b = Math.max(tid, e.to);
+        const key = a * 1000 + b;
+        if (seenEdge.has(key)) continue;
+        seenEdge.add(key);
+
+        let from = tid;
+        let to = e.to;
+        const dA = dist[tid];
+        const dB = dist[e.to];
+        const isFromBat = isBatFlag[tid] === 1;
+        const isToBat = isBatFlag[e.to] === 1;
+
+        if (compIsDischarging && isToBat && !isFromBat) {
+          from = e.to;
+          to = tid;
+        } else if (compIsCharging && isFromBat && !isToBat && prodMW[tid] <= 0.01) {
+          from = e.to;
+          to = tid;
+        } else if (Number.isFinite(dB) && (!Number.isFinite(dA) || dB < dA - 1e-6)) {
+          from = e.to;
+          to = tid;
+        } else if (Math.abs(dA - dB) < 1e-6 && prodMW[e.to] > prodMW[tid]) {
+          from = e.to;
+          to = tid;
+        }
+
+        const flowKind: PowerGridSnapshot['activeLinks'][number]['flowKind'] = e.isLaser
+          ? 'laser'
+          : compIsDischarging && isBatFlag[from] === 1
+            ? 'discharge'
+            : compIsCharging && isBatFlag[to] === 1
+              ? 'charge'
+              : 'prod';
+
+        const loadRatio = Math.min(1, Math.max(0.15, (tilePowerRatio[from] + tilePowerRatio[to]) * 0.5));
+        activeLinks.push({ from, to, loadRatio, isLaser: e.isLaser, flowKind });
       }
     }
   }
 
-  // 7. Détection brownout / blackout
-  if (mutateBatteries) {
-    if (totalDemandMW > 0 && globalEfficiency < ECONOMY_CONFIG.powerGrid.brownoutRatioThreshold) {
+  // Rendement global snapshot
+  const globalEfficiency = isBlackout
+    ? 0
+    : totalDemandMW > 0
+      ? Math.min(1, totalAvailableMW / totalDemandMW)
+      : totalProductionMW > 0
+        ? 1
+        : 0;
+
+  // 5. Détection brownout / blackout (BUG-03) :
+  // - Avec smartLoadShed : uniquement si la demande Tier 1 est en déficit critique !
+  // - Sans smartLoadShed : sur les composantes alimentées (une tuile isolée ne provoque pas de blackout planétaire)
+  if (!isBlackout && mutateBatteries) {
+    const checkRatio = mods.smartLoadShed
+      ? tier1GrossDemandMW > 0
+        ? tier1AvailableMW / tier1GrossDemandMW
+        : 1
+      : poweredGrossDemandMW > 0
+        ? poweredAvailableMW / poweredGrossDemandMW
+        : 1;
+
+    const hasRelevantLoad = mods.smartLoadShed ? tier1GrossDemandMW > 0 : poweredGrossDemandMW > 0;
+    if (hasRelevantLoad && checkRatio < ECONOMY_CONFIG.powerGrid.brownoutRatioThreshold) {
       runtime.brownoutTimerSec++;
       if (runtime.brownoutTimerSec >= ECONOMY_CONFIG.powerGrid.brownoutTriggerTicks) {
         runtime.brownoutTimerSec = 0;
@@ -371,66 +587,13 @@ export function solvePowerGrid(
     }
   }
 
-  // 8. Liens actifs ORIENTÉS selon le gradient exact de Dijkstra (source -> consommateur / batterie en charge)
-  const isBatteryCharging = netBeforeBattery > 0.5 && totalBatteryCap > totalStored;
-  const isBatteryDischarging = netBeforeBattery < -0.5 && totalStored > 0;
-  const seenEdge = new Set<number>();
-  for (const tid of builtIds) {
-    const edges = adj.get(tid);
-    if (!edges) continue;
-    for (const e of edges) {
-      const a = Math.min(tid, e.to);
-      const b = Math.max(tid, e.to);
-      const key = a * 1000 + b;
-      if (seenEdge.has(key)) continue;
-      seenEdge.add(key);
-
-      // Orienter strictly from lower Dijkstra distance (closer to power source) to higher distance (load)
-      let from = tid;
-      let to = e.to;
-      const dA = dist[tid];
-      const dB = dist[e.to];
-      const bFrom = state.buildings[tid];
-      const bTo = state.buildings[e.to];
-      const isFromBat = Boolean(bFrom && BUILDING_MAP[bFrom.typeId]?.storageMWh);
-      const isToBat = Boolean(bTo && BUILDING_MAP[bTo.typeId]?.storageMWh);
-
-      if (isBatteryDischarging && isToBat && !isFromBat) {
-        // La batterie en décharge alimente le réseau
-        from = e.to;
-        to = tid;
-      } else if (isBatteryCharging && isFromBat && !isToBat && prodMW[tid] <= 0.01) {
-        // Le réseau recharge la batterie
-        from = e.to;
-        to = tid;
-      } else if (Number.isFinite(dB) && (!Number.isFinite(dA) || dB < dA - 1e-6)) {
-        from = e.to;
-        to = tid;
-      } else if (Math.abs(dA - dB) < 1e-6 && prodMW[e.to] > prodMW[tid]) {
-        from = e.to;
-        to = tid;
-      }
-
-      const flowKind: PowerGridSnapshot['activeLinks'][number]['flowKind'] = e.isLaser
-        ? 'laser'
-        : isBatteryDischarging && (BUILDING_MAP[state.buildings[from]?.typeId ?? '']?.storageMWh)
-          ? 'discharge'
-          : isBatteryCharging && (BUILDING_MAP[state.buildings[to]?.typeId ?? '']?.storageMWh)
-            ? 'charge'
-            : 'prod';
-
-      const loadRatio = Math.min(1, Math.max(0.15, (tilePowerRatio[from] + tilePowerRatio[to]) * 0.5));
-      activeLinks.push({ from, to, loadRatio, isLaser: e.isLaser, flowKind });
-    }
-  }
-
   return {
     totalProductionMW,
     totalDemandMW,
     totalLossMW,
-    storedMWh: totalStored,
-    maxStorageMWh: totalBatteryCap,
-    netFlowMW: netBeforeBattery,
+    storedMWh: totalStoredMWh,
+    maxStorageMWh: totalBatteryCapMWh,
+    netFlowMW: totalProductionMW - totalGrossDemandAll,
     globalEfficiency,
     brownoutTimerSec: runtime.brownoutTimerSec,
     blackoutRemainingSec: runtime.blackoutRemainingSec,
@@ -440,12 +603,16 @@ export function solvePowerGrid(
   };
 }
 
+/**
+ * Répartit la charge stockée au prorata exact des capacités locales (inclut RL-02 batteryNightMult).
+ */
 function distributeBatteryStorage(
   state: GameState,
   batteryTiles: number[],
   totalStored: number,
   totalCap: number,
   mods: TechModifiers,
+  batteryNightMult: number,
   hasHq = false
 ): void {
   if (totalCap <= 0) return;
@@ -457,7 +624,7 @@ function distributeBatteryStorage(
     const b = state.buildings[tid];
     const def = BUILDING_MAP[b.typeId];
     if (!def?.storageMWh) continue;
-    const cap = def.storageMWh * def.levelOutputMult[b.level - 1] * mods.batteryCapMult;
+    const cap = def.storageMWh * def.levelOutputMult[b.level - 1] * mods.batteryCapMult * batteryNightMult;
     b.storedMWh = cap * ratio;
   }
 }

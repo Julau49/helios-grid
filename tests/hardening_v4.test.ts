@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { BUILDING_MAP, ECONOMY_CONFIG } from '../src/engine/data_registry';
+import { solvePowerGrid } from '../src/engine/power_grid';
+import { HeliosSimulation } from '../src/engine/simulation';
+import { computeModifiers } from '../src/engine/tech_engine';
+
+function findDisconnectedTile(sim: HeliosSimulation, used: Set<number>): number {
+  for (const t of sim.tiles) {
+    if (used.has(t.id)) continue;
+    if (t.neighbors.every((nid) => !used.has(nid))) return t.id;
+  }
+  throw new Error('Aucune tuile isolée trouvée');
+}
+
+describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermodynamique)', () => {
+  it('BUG-01 : relique RL-02 (rel_zero_capacitor) conserve 100 % de la capacité batterie sans fuite', () => {
+    const sim = new HeliosSimulation(undefined, 101);
+    sim.state.buildings = {};
+    sim.state.hqTileId = 10;
+    sim.state.hqStoredMWh = 10;
+    sim.state.relicsUnlocked = ['rel_zero_capacitor']; // +12 %
+    const n0 = sim.tiles[10].neighbors[0];
+    const def = BUILDING_MAP['battery_ls'];
+    const expectedCap = def.storageMWh! * 1.12;
+    sim.state.buildings[n0] = {
+      uid: 'b_bat',
+      typeId: 'battery_ls',
+      tileId: n0,
+      level: 1,
+      integrity: 100,
+      enabled: true,
+      buildProgress: 1,
+      storedMWh: expectedCap,
+      lastEfficiency: 1,
+      localHeat: 5,
+    };
+    const runtime = { brownoutTimerSec: 0, blackoutRemainingSec: 0 };
+    const mods = computeModifiers(sim.state);
+    // Aucun consommateur, surplus HQ -> la batterie doit rester strictement à expectedCap (zéro clipping)
+    const snap1 = solvePowerGrid(sim.state, sim.tiles, mods, runtime, 1, 0, 0, true);
+    expect(sim.state.buildings[n0].storedMWh).toBeCloseTo(expectedCap, 4);
+    expect(snap1.maxStorageMWh).toBeCloseTo(10 + expectedCap, 4);
+    const snap2 = solvePowerGrid(sim.state, sim.tiles, mods, runtime, 1, 0, 0, true);
+    expect(snap2.storedMWh).toBeCloseTo(10 + expectedCap, 4);
+  });
+
+  it('BUG-02 : vraies composantes connexes isolées (0 drain, 0 charge batterie sans fil)', () => {
+    const sim = new HeliosSimulation(undefined, 202);
+    sim.state.buildings = {};
+    const hq = 10;
+    sim.state.hqTileId = hq;
+    sim.state.hqStoredMWh = 10;
+    const used = new Set<number>([hq]);
+    const isoConsumer = findDisconnectedTile(sim, used);
+    used.add(isoConsumer);
+    const isoBat = findDisconnectedTile(sim, used);
+
+    sim.state.buildings[isoConsumer] = {
+      uid: 'iso_ext',
+      typeId: 'regolith_extractor',
+      tileId: isoConsumer,
+      level: 1,
+      integrity: 100,
+      enabled: true,
+      buildProgress: 1,
+      lastEfficiency: 0,
+      localHeat: 5,
+    };
+    sim.state.buildings[isoBat] = {
+      uid: 'iso_bat',
+      typeId: 'battery_ls',
+      tileId: isoBat,
+      level: 1,
+      integrity: 100,
+      enabled: true,
+      buildProgress: 1,
+      storedMWh: 0,
+      lastEfficiency: 1,
+      localHeat: 5,
+    };
+
+    const runtime = { brownoutTimerSec: 0, blackoutRemainingSec: 0 };
+    const snap = solvePowerGrid(sim.state, sim.tiles, computeModifiers(sim.state), runtime, 1, 0, 0, true);
+
+    // L'extracteur isolé reste à 0 MW sans drainer le Q.G.
+    expect(snap.tileTransmissionEff[isoConsumer]).toBe(0);
+    expect(snap.tilePowerRatio[isoConsumer]).toBe(0);
+    expect(snap.tileTransmissionEff[hq]).toBe(1);
+    // La batterie isolée ne se charge jamais sans fil
+    expect(sim.state.buildings[isoBat].storedMWh).toBe(0);
+  });
+
+  it('BUG-03 : smartLoadShed ne déclenche pas de blackout si Tier 1 est alimenté + recharge blackout unifiée 1/30', () => {
+    const sim = new HeliosSimulation(undefined, 303);
+    sim.state.buildings = {};
+    const hq = 10;
+    sim.state.hqTileId = hq;
+    sim.state.hqStoredMWh = 0;
+    sim.state.unlockedTechs = ['smart_load_shed', 'quantum_synthesis'];
+    const n0 = sim.tiles[hq].neighbors[0];
+    const n1 = sim.tiles[hq].neighbors[1];
+    const n2 = sim.tiles[hq].neighbors[2];
+
+    // HQ fournit 15 MW ; 1 lab (Tier 1, < 15 MW) + 2 usines quantiques (Tier 3, énorme déficit global)
+    sim.state.buildings[n0] = {
+      uid: 'lab', typeId: 'telemetry_lab', tileId: n0, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 5,
+    };
+    sim.state.buildings[n1] = {
+      uid: 'qf1', typeId: 'quantum_factory', tileId: n1, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 5,
+    };
+    sim.state.buildings[n2] = {
+      uid: 'qf2', typeId: 'quantum_factory', tileId: n2, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 5,
+    };
+
+    const runtime = { brownoutTimerSec: 0, blackoutRemainingSec: 0 };
+    const mods = computeModifiers(sim.state);
+    for (let i = 0; i < ECONOMY_CONFIG.powerGrid.brownoutTriggerTicks + 5; i++) {
+      solvePowerGrid(sim.state, sim.tiles, mods, runtime, 1, 0, 0, true);
+    }
+    expect(runtime.blackoutRemainingSec).toBe(0);
+    expect(sim.state.stats.blackoutsCount).toBe(0);
+
+    // Vérification recharge pendant blackout sur tickHourScale = 1/30 (et non 1/60)
+    const boRuntime = { brownoutTimerSec: 0, blackoutRemainingSec: 5 };
+    sim.state.buildings = {};
+    sim.state.hqStoredMWh = 0;
+    const boSnap = solvePowerGrid(sim.state, sim.tiles, mods, boRuntime, 1, 0, 0, true);
+    const chargeEff = ECONOMY_CONFIG.powerGrid.batteryBaseChargeEff;
+    // min(maxChargeMW=8, prod=15) * (1/30) * chargeEff
+    expect(boSnap.storedMWh).toBeCloseTo(8 * (1 / 30) * chargeEff, 4);
+  });
+
+  it('BUG-04 : orientation des liens batterie/Q.G. calculée avant mutation (discharge & charge)', () => {
+    const sim = new HeliosSimulation(undefined, 404);
+    sim.state.buildings = {};
+    const hq = 10;
+    sim.state.hqTileId = hq;
+    sim.state.hqStoredMWh = 5; // partiellement chargé
+    const n0 = sim.tiles[hq].neighbors[0];
+    sim.state.buildings[n0] = {
+      uid: 'ext', typeId: 'alloy_foundry', tileId: n0, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 5,
+    };
+    const runtime = { brownoutTimerSec: 0, blackoutRemainingSec: 0 };
+    // Fonderie consomme > 15 MW -> le Q.G. se décharge vers n0
+    const snapDis = solvePowerGrid(sim.state, sim.tiles, computeModifiers(sim.state), runtime, 1, 0, 0, true);
+    const linkDis = snapDis.activeLinks.find((l) => (l.from === hq && l.to === n0) || (l.from === n0 && l.to === hq));
+    expect(linkDis).toBeDefined();
+    expect(linkDis!.from).toBe(hq);
+    expect(linkDis!.to).toBe(n0);
+    expect(linkDis!.flowKind).toBe('discharge');
+
+    // Charge : retirer la fonderie, mettre 1 batterie vide reliée au Q.G. presque plein
+    sim.state.buildings = {};
+    sim.state.hqStoredMWh = 9.95; // un seul tick va presque remplir
+    sim.state.buildings[n0] = {
+      uid: 'bat', typeId: 'battery_ls', tileId: n0, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, storedMWh: 0, lastEfficiency: 1, localHeat: 5,
+    };
+    const snapChg = solvePowerGrid(sim.state, sim.tiles, computeModifiers(sim.state), runtime, 1, 0, 0, true);
+    const linkChg = snapChg.activeLinks.find((l) => (l.from === hq && l.to === n0) || (l.from === n0 && l.to === hq));
+    expect(linkChg).toBeDefined();
+    expect(linkChg!.flowKind).toBe('charge');
+    expect(linkChg!.from).toBe(hq);
+    expect(linkChg!.to).toBe(n0);
+  });
+});

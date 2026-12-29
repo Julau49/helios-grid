@@ -1,0 +1,36 @@
+# HARDENING AUDIT v4.0 — HELIOS GRID (`BUG-01` à `BUG-32`)
+
+| ID | Phase | Statut | Fichier(s) & lignes modifiées | Résumé du diff | Test / Vérification |
+|---|---|---|---|---|---|
+| BUG-01 | H1.1 | FIXED | `src/engine/power_grid.ts:46,456-481` | `batteryNightMult` (`rel_zero_capacitor`) transmis à `distributeBatteryStorage` (zéro clipping) | `tests/hardening_v4.test.ts` (BUG-01) |
+| BUG-02 | H1.1 | FIXED | `src/engine/power_grid.ts:189-374` | Partition BFS en vraies composantes connexes isolées (Dijkstra, batteries, cogen, charge/décharge) | `tests/hardening_v4.test.ts` (BUG-02) |
+| BUG-03 | H1.1 | FIXED | `src/engine/power_grid.ts:11,303-321,419-443` | `smartLoadShed` déclenche blackout uniquement si Tier 1 en défaut ; `TICK_HOUR_SCALE = 1/30` unifié | `tests/hardening_v4.test.ts` (BUG-03) |
+| BUG-04 | H1.1 | FIXED | `src/engine/power_grid.ts:335-338,383-408` | `compIsCharging`/`compIsDischarging` calculés avant mutation + Q.G. inclus dans `isBatFlag`/`flowKind` | `tests/hardening_v4.test.ts` (BUG-04) |
+| BUG-05 | H1.2 | TODO | - | Réservation carburant Tokamak (`d2` / `he3`) partagée + facteur niveau cohérent | - |
+| BUG-06 | H1.2 | TODO | - | Anti-softlock Science `telemetry_lab` en mode dégradé 25 % quand `micro = 0` | - |
+| BUG-07 | H1.2 | TODO | - | Relique RL-09 `repairMult` dans `getRepairCost` + modificateurs `getUpgradeCost` | - |
+| BUG-08 | H1.2 | TODO | - | Usure, drones (`integMult`, `heatMult`, coût ₡/HP), demande intrants proportionnelle, ordre déterministe | - |
+| BUG-09 | H1.3 | TODO | - | Relique RL-06 `heatMult`, suppression froid gratuit Tour Cryo à 0 MW, division sur tuiles bâties, calibration thermique | - |
+| BUG-10 | H1.3 | TODO | - | `ticksPerCycle = 180`, `reqCyclesSurvived`, `storm_condenser` `he3`, `hv_pylon` vs `hv_cabling`, revenu passif modéré | - |
+| BUG-11 | H2.1 | TODO | - | Taxe `d2` réelle, proportionnelle dès `qty >= 10`, RL-07 dans `sellResource`, `satPenalty` lissé | - |
+| BUG-12 | H2.1 | TODO | - | RL-10 dans Dyson, retrait `* 0.5` sur `minSurplusMW`, dépôt incrémental `dysonProgress`, blocage blackout, noms FR | - |
+| BUG-13 | H2.2 | TODO | - | `survive_night_no_blackout`, propagation `revealedAnomalies`/`triggerIrisAurora`, éclipse 90s, `targetAnomalyId` exact | - |
+| BUG-14 | H2.2 | TODO | - | `totalCreditsSpent` anomalies, typos/cohérence `campaign_missions.json`, Fin C discrète, `uiTarget: mission_choice`, `°C`/`%` | - |
+| BUG-15 | H2.3 | TODO | - | Incrément relatif `sunAngle` (fin de saut au tick 1, ~65-75s avant premier coucher) | - |
+| BUG-16 | H2.3 | TODO | - | Fin double récompense Acte I, prêts hors-ligne exacts, `starterBuildings` sur `preferredBiome` | - |
+| BUG-17 | H2.3 | TODO | - | Relais Laser maillage/chaîne, double init prestige retiré, upgrade sans réparation gratuite, demolish `upgradeCostMult`, `reqNoBlackout`, `°C`/`%` | - |
+| BUG-18 | H3.1 | TODO | - | Simulateur Monte-Carlo fidèle, bots corrigés (`depositToDyson`, `aggressive` vs `prudent`, `cryo_tower`), exit code réel | - |
+| BUG-19 | H4.1 | TODO | - | `accentMesh`/`animMesh` lumineux en `MeshBasicMaterial` (blackout/brownout/dégâts visibles) | - |
+| BUG-20 | H4.1 | TODO | - | `gridMat` émissif modulé jour/nuit et éteint en blackout | - |
+| BUG-21 | H4.1 | TODO | - | `aoMesh` & `levelRingMesh` découplés de `bucketStaticChanged`, capacité `724` | - |
+| BUG-22 | H4.1 | TODO | - | `lvlHeight` sur `animMesh`/`elevY`, base locale `tiltSun`, `plumeMesh` 15 Hz, `regolith_extractor`, `.dispose()` | - |
+| BUG-23 | H4.2 | TODO | - | Fresnel Rayleigh atmosphère corrigé + `dt` exponentiel dans `AtmosphereMesh.update` | - |
+| BUG-24 | H4.2 | TODO | - | Halos additifs iOS sans bloom + `vCenterNormal` dans `perturbNormalAnalytic` + `°C` | - |
+| BUG-25 | H4.3 | TODO | - | Arcs laser antipodaux stables, teinte `nodeMat` brownout, `nodeMesh.dispose()` | - |
+| BUG-26 | H4.3 | TODO | - | Vélocité flick par vrai `dt`, flag `justPinched`, `offsetRatioY` dynamique, `clearViewOffset()` | - |
+| BUG-27 | H5.1 | TODO | - | Variables CSS `--hg-*` dans `index.css` et `TopTelemetryBar.tsx` (4 thèmes actifs) | - |
+| BUG-28 | H5.1 | TODO | - | Boutons tactiles confortables, KPI compacts sans coupure, `useRollingNumber` via `ref` (0 re-render React) | - |
+| BUG-29 | H5.2 | TODO | - | `useEffect` `[selectedTileId]` seul, thèmes CSS, `°C`, boutons `>= 40px`, prérequis `Extraction Profonde`, `offsetRatioY` | - |
+| BUG-30 | H5.2 | TODO | - | `createPortal` détail mission, multi-objectifs pilule, thèmes CSS, fermeture `>= 36px`, `mission_choice` | - |
+| BUG-31 | H5.3 | TODO | - | Erreurs exactes `upgrade()`, resets complets, mode chaîne sans ouvrir fiche, `saveGameState` `setTheme`, `DysonModal` dépôt progressif | - |
+| BUG-32 | H6.1 | TODO | - | Version `4.0.0`, fond `index.html`, nettoyage `lucide-react` inutilisé, icônes PWA, audit complet zéro régression | - |
