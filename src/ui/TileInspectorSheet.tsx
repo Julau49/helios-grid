@@ -6,6 +6,7 @@ import type { ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
 import {
   BoltIcon,
+  ChainIcon,
   CloseIcon,
   CrosshairIcon,
   HeatIcon,
@@ -29,6 +30,9 @@ export function TileInspectorSheet() {
   const demolish = useGameStore((s) => s.demolish);
   const toggleBuilding = useGameStore((s) => s.toggleBuilding);
   const focusAlertTile = useGameStore((s) => s.focusAlertTile);
+  const chainBuildMode = useGameStore((s) => s.chainBuildMode);
+  const lastBuiltTypeId = useGameStore((s) => s.lastBuiltTypeId);
+  const toggleChainBuild = useGameStore((s) => s.toggleChainBuild);
 
   const [cat, setCat] = useState<'energy' | 'industry' | 'support'>('energy');
   const [confirmDemolish, setConfirmDemolish] = useState(false);
@@ -66,6 +70,22 @@ export function TileInspectorSheet() {
           <p className="text-[10px] font-telemetry text-[#8C96A4] mt-0.5 truncate">{biome.bonus}</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
+          {lastBuiltTypeId && (
+            <button
+              type="button"
+              onClick={toggleChainBuild}
+              className={`h-7 px-2 aero-btn flex items-center gap-1 text-[9.5px] font-telemetry uppercase border transition ${
+                chainBuildMode
+                  ? 'bg-[#F2A65A]/22 border-[#F2A65A] text-[#F2A65A]'
+                  : 'bg-[#10161E] border-[#EAE4D3]/15 text-[#8C96A4]'
+              }`}
+              aria-label="Mode construction en chaîne"
+              title="Poser le dernier bâtiment en 1 tap sur chaque tuile libre"
+            >
+              <ChainIcon className="w-3 h-3" />
+              <span>Chaîne</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => focusAlertTile(tile.id)}
@@ -240,8 +260,22 @@ export function TileInspectorSheet() {
           </div>
         </div>
       ) : (
-        /* Carrousel de déploiement */
+        /* Carrousel de déploiement + raccourci rapide dernier bâtiment */
         <div className="space-y-2">
+          {lastBuiltTypeId && BUILDING_MAP[lastBuiltTypeId] && (
+            <button
+              type="button"
+              onClick={() => build(tile.id, lastBuiltTypeId)}
+              className="w-full aero-btn py-1.5 px-2.5 bg-[#F2A65A]/14 border border-[#F2A65A]/45 text-[10px] font-telemetry uppercase flex items-center justify-between text-[#EAE4D3]"
+            >
+              <span>
+                Raccourci : <strong className="text-[#F2A65A]">{BUILDING_MAP[lastBuiltTypeId].shortName}</strong>
+              </span>
+              <span className="text-[#F2A65A]">
+                {getBuildingCost(sim.state, BUILDING_MAP[lastBuiltTypeId]).credits}₡
+              </span>
+            </button>
+          )}
           <div className="grid grid-cols-3 gap-1">
             {(['energy', 'industry', 'support'] as const).map((c) => {
               const Icon = c === 'energy' ? BoltIcon : c === 'industry' ? IndustryIcon : ShieldIcon;

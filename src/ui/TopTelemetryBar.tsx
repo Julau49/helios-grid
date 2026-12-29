@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ALL_RESOURCES, ECONOMY_CONFIG } from '../engine/data_registry';
 import { getPlanetIdentity } from '../engine/toponymy';
 import { useGameStore } from '../store/useGameStore';
@@ -28,6 +28,44 @@ function fmt(n: number): string {
   return `${Math.round(n)}`;
 }
 
+/** Interpolation fluide des compteurs (300 ms) sans impacter la boucle WebGL 60 FPS */
+function useRollingNumber(target: number, durationMs = 300): { value: number; pulseKey: number } {
+  const [display, setDisplay] = useState(target);
+  const [pulseKey, setPulseKey] = useState(0);
+  const curRef = useRef(target);
+  const prevTargetRef = useRef(target);
+
+  useEffect(() => {
+    if (Math.abs(target - prevTargetRef.current) >= 1) {
+      if (Math.abs(target - prevTargetRef.current) >= 5) {
+        setPulseKey((k) => k + 1);
+      }
+      prevTargetRef.current = target;
+    }
+    const startVal = curRef.current;
+    const diff = target - startVal;
+    if (Math.abs(diff) < 0.5) {
+      curRef.current = target;
+      setDisplay(target);
+      return;
+    }
+    const startTime = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - startTime) / durationMs);
+      const ease = 1 - Math.pow(1 - p, 3);
+      const v = startVal + diff * ease;
+      curRef.current = v;
+      setDisplay(v);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, durationMs]);
+
+  return { value: display, pulseKey };
+}
+
 export function TopTelemetryBar() {
   const hud = useGameStore((s) => s.hud);
   const sim = useGameStore((s) => s.sim);
@@ -39,6 +77,10 @@ export function TopTelemetryBar() {
   const [expanded, setExpanded] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+
+  const rollMW = useRollingNumber(hud.netFlowMW, 260);
+  const rollCredits = useRollingNumber(hud.credits, 300);
+  const rollScience = useRollingNumber(hud.science, 300);
 
   const planetId = getPlanetIdentity(sim.state.seed);
   const batteryPct = hud.maxStorageMWh > 0 ? Math.min(100, Math.round((hud.storedMWh / hud.maxStorageMWh) * 100)) : 0;
@@ -63,7 +105,7 @@ export function TopTelemetryBar() {
               <BoltIcon className={`w-3.5 h-3.5 shrink-0 ${mwColor}`} />
               <div className="leading-none">
                 <div className={`font-semibold tracking-tight ${mwColor}`}>
-                  {hud.netFlowMW >= 0 ? `+${Math.round(hud.netFlowMW)}` : Math.round(hud.netFlowMW)}
+                  {rollMW.value >= 0 ? `+${Math.round(rollMW.value)}` : Math.round(rollMW.value)}
                   <span className="text-[9px] text-[#8C96A4] ml-0.5">MW</span>
                 </div>
                 <div className="w-11 h-1.5 seg-track mt-0.5">
@@ -75,14 +117,20 @@ export function TopTelemetryBar() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1 font-semibold text-[#F2A65A]">
+            <div
+              key={`c-${rollCredits.pulseKey}`}
+              className="flex items-center gap-1 font-semibold text-[#F2A65A] value-pulse"
+            >
               <CreditIcon className="w-3.5 h-3.5 shrink-0" />
-              <span>{fmt(hud.credits)}</span>
+              <span>{fmt(rollCredits.value)}</span>
             </div>
 
-            <div className="flex items-center gap-1 font-semibold text-[#EAE4D3]">
+            <div
+              key={`s-${rollScience.pulseKey}`}
+              className="flex items-center gap-1 font-semibold text-[#EAE4D3] value-pulse"
+            >
               <ScienceIcon className="w-3.5 h-3.5 shrink-0 text-[#EAE4D3]/80" />
-              <span>{fmt(hud.science)}</span>
+              <span>{fmt(rollScience.value)}</span>
             </div>
 
             <div className={`flex items-center gap-1 font-semibold ${heatColor}`}>

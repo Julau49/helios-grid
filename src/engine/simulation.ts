@@ -342,6 +342,36 @@ export class HeliosSimulation {
     return true;
   }
 
+  public getGlobalRepairSummary(): { count: number; credits: number; tic: number } {
+    let count = 0;
+    let credits = 0;
+    let tic = 0;
+    for (const b of Object.values(this.state.buildings)) {
+      if (b.integrity < 85) {
+        const c = getRepairCost(this.state, b.integrity);
+        count++;
+        credits += c.credits;
+        tic += c.tic;
+      }
+    }
+    return { count, credits, tic };
+  }
+
+  public repairAllBuildings(): { ok: boolean; repaired: number } {
+    const sum = this.getGlobalRepairSummary();
+    if (sum.count === 0) return { ok: false, repaired: 0 };
+    if (this.state.credits < sum.credits || this.state.resources.tic < sum.tic) {
+      return { ok: false, repaired: 0 };
+    }
+    this.state.credits -= sum.credits;
+    this.state.stats.totalCreditsSpent += sum.credits;
+    this.state.resources.tic -= sum.tic;
+    for (const b of Object.values(this.state.buildings)) {
+      if (b.integrity < 85) b.integrity = 100;
+    }
+    return { ok: true, repaired: sum.count };
+  }
+
   public demolishBuilding(tileId: number): boolean {
     const b = this.state.buildings[tileId];
     if (!b) return false;

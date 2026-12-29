@@ -93,6 +93,26 @@ function FloatingCalloutsOverlay() {
   );
 }
 
+function CinematicBannerOverlay() {
+  const ct = useGameStore((s) => s.cinematicTitle);
+  if (!ct) return null;
+  return (
+    <div
+      key={ct.id}
+      className="fixed inset-x-0 top-[24%] z-40 pointer-events-none flex flex-col items-center px-4 cinematic-banner"
+    >
+      <div className="hud-bar-crisp aero-reticle px-6 py-3 text-center">
+        <div className="text-[9.5px] font-telemetry uppercase tracking-[0.28em] text-[#F2A65A]">
+          {ct.eyebrow}
+        </div>
+        <div className="text-lg sm:text-xl font-light uppercase tracking-[0.22em] text-[#EAE4D3] mt-0.5">
+          {ct.title}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeModal = useGameStore((s) => s.activeModal);
@@ -319,6 +339,8 @@ export function App() {
           const out = sim.tick();
           if (out.eraAdvancedTo) {
             soundEngine.playSuccess();
+            const eraDef = ECONOMY_CONFIG.eras[out.eraAdvancedTo - 1];
+            cur.showCinematicTitle(`TRANSITION // ÈRE 0${out.eraAdvancedTo}`, eraDef?.name ?? `Ère ${out.eraAdvancedTo}`);
             cur.showToast(`Ère ${out.eraAdvancedTo} atteinte !`, 'success');
             cur.triggerRadio(`era_${out.eraAdvancedTo}`);
           }
@@ -507,6 +529,7 @@ export function App() {
 
       <DiegeticBadgeOverlay />
       <FloatingCalloutsOverlay />
+      <CinematicBannerOverlay />
 
       {/* Bande opaque solide sous la barre de statut iOS (zéro flou PWA standalone) */}
       <div

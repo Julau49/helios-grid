@@ -94,6 +94,9 @@ interface GameStore {
   offlineReport: OfflineReport | null;
   toast: { message: string; kind: 'info' | 'success' | 'error'; id: number } | null;
   activeRadio: ActiveRadioMessage | null;
+  cinematicTitle: { eyebrow: string; title: string; id: number } | null;
+  chainBuildMode: boolean;
+  lastBuiltTypeId: string | null;
   titleVisible: boolean;
   hasSavedGame: boolean;
   onBuildTrigger?: (tileId: number) => void;
@@ -132,6 +135,9 @@ interface GameStore {
   showToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
   triggerRadio: (trigger: string, opts?: { tileId?: number; logText?: string }) => void;
   dismissRadio: (seq?: number) => void;
+  showCinematicTitle: (eyebrow: string, title: string) => void;
+  toggleChainBuild: () => void;
+  repairAll: () => void;
   focusAlertTile: (tileId: number) => void;
 
   // Actions métier
@@ -163,6 +169,17 @@ const MUSIC_VOL_KEY = 'helios_music_vol_v4';
 const SFX_VOL_KEY = 'helios_sfx_vol_v4';
 const mwHistoryBuf: number[] = [];
 let toastSeq = 1;
+let cineSeq = 1;
+
+function haptic(ms = 10): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(ms);
+    }
+  } catch {
+    // ignore unsupported platforms
+  }
+}
 
 function loadNumPref(key: string, fallback: number): number {
   try {
@@ -307,6 +324,9 @@ export const useGameStore = create<GameStore>()(
     offlineReport: init.offlineReport,
     toast: null,
     activeRadio: null,
+    cinematicTitle: null,
+    chainBuildMode: false,
+    lastBuiltTypeId: null,
     titleVisible: true,
     hasSavedGame: init.hasSavedGame,
 
@@ -378,8 +398,21 @@ export const useGameStore = create<GameStore>()(
       set({ sfxVolume: clamped });
     },
     selectTile: (tileId) => {
+      const { sim, chainBuildMode, lastBuiltTypeId } = get();
+      // Mode construction en chaîne : un tap sur une tuile libre pose directement le dernier bâtiment
+      if (
+        tileId !== null &&
+        chainBuildMode &&
+        lastBuiltTypeId &&
+        !sim.state.buildings[tileId] &&
+        tileId !== sim.state.hqTileId &&
+        sim.canBuildOnTile(tileId, lastBuiltTypeId).ok
+      ) {
+        get().build(tileId, lastBuiltTypeId);
+        set({ selectedTileId: tileId, hud: buildSnapshot(sim, tileId) });
+        return;
+      }
       soundEngine.playClick();
-      const { sim } = get();
       set({ selectedTileId: tileId, hud: buildSnapshot(sim, tileId) });
     },
     openModal: (m) => {
@@ -409,6 +442,31 @@ export const useGameStore = create<GameStore>()(
       if (!cur) return;
       if (seq === undefined || cur.seq === seq) set({ activeRadio: null });
     },
+    showCinematicTitle: (eyebrow, title) => {
+      const id = cineSeq++;
+      set({ cinematicTitle: { eyebrow, title, id } });
+      setTimeout(() => {
+        if (get().cinematicTitle?.id === id) set({ cinematicTitle: null });
+      }, 2650);
+    },
+    toggleChainBuild: () => {
+      soundEngine.playClick();
+      set({ chainBuildMode: !get().chainBuildMode });
+    },
+    repairAll: () => {
+      const { sim, refreshSnapshot, showToast, onWorldDirty } = get();
+      const res = sim.repairAllBuildings();
+      if (res.ok) {
+        haptic(12);
+        soundEngine.playSuccess();
+        onWorldDirty?.();
+        showToast(`${res.repaired} structures restaurées à 100 %`, 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast('Crédits ou TiC insuffisants pour tout réparer', 'error');
+      }
+    },
     focusAlertTile: (tileId) => {
       get().onFocusTile?.(tileId);
       get().selectTile(tileId);
@@ -423,8 +481,10 @@ export const useGameStore = create<GameStore>()(
         return;
       }
       if (sim.buildOnTile(tileId, typeId, false)) {
+        haptic(10);
         soundEngine.playBuildLaser();
         onBuildTrigger?.(tileId);
+        set({ lastBuiltTypeId: typeId });
         showToast('Construction orbitale engagée', 'success');
         if (typeId === 'tokamak_fusion') get().triggerRadio('first_tokamak', { tileId });
         else if (typeId === 'cryo_tower') get().triggerRadio('first_cryo_tower', { tileId });
@@ -477,6 +537,7 @@ export const useGameStore = create<GameStore>()(
     unlockTech: (techId) => {
       const { sim, refreshSnapshot, showToast, triggerRadio, onTechPulse } = get();
       if (sim.unlockTechnology(techId)) {
+        haptic(12);
         soundEngine.playSuccess();
         onTechPulse?.();
         showToast('Technologie débloquée', 'success');
@@ -594,10 +655,14 @@ export const useGameStore = create<GameStore>()(
       const { sim, refreshSnapshot, showToast, onDysonStageUp, triggerRadio } = get();
       const res = sim.advanceDyson();
       if (res.ok) {
+        haptic(15);
         soundEngine.playSuccess();
         onDysonStageUp?.();
-        showToast(`Stade ${sim.state.dysonStage}/5 de l’Anneau de Dyson achevé !`, 'success');
-        triggerRadio(`dyson_${sim.state.dysonStage}`);
+        const st = sim.state.dysonStage;
+        const stageName = ['Ancres Orbitales', 'Squelette Torique', 'Collecteurs Photovoltaïques', 'Relais Supraconducteurs', 'Activation Cœur Hélios'][st - 1] ?? '';
+        get().showCinematicTitle(`ANNEAU DE DYSON // STADE 0${st}/05`, stageName);
+        showToast(`Stade ${st}/5 de l’Anneau de Dyson achevé !`, 'success');
+        triggerRadio(`dyson_${st}`);
         refreshSnapshot();
       } else {
         soundEngine.playError();
