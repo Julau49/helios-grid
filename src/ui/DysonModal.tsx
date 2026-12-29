@@ -6,7 +6,8 @@ import type { EndingId } from '../engine/narrative_types';
 import { computeModifiers } from '../engine/tech_engine';
 import type { GameState, ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
-import { CloseIcon, OrbitIcon } from './Icons';
+import { OrbitIcon } from './Icons';
+import { ModalShell } from './ModalShell';
 
 export function DysonModal() {
   const hud = useGameStore((s) => s.hud);
@@ -24,31 +25,20 @@ export function DysonModal() {
   const endingCUnlocked = canUnlockEndingC(sim.state);
 
   return (
-    <div className="fixed inset-0 z-40 bg-[var(--hg-bg)] flex flex-col safe-top safe-bottom">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--hg-line)] bg-[var(--hg-panel)] shrink-0">
-        <div>
-          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[var(--hg-amber)]">
-            Mégastructure Orbitale // Prog. {hud.dysonStage}/5
-          </div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-[var(--hg-ivory)] flex items-center gap-1.5">
-            <OrbitIcon className="w-4 h-4 text-[var(--hg-amber)]" />
-            Projet Anneau de Dyson
-          </h2>
-          <p className="text-[10px] font-telemetry text-[var(--hg-muted)]">
-            Plans Ancestraux NV.{hud.prestigeLevel} (+{hud.prestigeLevel * 10}% rendement global)
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => openModal(null)}
-          className="min-w-[40px] min-h-[40px] aero-btn bg-[var(--hg-bg)] border border-[var(--hg-line)] flex items-center justify-center text-[var(--hg-ivory)]"
-          aria-label="Fermer"
-        >
-          <CloseIcon className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+    <ModalShell
+      onClose={() => openModal(null)}
+      eyebrow={`Mégastructure Orbitale // Prog. ${hud.dysonStage}/5`}
+      title={
+        <>
+          <OrbitIcon className="w-4 h-4 text-[var(--hg-amber)]" />
+          Projet Anneau de Dyson
+        </>
+      }
+      subtitle={`Plans Ancestraux NV.${hud.prestigeLevel} (+${hud.prestigeLevel * 10}% rendement global)`}
+      maxWidthClass="max-w-3xl"
+      fullHeight
+      bodyClassName="px-4 py-3 space-y-3"
+    >
         {ECONOMY_CONFIG.dysonStages.map((st) => {
           const done = hud.dysonStage >= st.stage;
           const isNext = hud.dysonStage + 1 === st.stage;
@@ -188,7 +178,6 @@ export function DysonModal() {
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

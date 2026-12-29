@@ -1,7 +1,8 @@
 import { ECONOMY_CONFIG } from '../engine/data_registry';
 import type { DoctrineId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
-import { CheckIcon, CloseIcon, ShieldIcon } from './Icons';
+import { CheckIcon, ShieldIcon } from './Icons';
+import { ModalShell } from './ModalShell';
 
 export function DoctrineEraModal() {
   const hud = useGameStore((s) => s.hud);
@@ -12,28 +13,15 @@ export function DoctrineEraModal() {
   const nextEraDef = ECONOMY_CONFIG.eras[hud.era];
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#090C10] flex flex-col safe-top safe-bottom">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#F2A65A]/22 bg-[#10161E] shrink-0">
-        <div>
-          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[#F2A65A]">
-            Charte Coloniale // Phase 0{hud.era}
-          </div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-[#EAE4D3]">
-            Ère {hud.era} — {eraDef.name}
-          </h2>
-          <p className="text-[10px] font-telemetry text-[#8C96A4]">{eraDef.subtitle}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => openModal(null)}
-          className="w-9 h-9 aero-btn bg-[#090C10] border border-[#F2A65A]/35 flex items-center justify-center text-[#EAE4D3]"
-          aria-label="Fermer"
-        >
-          <CloseIcon className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+    <ModalShell
+      onClose={() => openModal(null)}
+      eyebrow={`Charte Coloniale // Phase 0${hud.era}`}
+      title={`Ère ${hud.era} — ${eraDef.name}`}
+      subtitle={eraDef.subtitle}
+      maxWidthClass="max-w-3xl"
+      fullHeight
+      bodyClassName="px-4 py-3 space-y-4"
+    >
         {nextEraDef && (
           <div className="aero-card aero-card-amber p-3 space-y-2">
             <div className="text-[10px] font-telemetry uppercase tracking-[0.18em] text-[#F2A65A]">
@@ -117,7 +105,6 @@ export function DoctrineEraModal() {
             );
           })}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

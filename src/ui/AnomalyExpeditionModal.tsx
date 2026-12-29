@@ -1,7 +1,8 @@
 import { ANOMALY_MAP } from '../engine/anomaly_engine';
 import { getRegionNameForTile } from '../engine/toponymy';
 import { useGameStore } from '../store/useGameStore';
-import { CloseIcon, CrosshairIcon, RadarIcon } from './Icons';
+import { CrosshairIcon, RadarIcon } from './Icons';
+import { ModalShell } from './ModalShell';
 
 export function AnomalyExpeditionModal() {
   const activeId = useGameStore((s) => s.activeAnomalyId);
@@ -24,39 +25,31 @@ export function AnomalyExpeditionModal() {
   const scanPct = inst.status === 'scanning' ? Math.min(100, Math.round(((scanTotal - scanLeft) / scanTotal) * 100)) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#090C10]/88 flex items-center justify-center p-4 safe-top safe-bottom">
-      <div className="hud-bar-crisp aero-reticle max-w-md w-full p-4 space-y-3 max-h-[84vh] overflow-y-auto">
-        <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#5BF0FF]/25">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-1.5 text-[9.5px] font-telemetry uppercase tracking-[0.2em] text-[#5BF0FF]">
-              <RadarIcon className="w-3.5 h-3.5" />
-              <span>Dossier Déclassifié // {def.code}</span>
-            </div>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-[#EAE4D3]">{def.title}</h2>
-            <p className="text-[10px] font-telemetry text-[#8C96A4]">{region}</p>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                focusAlertTile(inst.tileId);
-                closeAnomaly(null);
-              }}
-              className="w-8 h-8 aero-btn flex items-center justify-center text-[#5BF0FF] hover:bg-white/5"
-              aria-label="Centrer sur l'anomalie"
-            >
-              <CrosshairIcon className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => closeAnomaly(null)}
-              className="w-8 h-8 aero-btn flex items-center justify-center text-[#EAE4D3] hover:bg-white/5"
-              aria-label="Fermer"
-            >
-              <CloseIcon className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+    <ModalShell
+      onClose={() => closeAnomaly(null)}
+      eyebrow={
+        <span className="flex items-center gap-1.5 text-[var(--hg-plasma)]">
+          <RadarIcon className="w-3.5 h-3.5" />
+          Dossier Déclassifié // {def.code}
+        </span>
+      }
+      title={def.title}
+      subtitle={region}
+      maxWidthClass="max-w-md"
+      headerRight={
+        <button
+          type="button"
+          onClick={() => {
+            focusAlertTile(inst.tileId);
+            closeAnomaly(null);
+          }}
+          className="min-w-[40px] min-h-[40px] aero-btn bg-[var(--hg-bg)] border border-[var(--hg-line)] flex items-center justify-center text-[var(--hg-plasma)]"
+          aria-label="Centrer sur l'anomalie"
+        >
+          <CrosshairIcon className="w-4 h-4" />
+        </button>
+      }
+    >
 
         <p className="text-xs text-[#EAE4D3]/85 leading-relaxed">{def.summary}</p>
 
@@ -131,7 +124,6 @@ export function AnomalyExpeditionModal() {
             <p className="text-[11px] text-[#EAE4D3]/85 leading-relaxed">{def.loreText}</p>
           </div>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }
