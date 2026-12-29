@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ANOMALY_MAP, getAnomalyByTile } from '../engine/anomaly_engine';
 import { getActiveMission } from '../engine/campaign_engine';
 import { BIOME_LABELS, BUILDING_MAP, BUILDINGS, ECONOMY_CONFIG } from '../engine/data_registry';
-import { getBuildingCost, getRepairCost, getUpgradeCost, isBuildingUnlocked } from '../engine/tech_engine';
+import {
+  computeModifiers,
+  getBuildingCost,
+  getRepairCost,
+  getUpgradeCost,
+  isBuildingUnlocked,
+} from '../engine/tech_engine';
 import { getRegionNameForTile } from '../engine/toponymy';
 import type { ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
@@ -55,15 +61,25 @@ export function TileInspectorSheet() {
   const missionBuildingId = activeMission?.hintContext?.buildingTypeId;
   const missionBuildingDef = missionBuildingId ? BUILDING_MAP[missionBuildingId] : undefined;
 
-  // Pré-sélectionner l'onglet du bâtiment de mission dès l'ouverture d'une tuile vide compatible
+  // BUG-29 : dépendance STRICTEMENT [selectedTileId] pour ne jamais replier la fiche en cours de jeu !
   useEffect(() => {
     if (selectedTileId === null) return;
-    if (!sim.state.buildings[selectedTileId] && missionBuildingDef) {
-      setCat(missionBuildingDef.category);
+    const state = useGameStore.getState().sim.state;
+    const curMission = getActiveMission(state);
+    const mDef = curMission?.hintContext?.buildingTypeId
+      ? BUILDING_MAP[curMission.hintContext.buildingTypeId]
+      : undefined;
+    if (!state.buildings[selectedTileId] && mDef) {
+      setCat(mDef.category);
     }
     setConfirmDemolish(false);
     setExpanded(false);
-  }, [selectedTileId, missionBuildingDef, sim.state.buildings]);
+  }, [selectedTileId]);
+
+  // Synchroniser CameraRig offsetRatioY (34vh = 0.14, 52vh = 0.24)
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('helios:sheet-expanded', { detail: expanded }));
+  }, [expanded]);
 
   useEffect(() => {
     if (carouselRef.current) carouselRef.current.scrollLeft = 0;
@@ -78,8 +94,8 @@ export function TileInspectorSheet() {
   const def = building ? BUILDING_MAP[building.typeId] : null;
   const isHQTile = sim.state.hqTileId !== undefined && tile.id === sim.state.hqTileId;
   const tileAnomaly = getAnomalyByTile(sim.state, tile.id);
+  const mods = computeModifiers(sim.state);
 
-  // Prioriser le bâtiment de mission en toute première position du carrousel
   const buildable = BUILDINGS.filter((b) => b.category === cat).sort((a, b) => {
     if (a.id === missionBuildingId) return -1;
     if (b.id === missionBuildingId) return 1;
@@ -99,45 +115,45 @@ export function TileInspectorSheet() {
         expanded ? 'max-h-[52vh]' : 'max-h-[34vh]'
       } [@media(orientation:landscape)_and_(min-width:640px)]:w-[292px] [@media(orientation:landscape)_and_(min-width:640px)]:max-w-none [@media(orientation:landscape)_and_(min-width:640px)]:max-h-[calc(100dvh-130px)] lg:w-[300px] lg:max-w-none lg:max-h-[calc(100dvh-130px)]`}
     >
-      {/* Poignée tactile mobile (tap pour déplier / replier la fiche) */}
+      {/* Poignée tactile mobile */}
       <button
         type="button"
         onClick={() => setExpanded((e) => !e)}
         className="w-full py-1.5 flex items-center justify-center [@media(orientation:landscape)_and_(min-width:640px)]:hidden lg:hidden"
         aria-label={expanded ? 'Réduire la fiche' : 'Déplier la fiche'}
       >
-        <span className="w-9 h-1 rounded-full bg-[#EAE4D3]/30" />
+        <span className="w-9 h-1 rounded-full bg-[rgba(var(--hg-ivory-rgb),0.3)]" />
       </button>
 
-      {/* En-tête condensé et parfaitement lisible */}
-      <div className="flex items-start justify-between gap-2 mb-1.5 pb-1.5 border-b border-[#EAE4D3]/10">
+      {/* En-tête condensé avec boutons 40x40 px */}
+      <div className="flex items-start justify-between gap-2 mb-1.5 pb-1.5 border-b border-[var(--hg-line-dim)]">
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex items-start gap-1.5">
             <span className="w-2 h-2 shrink-0 mt-1" style={{ backgroundColor: biome.color }} />
-            <h3 className="text-[11.5px] font-bold uppercase tracking-wide text-[#EAE4D3] leading-tight">
+            <h3 className="text-[11.5px] font-bold uppercase tracking-wide text-[var(--hg-ivory)] leading-tight">
               {regionName}
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-3.5 text-[9.5px] font-telemetry">
-            <span className="text-[#F2A65A] font-semibold">
+            <span className="text-[var(--hg-amber)] font-semibold">
               {FRIENDLY_BIOME_DESC[tile.biome] ?? biome.name}
             </span>
-            <span className="text-[#8C96A4]">{biome.bonus}</span>
+            <span className="text-[var(--hg-muted)]">{biome.bonus}</span>
           </div>
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
             onClick={() => focusAlertTile(tile.id)}
-            className="w-7 h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/75 hover:bg-white/5"
+            className="min-w-[40px] min-h-[40px] aero-btn flex items-center justify-center text-[var(--hg-ivory)]/80 hover:bg-white/5"
             aria-label="Centrer la caméra"
           >
-            <CrosshairIcon className="w-3.5 h-3.5" />
+            <CrosshairIcon className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => selectTile(null)}
-            className="w-7 h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/75 hover:bg-white/5"
+            className="min-w-[40px] min-h-[40px] aero-btn flex items-center justify-center text-[var(--hg-ivory)]/80 hover:bg-white/5"
             aria-label="Fermer"
           >
             <CloseIcon className="w-4 h-4" />
@@ -155,7 +171,7 @@ export function TileInspectorSheet() {
             <div className="text-[9px] font-telemetry uppercase text-[#5BF0FF]">
               Anomalie // {ANOMALY_MAP[tileAnomaly.id]?.code}
             </div>
-            <div className="text-[11px] font-bold text-[#EAE4D3]">{ANOMALY_MAP[tileAnomaly.id]?.title}</div>
+            <div className="text-[11px] font-bold text-[var(--hg-ivory)]">{ANOMALY_MAP[tileAnomaly.id]?.title}</div>
           </div>
           <span className="text-[9.5px] font-telemetry uppercase text-[#5BF0FF] shrink-0">
             {tileAnomaly.status === 'scanning' ? 'Scan...' : tileAnomaly.status === 'awaiting_choice' ? 'Rapport' : tileAnomaly.status === 'resolved' ? 'Archive' : 'Explorer'}
@@ -166,14 +182,14 @@ export function TileInspectorSheet() {
       {isHQTile && !building ? (
         <div className="aero-card aero-card-amber p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#EAE4D3] flex items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--hg-ivory)] flex items-center gap-1.5">
               <span className="led-dot led-amber" /> Noyau Q.G.
             </span>
             <span className="text-[9px] font-telemetry px-1.5 py-0.5 bg-[#34D399]/15 border border-[#34D399]/45 text-[#34D399]">
               INDESTRUCTIBLE
             </span>
           </div>
-          <p className="text-[10.5px] text-[#EAE4D3]/80 leading-snug">
+          <p className="text-[10.5px] text-[var(--hg-ivory)]/80 leading-snug">
             Ancre électrique (+15 MW / {Math.round(sim.state.hqStoredMWh ?? 7)}/10 MWh). Pose tes bâtiments côte à côte pour les relier.
           </p>
         </div>
@@ -182,8 +198,8 @@ export function TileInspectorSheet() {
           <div className="aero-card aero-card-amber p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11.5px] font-bold uppercase text-[#EAE4D3] leading-tight">{def.name}</span>
-                <span className="text-[9px] font-telemetry px-1.5 py-0.5 bg-[#F2A65A]/15 border border-[#F2A65A]/45 text-[#F2A65A]">
+                <span className="text-[11.5px] font-bold uppercase text-[var(--hg-ivory)] leading-tight">{def.name}</span>
+                <span className="text-[9px] font-telemetry px-1.5 py-0.5 bg-[rgba(var(--hg-amber-rgb),0.15)] border border-[rgba(var(--hg-amber-rgb),0.45)] text-[var(--hg-amber)]">
                   NV.{building.level}
                 </span>
               </div>
@@ -192,15 +208,15 @@ export function TileInspectorSheet() {
                 {Math.round(building.integrity)}%
               </span>
             </div>
-            <div className="flex items-center gap-4 mt-1 text-[10px] font-telemetry text-[#EAE4D3]/85">
+            <div className="flex items-center gap-4 mt-1 text-[10px] font-telemetry text-[var(--hg-ivory)]/85">
               <span className="flex items-center gap-1"><BoltIcon className="w-3 h-3 text-[#2CE6FF]" /> RDT {Math.round(building.lastEfficiency * 100)}%</span>
-              <span className="flex items-center gap-1"><HeatIcon className={`w-3 h-3 ${building.localHeat > 80 ? 'text-[#FF3B30]' : 'text-[#F2A65A]'}`} /> {Math.round(building.localHeat)} °K</span>
+              <span className="flex items-center gap-1"><HeatIcon className={`w-3 h-3 ${building.localHeat > 80 ? 'text-[#FF3B30]' : 'text-[var(--hg-amber)]'}`} /> {Math.round(building.localHeat)} °C</span>
             </div>
             {(() => {
               const diag = sim.diagnoseBuilding(tile.id);
               if (diag.status === 'ok') return null;
               return (
-                <div className={`mt-1.5 px-2 py-1 text-[10px] font-telemetry border-l-2 ${diag.status === 'err' ? 'bg-[#FF3B30]/12 border-[#FF3B30] text-[#FFD1CE]' : 'bg-[#F2A65A]/12 border-[#F2A65A] text-[#FBE0BC]'}`}>
+                <div className={`mt-1.5 px-2 py-1 text-[10px] font-telemetry border-l-2 ${diag.status === 'err' ? 'bg-[#FF3B30]/12 border-[#FF3B30] text-[#FFD1CE]' : 'bg-[rgba(var(--hg-amber-rgb),0.12)] border-[var(--hg-amber)] text-[var(--hg-ivory)]'}`}>
                   {diag.message}
                 </div>
               );
@@ -209,20 +225,31 @@ export function TileInspectorSheet() {
 
           <div className="grid grid-cols-4 gap-1.5 text-[9.5px] font-telemetry uppercase">
             {(() => {
-              const upCost = getUpgradeCost(def, building.level);
+              const upCost = getUpgradeCost(def, building.level, sim.state, mods);
               const curLvl = building.level;
+              const needsDeepTech =
+                curLvl === 2 && def.category === 'industry' && !mods.unlockLevel3Extractors;
               const nextBonus = upCost && (curLvl === 1 || curLvl === 2) ? Math.round((def.levelOutputMult[curLvl] / def.levelOutputMult[curLvl - 1] - 1) * 100) : 0;
               const upResText = upCost ? Object.entries(upCost.resources).map(([r, a]) => `${a}${ECONOMY_CONFIG.resources[r as ResourceId].symbol}`).join(' ') : '';
               return (
-                <button type="button" disabled={!upCost} onClick={() => upgrade(tile.id)} className="aero-btn min-h-[44px] flex flex-col items-center justify-center py-1 px-1 bg-[#F2A65A]/14 border border-[#F2A65A]/45 text-[#F2A65A] disabled:opacity-30 leading-tight">
-                  <UpgradeIcon className="w-3.5 h-3.5 mb-0.5" />
-                  <span className="font-bold">{upCost ? `${upCost.credits}₡` : 'MAX'}</span>
-                  {upCost && <span className="text-[8px] text-[#EAE4D3]/75 text-center">+{nextBonus}% {upResText}</span>}
+                <button
+                  type="button"
+                  disabled={!upCost || needsDeepTech}
+                  onClick={() => upgrade(tile.id)}
+                  className="aero-btn min-h-[44px] flex flex-col items-center justify-center py-1 px-1 bg-[rgba(var(--hg-amber-rgb),0.14)] border border-[rgba(var(--hg-amber-rgb),0.45)] text-[var(--hg-amber)] disabled:opacity-45 leading-tight"
+                >
+                  {needsDeepTech ? <LockIcon className="w-3.5 h-3.5 mb-0.5 text-[#FF3B30]" /> : <UpgradeIcon className="w-3.5 h-3.5 mb-0.5" />}
+                  <span className="font-bold">{!upCost ? 'MAX' : needsDeepTech ? 'NV.3' : `${upCost.credits}₡`}</span>
+                  {needsDeepTech ? (
+                    <span className="text-[7.5px] text-[#FFD1CE] text-center">Extr. Prof.</span>
+                  ) : (
+                    upCost && <span className="text-[8px] text-[var(--hg-ivory)]/75 text-center">+{nextBonus}% {upResText}</span>
+                  )}
                 </button>
               );
             })()}
             {(() => {
-              const rep = getRepairCost(sim.state, building.integrity);
+              const rep = getRepairCost(sim.state, building.integrity, mods);
               return (
                 <button type="button" disabled={building.integrity >= 99} onClick={() => repair(tile.id)} className="aero-btn min-h-[44px] flex flex-col items-center justify-center py-1 px-1 bg-[#34D399]/12 border border-[#34D399]/40 text-[#34D399] disabled:opacity-30">
                   <WrenchIcon className="w-3.5 h-3.5 mb-0.5" />
@@ -230,11 +257,11 @@ export function TileInspectorSheet() {
                 </button>
               );
             })()}
-            <button type="button" onClick={() => toggleBuilding(tile.id)} className={`aero-btn min-h-[44px] flex flex-col items-center justify-center py-1 px-1 border ${building.enabled ? 'bg-[#2CE6FF]/12 border-[#2CE6FF]/40 text-[#2CE6FF]' : 'bg-[#10161E] border-[#EAE4D3]/20 text-[#8C96A4]'}`}>
+            <button type="button" onClick={() => toggleBuilding(tile.id)} className={`aero-btn min-h-[44px] flex flex-col items-center justify-center py-1 px-1 border ${building.enabled ? 'bg-[#2CE6FF]/12 border-[#2CE6FF]/40 text-[#2CE6FF]' : 'bg-[var(--hg-panel)] border-[var(--hg-line-dim)] text-[var(--hg-muted)]'}`}>
               <PowerIcon className="w-3.5 h-3.5 mb-0.5" />
               <span>{building.enabled ? 'ACTIF' : 'VEILLE'}</span>
             </button>
-            <button type="button" onClick={() => { if (!confirmDemolish) { setConfirmDemolish(true); return; } setConfirmDemolish(false); demolish(tile.id); }} className={`aero-btn min-h-[44px] flex flex-col items-center justify-center py-1 px-1 border ${confirmDemolish ? 'bg-[#FF3B30] text-[#090C10] border-[#FF3B30] font-bold animate-pulse' : 'bg-[#FF3B30]/12 border-[#FF3B30]/40 text-[#FF3B30]'}`}>
+            <button type="button" onClick={() => { if (!confirmDemolish) { setConfirmDemolish(true); return; } setConfirmDemolish(false); demolish(tile.id); }} className={`aero-btn min-h-[44px] flex flex-col items-center justify-center py-1 px-1 border ${confirmDemolish ? 'bg-[#FF3B30] text-[var(--hg-bg)] border-[#FF3B30] font-bold animate-pulse' : 'bg-[#FF3B30]/12 border-[#FF3B30]/40 text-[#FF3B30]'}`}>
               <TrashIcon className="w-3.5 h-3.5 mb-0.5" />
               <span>{confirmDemolish ? 'VALIDER' : 'RASER'}</span>
             </button>
@@ -247,17 +274,17 @@ export function TileInspectorSheet() {
               <button
                 type="button"
                 onClick={() => build(tile.id, lastBuiltTypeId)}
-                className="flex-1 min-w-0 aero-btn py-1 px-2 bg-[#F2A65A]/14 border border-[#F2A65A]/45 text-[9.5px] font-telemetry uppercase flex items-center justify-between gap-2 text-[#EAE4D3]"
+                className="flex-1 min-w-0 aero-btn min-h-[36px] py-1 px-2 bg-[rgba(var(--hg-amber-rgb),0.14)] border border-[rgba(var(--hg-amber-rgb),0.45)] text-[9.5px] font-telemetry uppercase flex items-center justify-between gap-2 text-[var(--hg-ivory)]"
               >
                 <span className="leading-tight text-left">
-                  Rapide : <strong className="text-[#F2A65A]">{BUILDING_MAP[lastBuiltTypeId].shortName}</strong>
+                  Rapide : <strong className="text-[var(--hg-amber)]">{BUILDING_MAP[lastBuiltTypeId].shortName}</strong>
                 </span>
-                <span className="text-[#F2A65A] shrink-0">{getBuildingCost(sim.state, BUILDING_MAP[lastBuiltTypeId]).credits}₡</span>
+                <span className="text-[var(--hg-amber)] shrink-0">{getBuildingCost(sim.state, BUILDING_MAP[lastBuiltTypeId], mods).credits}₡</span>
               </button>
               <button
                 type="button"
                 onClick={toggleChainBuild}
-                className={`shrink-0 px-2 aero-btn flex items-center gap-1 text-[9.5px] font-telemetry uppercase border ${chainBuildMode ? 'bg-[#F2A65A]/22 border-[#F2A65A] text-[#F2A65A]' : 'bg-[#10161E] border-[#EAE4D3]/15 text-[#8C96A4]'}`}
+                className={`shrink-0 min-h-[36px] px-2 aero-btn flex items-center gap-1 text-[9.5px] font-telemetry uppercase border ${chainBuildMode ? 'bg-[rgba(var(--hg-amber-rgb),0.22)] border-[var(--hg-amber)] text-[var(--hg-amber)]' : 'bg-[var(--hg-panel)] border-[var(--hg-line-dim)] text-[var(--hg-muted)]'}`}
               >
                 <ChainIcon className="w-3 h-3" />
                 <span>Chaîne</span>
@@ -274,8 +301,8 @@ export function TileInspectorSheet() {
                   key={c}
                   type="button"
                   onClick={() => setCat(c)}
-                  className={`aero-btn py-1.5 text-[9.5px] font-telemetry uppercase tracking-wider flex items-center justify-center gap-1 border ${
-                    cat === c ? 'bg-[#F2A65A]/18 text-[#F2A65A] border-[#F2A65A]/55' : 'bg-[#10161E] text-[#8C96A4] border-[#EAE4D3]/10'
+                  className={`aero-btn min-h-[36px] py-1.5 text-[9.5px] font-telemetry uppercase tracking-wider flex items-center justify-center gap-1 border ${
+                    cat === c ? 'bg-[rgba(var(--hg-amber-rgb),0.18)] text-[var(--hg-amber)] border-[rgba(var(--hg-amber-rgb),0.55)]' : 'bg-[var(--hg-panel)] text-[var(--hg-muted)] border-[var(--hg-line-dim)]'
                   }`}
                 >
                   <Icon className="w-3 h-3" />
@@ -286,7 +313,7 @@ export function TileInspectorSheet() {
           </div>
 
           {missionInCatAndIncompatible && missionBuildingDef && (
-            <div className="px-2 py-1 text-[9.5px] font-telemetry bg-[#F2A65A]/12 border-l-2 border-[#F2A65A] text-[#FBE0BC] leading-snug">
+            <div className="px-2 py-1 text-[9.5px] font-telemetry bg-[rgba(var(--hg-amber-rgb),0.12)] border-l-2 border-[var(--hg-amber)] text-[var(--hg-ivory)] leading-snug">
               Requis pour la mission : {missionBuildingDef.shortName} sur{' '}
               {(missionBuildingDef.allowedBiomes as string[])
                 .map((b) => BIOME_LABELS[b]?.name ?? b)
@@ -303,7 +330,7 @@ export function TileInspectorSheet() {
             {buildable.map((b) => {
               const unlocked = isBuildingUnlocked(sim.state, b.id);
               const check = sim.canBuildOnTile(tile.id, b.id);
-              const cost = getBuildingCost(sim.state, b);
+              const cost = getBuildingCost(sim.state, b, mods);
               const preview = sim.getPreviewDelta(tile.id, b.id);
               const isMissionPick = b.id === missionBuildingId;
 
@@ -314,41 +341,41 @@ export function TileInspectorSheet() {
                   onClick={() => build(tile.id, b.id)}
                   className={`snap-start shrink-0 w-[184px] [@media(orientation:landscape)_and_(min-width:640px)]:w-full lg:w-full text-left aero-card p-2 transition active:scale-[0.98] ${
                     isMissionPick
-                      ? 'border-[#F2A65A] shadow-[inset_0_1px_0_rgba(242,166,90,0.35)]'
+                      ? 'border-[var(--hg-amber)] shadow-[inset_0_1px_0_rgba(var(--hg-amber-rgb),0.35)]'
                       : check.ok
                         ? 'aero-card-amber'
                         : 'opacity-60'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-1.5">
-                    <span className="text-[10.5px] font-bold uppercase text-[#EAE4D3] leading-tight">
+                    <span className="text-[10.5px] font-bold uppercase text-[var(--hg-ivory)] leading-tight">
                       {b.shortName}
                     </span>
-                    <span className={`text-[10px] font-telemetry font-bold shrink-0 ${hud.credits >= cost.credits ? 'text-[#F2A65A]' : 'text-[#FF3B30]'}`}>
+                    <span className={`text-[10px] font-telemetry font-bold shrink-0 ${hud.credits >= cost.credits ? 'text-[var(--hg-amber)]' : 'text-[#FF3B30]'}`}>
                       {cost.credits}₡
                     </span>
                   </div>
                   {isMissionPick && (
-                    <span className="inline-block mt-0.5 text-[8px] font-telemetry font-bold uppercase px-1.5 py-0.5 bg-[#F2A65A]/22 border border-[#F2A65A]/60 text-[#F2A65A]">
+                    <span className="inline-block mt-0.5 text-[8px] font-telemetry font-bold uppercase px-1.5 py-0.5 bg-[rgba(var(--hg-amber-rgb),0.22)] border border-[rgba(var(--hg-amber-rgb),0.6)] text-[var(--hg-amber)]">
                       Mission
                     </span>
                   )}
 
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[9.5px] font-telemetry">
-                    <span className={preview.mw >= 0 ? 'text-[#2CE6FF]' : 'text-[#EAE4D3]/75'}>
+                    <span className={preview.mw >= 0 ? 'text-[#2CE6FF]' : 'text-[var(--hg-ivory)]/75'}>
                       {preview.mw >= 0 ? `+${preview.mw}` : preview.mw}MW
                     </span>
-                    <span className={preview.heat <= 0 ? 'text-[#9AD1E8]' : 'text-[#F2A65A]'}>
-                      {preview.heat > 0 ? `+${preview.heat}` : preview.heat}°K
+                    <span className={preview.heat <= 0 ? 'text-[#9AD1E8]' : 'text-[var(--hg-amber)]'}>
+                      {preview.heat > 0 ? `+${preview.heat}` : preview.heat}°C
                     </span>
                     <span className="text-[#34D399] leading-tight">{preview.prodText}</span>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5 mt-1 text-[9px] font-telemetry text-[#8C96A4]">
+                  <div className="flex flex-wrap gap-1.5 mt-1 text-[9px] font-telemetry text-[var(--hg-muted)]">
                     {Object.entries(cost.resources).map(([res, amt]) => {
                       const rId = res as ResourceId;
                       return (
-                        <span key={res} className={hud.resources[rId] >= (amt ?? 0) ? 'text-[#EAE4D3]/85' : 'text-[#FF3B30]'}>
+                        <span key={res} className={hud.resources[rId] >= (amt ?? 0) ? 'text-[var(--hg-ivory)]/85' : 'text-[#FF3B30]'}>
                           {amt} {ECONOMY_CONFIG.resources[rId].name} ({res})
                         </span>
                       );
@@ -361,7 +388,7 @@ export function TileInspectorSheet() {
                     </div>
                   )}
                   {unlocked && !check.ok && check.reason && (
-                    <div className="text-[9px] font-telemetry text-[#F2A65A] mt-0.5 leading-tight">{check.reason}</div>
+                    <div className="text-[9px] font-telemetry text-[var(--hg-amber)] mt-0.5 leading-tight">{check.reason}</div>
                   )}
                 </button>
               );

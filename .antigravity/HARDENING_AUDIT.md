@@ -30,7 +30,7 @@
 | BUG-26 | H4.3 | FIXED | `src/render/CameraRig.ts:54-62,143-147,183-186,254-325` | Vélocité flick par vrai `dt` clampé, flag `justPinched` (no jump/tap), `offsetRatioY`, `clearViewOffset()` | `tests/shader_safety.test.ts` + build |
 | BUG-27 | H5.1 | FIXED | `src/index.css:3-185`, `src/ui/TopTelemetryBar.tsx` | Variables `--hg-*` / `--hg-amber-rgb` / `--hg-ivory-rgb` dans tous les panneaux (4 thèmes actifs) | `tests/shader_safety.test.ts` + build |
 | BUG-28 | H5.1 | FIXED | `src/ui/TopTelemetryBar.tsx:30-75,113-186` | `useRollingTextRef` via `ref.current.textContent` (0 re-render React 60 Hz), KPI compacts, tactile `30–40×36px` | `tests/shader_safety.test.ts` + build |
-| BUG-29 | H5.2 | TODO | - | `useEffect` `[selectedTileId]` seul, thèmes CSS, `°C`, boutons `>= 40px`, prérequis `Extraction Profonde`, `offsetRatioY` | - |
-| BUG-30 | H5.2 | TODO | - | `createPortal` détail mission, multi-objectifs pilule, thèmes CSS, fermeture `>= 36px`, `mission_choice` | - |
+| BUG-29 | H5.2 | FIXED | `src/ui/TileInspectorSheet.tsx:63-81,132-242` | `useEffect` `[selectedTileId]` seul, thèmes `--hg-*`, `°C`, boutons `40×40px`, prérequis `Extr. Prof.`, événement `helios:sheet-expanded` | `tests/shader_safety.test.ts` + build |
+| BUG-30 | H5.2 | FIXED | `src/ui/TopContextSlot.tsx:76-87,108-181,196-398` | `createPortal(..., document.body)`, multi-objectifs pilule, `--hg-*`, boutons `>= 36px`, `uiTarget: 'mission_choice'` | `tests/shader_safety.test.ts` + build |
 | BUG-31 | H5.3 | TODO | - | Erreurs exactes `upgrade()`, resets complets, mode chaîne sans ouvrir fiche, `saveGameState` `setTheme`, `DysonModal` dépôt progressif | - |
 | BUG-32 | H6.1 | TODO | - | Version `4.0.0`, fond `index.html`, nettoyage `lucide-react` inutilisé, icônes PWA, audit complet zéro régression | - |
