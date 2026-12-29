@@ -31,6 +31,8 @@ describe('iOS Safari / Metal shader & PWA safety', () => {
       'src/render/AtmosphereMesh.ts',
       'src/render/PowerConduitSystem.ts',
       'src/render/DysonRingMesh.ts',
+      'src/render/EquatorialRingVFX.ts',
+      'src/render/EclipseVFX.ts',
     ];
     for (const f of files) {
       const code = fs.readFileSync(f, 'utf8');

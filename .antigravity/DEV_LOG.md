@@ -28,3 +28,5 @@
 - Passe 2 VALIDÉE : 6 moteurs headless + migration douce v4→v5 + 7/7 suites / 27/27 tests PASS + build 3,85 s.
 - Passe 3 VALIDÉE : `AnomalyMarkers`, `OrbitalTrafficSystem`, `EquatorialRingVFX`, `EclipseVFX`, aurores I.R.I.S. (`AtmosphereMesh`), gradateur éclipse (`SceneManager`), mode Orbite Libre (`CameraRig`). Tests 27/27 PASS.
 - Passe 4 VALIDÉE : signatures audio narratives dans `SoundEngine.ts` (I.R.I.S., sonar anomalie, carillon mission, grondement éclipse, 3 thèmes de fin). Tests 27/27 PASS.
+- Passe 5 VALIDÉE : `MissionTrackerHUD`, `TerminatorClock`, `CampaignJournalModal` (5 onglets), `AnomalyExpeditionModal`, `EndingCinematicModal`, `RadioComms` 4e voix I.R.I.S., mode Orbite Libre, 4 thèmes HUD CSS. Tests 27/27 PASS.
+- Passe 6 VALIDÉE : validation croisée complète des 44 missions / 12 anomalies / 10 reliques / 22 bâtiments / 54 techs, `EquatorialRingVFX` + `EclipseVFX` ajoutés aux garde-fous GLSL `highp`, `README.md` mis à jour sans spoiler.

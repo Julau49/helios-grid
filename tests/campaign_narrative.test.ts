@@ -45,6 +45,15 @@ describe('Campagne Le Protocole Silence (v3.0)', () => {
         if (c.unlockRelicId) expect(RELIC_MAP[c.unlockRelicId]).toBeDefined();
       }
     }
+    // Vérifier que chaque Acte révèle suffisamment d'anomalies pour satisfaire sa mission cible
+    for (const m of CAMPAIGN_MISSIONS) {
+      const revealedCount = ANOMALIES.filter((a) => a.actReveal <= m.act).length;
+      for (const o of m.objectives) {
+        if (o.kind === 'anomaly_resolved') {
+          expect(revealedCount, `anomalies disponibles pour ${m.id}`).toBeGreaterThanOrEqual(o.target);
+        }
+      }
+    }
   });
 
   it('gère les expéditions de drones sur anomalies, les choix et les reliques', () => {
