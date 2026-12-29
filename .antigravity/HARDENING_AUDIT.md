@@ -20,10 +20,10 @@
 | BUG-16 | H2.3 | ALREADY_FIXED + TESTED | `src/engine/simulation.ts` (v4) | Fin double prime Acte I, prêts hors-ligne exacts, `starterBuildings` par biome | `tests/hardening_v4.test.ts` (BUG-16) |
 | BUG-17 | H2.3 | ALREADY_FIXED + TESTED | `src/engine/simulation.ts` (v4) | Relais Laser maillage, prestige sans double init, upgrade sans réparation, demolish `upgradeCostMult`, `reqNoBlackout` | `tests/hardening_v4.test.ts` (BUG-17) |
 | BUG-18 | H3.1 | FIXED | `scripts/simulate_economy.ts`, `src/data/economy_config.json`, `buildings.json`, `docs/BALANCE_REPORT.md` | Simulation 100 % réelle jouant la campagne `BAL-01..03` (9/9 Dyson 5/5 en 5,41 h, 0/9 softlock, 22/22 bâtiments, 8/8 ressources, chaleur 35–81 %) | `SIM_RUNS=3 npx tsx scripts/simulate_economy.ts` (98,32 s) |
-| BUG-19 | H4.4 | TODO | - | `MeshBasicMaterial` accents/anim (blackout/brownout/dégâts) | - |
-| BUG-20 | H4.4 | TODO | - | `gridMat` fenêtres nuit uniquement, éteint en blackout | - |
-| BUG-21 | H4.4 | TODO | - | `aoMesh` & `levelRingMesh` (`724`) découplés de construction | - |
-| BUG-22 | H4.4 | TODO | - | `lvlHeight`/`elevY`, `tiltSun` base locale, `plumeMesh`, `spinDrum`, `.dispose()` | - |
+| BUG-19 | H4.4a | ALREADY_FIXED + TESTED | `src/render/BuildingFactory.ts` | `MeshBasicMaterial` accents/anim préservés en style céramique Diorama | `tests/hardening_v4.test.ts` (BUG-19) |
+| BUG-20 | H4.4a | ALREADY_FIXED + TESTED | `src/render/BuildingFactory.ts` | `gridMat` fenêtres miel/aqua nuit uniquement, éteint en blackout | `tests/hardening_v4.test.ts` + build 4,78 s |
+| BUG-21 | H4.4a | ALREADY_FIXED + TESTED | `src/render/BuildingFactory.ts` | `aoMesh` (ombre indigo douce) & `levelRingMesh` (`724`) découplés | `tests/hardening_v4.test.ts` (BUG-19) |
+| BUG-22 | H4.4a | ALREADY_FIXED + TESTED | `src/render/BuildingFactory.ts` | `lvlHeight`/`elevY`, `tiltSun` base locale, `plumeMesh` doux, `spinDrum`, `.dispose()` | `tests/shader_safety.test.ts` + build 4,78 s |
 | BUG-23 | H4.2 | FIXED | `src/render/AtmosphereMesh.ts` | Halo Rayleigh doux + `dt` exponentiel `AtmosphereMesh.update` préservé | `tests/shader_safety.test.ts` + build 4,65 s |
 | BUG-24 | H4.1/H4.2 | FIXED | `src/render/SceneManager.ts`, `PlanetMesh.ts` | Halo solaire OLED iOS sans HalfFloat + `vCenterNormal.y` polaire préservés en style Diorama | `tests/shader_safety.test.ts` PASS |
 | BUG-25 | H4.5 | TODO | - | Arcs laser antipodaux stables, conduits aqua-miel doux, `nodeMat` brownout, `.dispose()` | - |

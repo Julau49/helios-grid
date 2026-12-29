@@ -34,9 +34,10 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.14, size / 2, size / 2, size * 0.5);
-  grad.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
-  grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.34)');
-  grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+  // Ombre de contact indigo douce façon illustration peinte (zéro tâche noire)
+  grad.addColorStop(0, 'rgba(16, 36, 72, 0.42)');
+  grad.addColorStop(0.55, 'rgba(22, 48, 92, 0.20)');
+  grad.addColorStop(1, 'rgba(22, 48, 92, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
@@ -101,45 +102,45 @@ export class BuildingFactory {
     const steelMat = new THREE.MeshStandardMaterial({
       map: atlas.steel.albedo,
       normalMap: atlas.steel.normal,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: atlas.steel.roughness,
       metalnessMap: atlas.steel.metalness,
-      metalness: 0.84,
-      roughness: 0.44,
-      envMapIntensity: 1.45,
+      metalness: 0.12,
+      roughness: 0.65,
+      envMapIntensity: 0.95,
     });
 
     const titaniumMat = new THREE.MeshStandardMaterial({
       map: atlas.titanium.albedo,
       normalMap: atlas.titanium.normal,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: atlas.titanium.roughness,
-      metalness: 0.62,
-      roughness: 0.34,
-      envMapIntensity: 1.55,
+      metalness: 0.14,
+      roughness: 0.56,
+      envMapIntensity: 1.05,
     });
 
     this.gridMat = new THREE.MeshStandardMaterial({
       map: atlas.industrialGrid.albedo,
       normalMap: atlas.industrialGrid.normal,
-      normalScale: new THREE.Vector2(1.1, 1.1),
+      normalScale: new THREE.Vector2(0.5, 0.5),
       roughnessMap: atlas.industrialGrid.roughness,
       emissiveMap: atlas.industrialGrid.emissive,
-      emissive: new THREE.Color(0xffdfa8),
-      emissiveIntensity: 0.25,
-      metalness: 0.72,
-      roughness: 0.48,
-      envMapIntensity: 1.35,
+      emissive: new THREE.Color(0xffe1a8),
+      emissiveIntensity: 0.28,
+      metalness: 0.1,
+      roughness: 0.62,
+      envMapIntensity: 0.95,
     });
 
     const solarMat = new THREE.MeshStandardMaterial({
       map: atlas.solar.albedo,
       normalMap: atlas.solar.normal,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.5, 0.5),
       roughnessMap: atlas.solar.roughness,
-      metalness: 0.55,
-      roughness: 0.16,
-      envMapIntensity: 1.85,
+      metalness: 0.26,
+      roughness: 0.24,
+      envMapIntensity: 1.35,
     });
 
     this.materials.push(steelMat, titaniumMat, this.gridMat, solarMat);
@@ -159,14 +160,13 @@ export class BuildingFactory {
     this.aoMesh.frustumCulled = false;
     this.group.add(this.aoMesh);
 
-    // Panaches discrets de vapeur / énergie (~15 Hz, masqués si inactif ou blackout)
-    this.plumeGeo = new THREE.ConeGeometry(0.14, 0.72, 8, 1, true);
-    this.plumeGeo.translate(0, 0.36, 0);
+    // Panaches cotonneux blancs/pêche très doux (~15 Hz, masqués si inactif ou blackout)
+    this.plumeGeo = new THREE.ConeGeometry(0.14, 0.66, 8, 1, true);
+    this.plumeGeo.translate(0, 0.34, 0);
     this.plumeMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
+      color: 0xfbf7ee,
       transparent: true,
-      opacity: 0.14,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.26,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -376,7 +376,7 @@ export class BuildingFactory {
             _scale.set(lvlScale * 0.95, 1, lvlScale * 0.95);
             _mat4.compose(_pos, _quat, _scale);
             this.levelRingMesh.setMatrixAt(ringIdx, _mat4);
-            _color.setHex(lvl >= 3 ? 0x2ce6ff : 0xf2a65a);
+            _color.setHex(lvl >= 3 ? 0x6ce0ff : 0xf4be6b);
             this.levelRingMesh.setColorAt(ringIdx, _color);
             ringIdx++;
           }
@@ -385,7 +385,7 @@ export class BuildingFactory {
             _scale.set(lvlScale * 0.72, 1, lvlScale * 0.72);
             _mat4.compose(_pos, _quat, _scale);
             this.levelRingMesh.setMatrixAt(ringIdx, _mat4);
-            _color.setHex(0x34d399);
+            _color.setHex(0x67d8a8);
             this.levelRingMesh.setColorAt(ringIdx, _color);
             ringIdx++;
           }
@@ -534,7 +534,7 @@ export class BuildingFactory {
         }
         _mat4.compose(_pos, _quat, _scale);
         this.plumeMesh.setMatrixAt(i, _mat4);
-        _color.setHex(pt.isCool ? 0x38bdf8 : 0xff7b29).multiplyScalar(0.8);
+        _color.setHex(pt.isCool ? 0xd9f2ff : 0xffe3cc).multiplyScalar(0.92);
         this.plumeMesh.setColorAt(i, _color);
       }
       this.plumeMesh.instanceMatrix.needsUpdate = true;
