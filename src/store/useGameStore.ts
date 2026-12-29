@@ -39,7 +39,9 @@ export type ModalId =
   | 'doctrine'
   | 'dyson'
   | 'settings'
-  | 'journal';
+  | 'journal'
+  | 'help'
+  | 'log';
 
 export interface HudSnapshot {
   tick: number;
@@ -148,6 +150,7 @@ interface GameStore {
   setSfxVolume: (v: number) => void;
   selectTile: (tileId: number | null) => void;
   openModal: (m: ModalId) => void;
+  closeAllModals: () => void;
   setBadges: (badges: ProjectedBadge[]) => void;
   setCallouts: (callouts: FloatingCallout[]) => void;
   dismissOfflineReport: () => void;
@@ -519,7 +522,19 @@ export const useGameStore = create<GameStore>()(
     },
     openModal: (m) => {
       soundEngine.playClick();
-      set({ activeModal: get().activeModal === m ? null : m });
+      const next = get().activeModal === m ? null : m;
+      set({
+        activeModal: next,
+        missionDetailOpen: false,
+        activeAnomalyId: null,
+      });
+    },
+    closeAllModals: () => {
+      set({
+        activeModal: null,
+        missionDetailOpen: false,
+        activeAnomalyId: null,
+      });
     },
     setBadges: (badges) => set({ badges }),
     setCallouts: (callouts) => set({ callouts }),
