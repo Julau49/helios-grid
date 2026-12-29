@@ -50,25 +50,25 @@ export class ConstructionVFX {
     g.quaternion.setFromUnitVectors(_up, _n);
 
     const holoMat = new THREE.MeshBasicMaterial({
-      color: 0x00e5ff,
+      color: 0xaee8fa,
       wireframe: true,
       transparent: true,
-      opacity: 0.75,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.56,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     const beamMat = new THREE.MeshBasicMaterial({
-      color: 0x00e5ff,
+      color: 0xf9dc9e,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.42,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x00ff9d,
+      color: 0x78e0af,
       transparent: true,
-      opacity: 0.85,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.72,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
 
@@ -93,15 +93,15 @@ export class ConstructionVFX {
       const rMat = fx.ring.material as THREE.MeshBasicMaterial;
 
       fx.holo.rotation.y += dt * 1.6;
-      hMat.opacity = (1 - p) * 0.75;
-      bMat.opacity = p < 0.75 ? 0.65 * (1 - p * 0.4) : 0.65 * ((1 - p) / 0.25);
+      hMat.opacity = (1 - p) * 0.56;
+      bMat.opacity = p < 0.75 ? 0.42 * (1 - p * 0.4) : 0.42 * ((1 - p) / 0.25);
       fx.beam.scale.set(1 - p * 0.5, 1, 1 - p * 0.5);
 
       const ringExpand = 1 + p * 1.4;
       fx.ring.scale.set(ringExpand, ringExpand, 1);
-      rMat.opacity = p > 0.65 ? ((1 - p) / 0.35) * 0.95 : 0.35 + p * 0.6;
+      rMat.opacity = p > 0.65 ? ((1 - p) / 0.35) * 0.72 : 0.30 + p * 0.42;
       if (p > 0.6) {
-        rMat.color.setHex(0x00ff9d);
+        rMat.color.setHex(0x78e0af);
       }
 
       if (p >= 1) {

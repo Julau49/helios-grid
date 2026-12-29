@@ -62,9 +62,9 @@ export class OrbitalEffects {
   private pulseElapsed = 0;
   private pulseOriginNorm = new THREE.Vector3(0, 1, 0);
 
-  // Pool de particules industrielles (vapeur cryo / chaleur fonderie)
+  // Pool de particules industrielles rondes (vapeur cryo / chaleur douce)
   private particleMesh: THREE.InstancedMesh;
-  private particleGeo: THREE.OctahedronGeometry;
+  private particleGeo: THREE.SphereGeometry;
   private particleMat: THREE.MeshBasicMaterial;
   private partLife = new Float32Array(MAX_PARTICLES);
   private partSpeed = new Float32Array(MAX_PARTICLES);
@@ -86,11 +86,11 @@ export class OrbitalEffects {
     const plumeGeo = new THREE.ConeGeometry(0.08, 0.56, 6, 1, true);
     plumeGeo.rotateX(Math.PI);
     plumeGeo.translate(0, -0.36, 0);
-    const hullMat = new THREE.MeshBasicMaterial({ color: 0xeae4d3 });
+    const hullMat = new THREE.MeshBasicMaterial({ color: 0xf6efe2 });
     const plumeMat = new THREE.MeshBasicMaterial({
-      color: 0xf2a65a,
+      color: 0xf8c97e,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.62,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -123,10 +123,10 @@ export class OrbitalEffects {
     const ringGeo = new THREE.TorusGeometry(1, 0.05, 8, 64);
     ringGeo.rotateX(Math.PI * 0.5);
     this.pulseMat = new THREE.MeshBasicMaterial({
-      color: 0x2ce6ff,
+      color: 0x62dcff,
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     this.geos.push(ringGeo);
@@ -135,13 +135,13 @@ export class OrbitalEffects {
     this.pulseRing.visible = false;
     this.group.add(this.pulseRing);
 
-    // Particules industrielles (vapeur cryo / chaleur ambrée)
-    this.particleGeo = new THREE.OctahedronGeometry(0.036, 0);
+    // Particules industrielles rondes et douces (zéro OctahedronGeometry anguleux)
+    this.particleGeo = new THREE.SphereGeometry(0.036, 7, 5);
     this.particleMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.42,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     this.particleMesh = new THREE.InstancedMesh(this.particleGeo, this.particleMat, MAX_PARTICLES);
@@ -262,7 +262,7 @@ export class OrbitalEffects {
       this.pulseRing.position.copy(this.pulseOriginNorm).multiplyScalar(heightOffset);
       this.pulseRing.quaternion.setFromUnitVectors(_up, this.pulseOriginNorm);
       this.pulseRing.scale.set(ringRadius, ringRadius, ringRadius);
-      this.pulseMat.opacity = Math.sin(p * Math.PI) * 0.85;
+      this.pulseMat.opacity = Math.sin(p * Math.PI) * 0.64;
 
       if (p >= 1) {
         this.pulseActive = false;
@@ -296,7 +296,7 @@ export class OrbitalEffects {
         _mat.compose(_pos, _quat, _scale);
         this.particleMesh.setMatrixAt(i, _mat);
 
-        _col.setHex(src.isCool ? 0x9ad1e8 : 0xf2a65a).multiplyScalar(1 - life * 0.65);
+        _col.setHex(src.isCool ? 0xb4e6fb : 0xfad2a6).multiplyScalar(1 - life * 0.45);
         this.particleMesh.setColorAt(i, _col);
       }
       this.particleMesh.instanceMatrix.needsUpdate = true;

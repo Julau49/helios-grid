@@ -32,8 +32,8 @@ export class WeatherVFX {
   private waves: ShockwaveFX[] = [];
   private tiles: TileData[];
   private planetRadius: number;
-  private meteorGeo: THREE.DodecahedronGeometry;
-  private meteorMat: THREE.MeshStandardMaterial;
+  private meteorGeo: THREE.SphereGeometry;
+  private meteorMat: THREE.MeshBasicMaterial;
   private waveGeo: THREE.RingGeometry;
   private onImpactCb?: (shake: number) => void;
 
@@ -43,12 +43,9 @@ export class WeatherVFX {
     this.onImpactCb = onImpact;
     this.group = new THREE.Group();
 
-    this.meteorGeo = new THREE.DodecahedronGeometry(0.14, 0);
-    this.meteorMat = new THREE.MeshStandardMaterial({
-      color: 0x3b2c25,
-      emissive: new THREE.Color(0xff4d00),
-      emissiveIntensity: 1.65,
-      roughness: 0.72,
+    this.meteorGeo = new THREE.SphereGeometry(0.125, 10, 8);
+    this.meteorMat = new THREE.MeshBasicMaterial({
+      color: 0xf49b72,
     });
     this.waveGeo = new THREE.RingGeometry(0.12, 0.24, 24);
     this.waveGeo.rotateX(-Math.PI * 0.5);
@@ -77,10 +74,10 @@ export class WeatherVFX {
       const mid = start.clone().lerp(target, 0.55);
       const lGeo = new THREE.BufferGeometry().setFromPoints([defenderPos, mid]);
       const lMat = new THREE.LineBasicMaterial({
-        color: 0x00ff9d,
+        color: 0x7ce8ff,
         transparent: true,
-        opacity: 1,
-        blending: THREE.AdditiveBlending,
+        opacity: 0.88,
+        blending: THREE.NormalBlending,
       });
       laserLine = new THREE.Line(lGeo, lMat);
       laserLine.visible = false;
@@ -105,7 +102,7 @@ export class WeatherVFX {
       transparent: true,
       opacity: 0.9,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     const mesh = new THREE.Mesh(this.waveGeo, mat);
@@ -128,14 +125,14 @@ export class WeatherVFX {
       if (m.intercepted && m.laserLine && p >= 0.55 && !m.laserLine.visible) {
         m.laserLine.visible = true;
         _tmpPos.copy(m.mesh.position);
-        this.spawnShockwave(_tmpPos, 0x00ff9d);
+        this.spawnShockwave(_tmpPos, 0x7ce0b0);
         this.group.remove(m.mesh);
         m.elapsed = m.duration - 0.16;
       }
 
       if (p >= 1) {
         if (!m.intercepted) {
-          this.spawnShockwave(m.target, 0xff1e42);
+          this.spawnShockwave(m.target, 0xf47a74);
           this.onImpactCb?.(0.24);
           this.group.remove(m.mesh);
         }
