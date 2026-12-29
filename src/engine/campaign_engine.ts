@@ -86,6 +86,7 @@ export function initCampaignState(state: GameState): void {
       actBannerShown: 1,
       nightCheckStarted: false,
       completedAll: false,
+      climaxTriggeredIds: [],
     };
   }
   if (!state.relicsUnlocked) state.relicsUnlocked = [];
@@ -191,9 +192,15 @@ export interface CampaignStepOutput {
   newAct?: 2 | 3 | 4 | 5;
   needsChoice?: boolean;
   startEclipse?: boolean;
+  climaxEventTriggered?: string;
   triggerIrisAurora?: boolean;
   revealedAnomalies: string[];
 }
+
+const CLIMAX_MISSION_EVENTS: Record<string, { id: string; type: GameState['activeEvents'][number]['type']; duration: number; severity: number }> = {
+  m_2_09: { id: 'solar_storm_class_x', type: 'solar_storm', duration: 90, severity: 0.85 },
+  m_3_09: { id: 'meteor_shower', type: 'meteor_shower', duration: 70, severity: 0.75 },
+};
 
 export function stepCampaign(state: GameState, power: PowerGridSnapshot): CampaignStepOutput {
   const out: CampaignStepOutput = { revealedAnomalies: [] };
@@ -202,6 +209,29 @@ export function stepCampaign(state: GameState, power: PowerGridSnapshot): Campai
 
   const mission = getActiveMission(state);
   if (!mission) return out;
+
+  // BAL-01 : Verrou strict 1 Ère = 1 Acte (aucune mission d'Acte N+1 ne peut se valider avant l'Ère N+1)
+  if (mission.act > state.era) {
+    return out;
+  }
+
+  // BAL-02 : Déclencher le véritable événement dynamique à l'entrée des missions climax (AC-II.09, AC-III.09)
+  const climaxEv = CLIMAX_MISSION_EVENTS[mission.id];
+  if (climaxEv) {
+    if (!c.climaxTriggeredIds) c.climaxTriggeredIds = [];
+    if (!c.climaxTriggeredIds.includes(mission.id)) {
+      c.climaxTriggeredIds.push(mission.id);
+      if (!state.activeEvents.some((e) => e.id === climaxEv.id)) {
+        state.activeEvents.push({
+          id: climaxEv.id,
+          type: climaxEv.type,
+          remainingTicks: climaxEv.duration,
+          severity: climaxEv.severity,
+        });
+      }
+      out.climaxEventTriggered = climaxEv.id;
+    }
+  }
 
   // Déclencher l'éclipse automatiquement à l'ouverture de AC-IV.07 (durée depuis economy_config.json = 90s)
   if (mission.triggerEclipse && (state.eclipseRemainingTicks ?? 0) <= 0 && (state.eclipseSurvivedCount ?? 0) === 0) {

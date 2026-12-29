@@ -99,6 +99,7 @@ export interface CampaignState {
   nightCheckStarted: boolean;
   completedAll: boolean;
   chosenEnding?: EndingId;
+  climaxTriggeredIds?: string[];
 }
 
 export interface MasteryChallengeDef {

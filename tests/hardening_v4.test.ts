@@ -476,6 +476,7 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     expect(evaluateObjective(sim.state, sim.lastPower, objNight).done).toBe(true);
 
     // Éclipse durée alignée sur economy_config.json (90s)
+    sim.state.era = 4;
     sim.state.campaign!.activeMissionId = 'm_4_07';
     sim.state.eclipseRemainingTicks = 0;
     sim.state.eclipseSurvivedCount = 0;
@@ -484,6 +485,7 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     expect(sim.state.eclipseRemainingTicks).toBe(90);
 
     // targetAnomalyId doit être résolue pour clore m_1_09
+    sim.state.era = 1;
     sim.state.campaign!.activeMissionId = 'm_1_09';
     sim.state.anomaliesResolvedCount = 1;
     sim.state.anomalies!['anom_h01'].status = 'discovered';

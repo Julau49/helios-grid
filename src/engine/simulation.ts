@@ -890,10 +890,22 @@ function createNewGameState(
   return state;
 }
 
+const ERA_REQUIRED_CLIMAX: Record<number, string> = {
+  2: 'm_1_10',
+  3: 'm_2_09',
+  4: 'm_3_09',
+  5: 'm_4_08',
+};
+
 function checkEraTransitions(state: GameState, power: PowerGridSnapshot): void {
   if (state.era >= 5) return;
   const nextDef = ECONOMY_CONFIG.eras[state.era];
   if (!nextDef) return;
+  // BAL-01 : Verrou strict anti-skip 1 Ère = 1 Acte (interdit tout saut Ère 2 → Ère 4)
+  const requiredClimax = ERA_REQUIRED_CLIMAX[nextDef.era];
+  if (requiredClimax && state.campaign && !state.campaign.completedMissionIds.includes(requiredClimax)) {
+    return;
+  }
   if (nextDef.reqProdMW && power.totalProductionMW < nextDef.reqProdMW) return;
   if (nextDef.reqCyclesSurvived && state.cycle < nextDef.reqCyclesSurvived) return;
   if (nextDef.reqNoBlackout && state.stats.blackoutsCount > 0) return;

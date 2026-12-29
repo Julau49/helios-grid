@@ -130,6 +130,7 @@ describe('Campagne Le Protocole Silence (v3.0)', () => {
 
   it('gère les 3 fins (dont la fin secrète Équation Libre) et les échos de prestige', () => {
     const sim = new HeliosSimulation(undefined, 5150);
+    sim.state.era = 5;
     sim.state.campaign!.activeMissionId = 'm_5_08';
     sim.state.dysonStage = 5;
     expect(canUnlockEndingC(sim.state)).toBe(false);
