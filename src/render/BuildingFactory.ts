@@ -70,6 +70,11 @@ export class BuildingFactory {
   private plumeGeo: THREE.ConeGeometry;
   private plumeMat: THREE.MeshBasicMaterial;
   private plumeTiles: Array<{ tileId: number; isCool: boolean }> = [];
+  private levelRingMesh: THREE.InstancedMesh;
+  private levelRingGeo: THREE.TorusGeometry;
+  private levelRingMat: THREE.MeshBasicMaterial;
+  private gridEff = 1;
+  private inBlackout = false;
   private staticDirty = true;
   private colorUpdateAccum = 0;
 
@@ -156,6 +161,21 @@ export class BuildingFactory {
     this.plumeMesh.count = 0;
     this.plumeMesh.frustumCulled = false;
     this.group.add(this.plumeMesh);
+
+    // Colliers hexagonaux lumineux rendant visibles les améliorations Niveau 2 & Niveau 3
+    this.levelRingGeo = new THREE.TorusGeometry(0.45, 0.017, 6, 6);
+    this.levelRingGeo.rotateX(Math.PI * 0.5);
+    this.levelRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.levelRingMesh = new THREE.InstancedMesh(this.levelRingGeo, this.levelRingMat, 362);
+    this.levelRingMesh.count = 0;
+    this.levelRingMesh.frustumCulled = false;
+    this.group.add(this.levelRingMesh);
 
     const allSpecs: Record<string, BuildingGeometrySpec> = {
       ...buildEnergyModels(),
@@ -269,12 +289,22 @@ export class BuildingFactory {
     this.staticDirty = true;
   }
 
+  public setGridHealth(globalEfficiency: number, inBlackout: boolean): void {
+    this.gridEff = globalEfficiency;
+    this.inBlackout = inBlackout;
+  }
+
   public update(timeSec: number, sunDir: [number, number, number]): void {
     _sunVec.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
     let aoIdx = 0;
+    let ringIdx = 0;
     let anyBuildingUp = false;
+    const isBrownout = this.inBlackout || this.gridEff < 0.82;
+    const flickerWave = isBrownout
+      ? 0.25 + 0.75 * Math.abs(Math.sin(timeSec * (this.inBlackout ? 18 : 11)) * Math.cos(timeSec * 5.7))
+      : 1;
     this.colorUpdateAccum += 1;
-    const refreshColors = this.staticDirty || this.colorUpdateAccum >= 6; // ~10 Hz au lieu de 60 Hz
+    const refreshColors = this.staticDirty || isBrownout || this.colorUpdateAccum >= 6; // ~10 Hz nominal, live si brownout
     if (refreshColors) this.colorUpdateAccum = 0;
 
     for (const [typeId, bucket] of this.buckets) {
@@ -297,12 +327,14 @@ export class BuildingFactory {
 
         const r = this.planetRadius + tile.altitude - 0.018;
         _normal.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
-        const lvlScale = 0.94 + (bucket.levels[i] - 1) * 0.14;
+        const lvl = bucket.levels[i];
+        const lvlScale = 0.94 + (lvl - 1) * 0.16;
+        const lvlHeight = lvlScale * (1 + (lvl - 1) * 0.08);
 
         if (bucketStaticChanged) {
           _pos.copy(_normal).multiplyScalar(r);
           _quat.setFromUnitVectors(_up, _normal);
-          _scale.set(lvlScale, lvlScale * bp, lvlScale);
+          _scale.set(lvlScale, lvlHeight * bp, lvlScale);
           _mat4.compose(_pos, _quat, _scale);
           bucket.staticMesh.setMatrixAt(i, _mat4);
           if (bucket.titaniumMesh) bucket.titaniumMesh.setMatrixAt(i, _mat4);
@@ -314,6 +346,26 @@ export class BuildingFactory {
             _mat4.compose(_pos, _quat, _scale);
             this.aoMesh.setMatrixAt(aoIdx++, _mat4);
           }
+
+          // Anneau de grade lumineux visible pour les structures NV.2 et NV.3
+          if (lvl >= 2 && ringIdx < 362) {
+            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.09);
+            _scale.set(lvlScale * 0.95, 1, lvlScale * 0.95);
+            _mat4.compose(_pos, _quat, _scale);
+            this.levelRingMesh.setMatrixAt(ringIdx, _mat4);
+            _color.setHex(lvl >= 3 ? 0x2ce6ff : 0xf2a65a);
+            this.levelRingMesh.setColorAt(ringIdx, _color);
+            ringIdx++;
+          }
+          if (lvl >= 3 && ringIdx < 362) {
+            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.24);
+            _scale.set(lvlScale * 0.72, 1, lvlScale * 0.72);
+            _mat4.compose(_pos, _quat, _scale);
+            this.levelRingMesh.setMatrixAt(ringIdx, _mat4);
+            _color.setHex(0x34d399);
+            this.levelRingMesh.setColorAt(ringIdx, _color);
+            ringIdx++;
+          }
         }
 
         const sunDot = _normal.dot(_sunVec);
@@ -322,10 +374,11 @@ export class BuildingFactory {
 
         if (bucket.accentMesh && refreshColors) {
           const integrity = bucket.integrities[i];
-          const glowBoost = (0.42 + nightFactor * 0.95) * (0.28 + eff * 0.78);
-          if (eff <= 0.001) {
-            // Bâtiment en veille ou sans courant : extinction franche immédiatement lisible
-            _color.setHex(0x3a181e).multiplyScalar(0.55);
+          const glowBoost = (0.42 + nightFactor * 0.95) * (0.28 + eff * 0.78) * flickerWave;
+          if (eff <= 0.001 || this.inBlackout) {
+            _color.setHex(0xff3b30).multiplyScalar(0.25 + 0.35 * flickerWave);
+          } else if (isBrownout) {
+            _color.setHex(0xf2a65a).multiplyScalar(glowBoost * 1.1);
           } else if (integrity < 45) {
             _color.setHex(0xff1e42).multiplyScalar(0.85 + 0.35 * Math.sin(timeSec * 8.5 + tid));
           } else {
@@ -390,6 +443,9 @@ export class BuildingFactory {
     if (this.staticDirty || anyBuildingUp) {
       this.aoMesh.count = aoIdx;
       this.aoMesh.instanceMatrix.needsUpdate = true;
+      this.levelRingMesh.count = ringIdx;
+      this.levelRingMesh.instanceMatrix.needsUpdate = true;
+      if (this.levelRingMesh.instanceColor) this.levelRingMesh.instanceColor.needsUpdate = true;
       this.staticDirty = anyBuildingUp;
     }
 
@@ -424,6 +480,8 @@ export class BuildingFactory {
     this.aoMat.dispose();
     this.plumeGeo.dispose();
     this.plumeMat.dispose();
+    this.levelRingGeo.dispose();
+    this.levelRingMat.dispose();
     for (const m of this.materials) m.dispose();
   }
 }

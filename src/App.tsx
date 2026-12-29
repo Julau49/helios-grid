@@ -14,6 +14,7 @@ import { computeDiegeticBadges } from './render/DiegeticBadges';
 import { DroneSwarmSystem } from './render/DroneSwarmSystem';
 import { DysonRingMesh } from './render/DysonRingMesh';
 import { HQCoreMesh } from './render/HQCoreMesh';
+import { OrbitalEffects } from './render/OrbitalEffects';
 import { PlanetMesh } from './render/PlanetMesh';
 import { PowerConduitSystem } from './render/PowerConduitSystem';
 import { SceneManager } from './render/SceneManager';
@@ -70,6 +71,28 @@ function DiegeticBadgeOverlay() {
   );
 }
 
+function FloatingCalloutsOverlay() {
+  const callouts = useGameStore((s) => s.callouts);
+  if (callouts.length === 0) return null;
+  return (
+    <div className="fixed inset-0 z-10 pointer-events-none overflow-hidden">
+      {callouts.map((c) => (
+        <div
+          key={c.id}
+          style={{
+            transform: `translate(${c.x}px, ${c.y}px) translate(-50%, -100%)`,
+            opacity: c.opacity,
+            color: c.color,
+          }}
+          className="absolute top-0 left-0 text-[11px] font-telemetry font-bold drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"
+        >
+          {c.label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeModal = useGameStore((s) => s.activeModal);
@@ -95,6 +118,7 @@ export function App() {
       cameraRig.triggerShake(0.18);
       soundEngine.playSuccess();
     });
+    let orbitalFx = new OrbitalEffects(store.sim.tiles, planetRadius);
     let weatherVfx = new WeatherVFX(store.sim.tiles, planetRadius, (shake) => {
       cameraRig.triggerShake(shake);
     });
@@ -108,6 +132,7 @@ export function App() {
       sceneMgr.planetGroup.add(buildingFactory.group);
       sceneMgr.planetGroup.add(constructionVfx.group);
       sceneMgr.planetGroup.add(conduitSystem.group);
+      sceneMgr.planetGroup.add(orbitalFx.group);
       sceneMgr.planetGroup.add(drones.mesh);
       sceneMgr.planetGroup.add(dysonRing.group);
       sceneMgr.planetGroup.add(weatherVfx.group);
@@ -128,9 +153,9 @@ export function App() {
     mountPlanetAssets();
     biomeProps.syncBuildings(store.sim.state.buildings, store.sim.state.hqTileId);
     buildingFactory.syncBuildings(store.sim.state.buildings);
+    orbitalFx.syncPlumes(store.sim.state.buildings);
     conduitSystem.syncLinks(store.sim.lastPower.activeLinks);
     dysonRing.setStage(store.sim.state.dysonStage);
-    // Sur l'écran titre live, cadrer bas sur le terminateur crépusculaire
     cameraRig.setTitleDrift(store.titleVisible, store.sim.state.sunAngle);
 
     // Enregistrer les callbacks d'interaction UI -> 3D
@@ -140,12 +165,14 @@ export function App() {
         const curSim = useGameStore.getState().sim;
         biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
         buildingFactory.syncBuildings(curSim.state.buildings);
+        orbitalFx.syncPlumes(curSim.state.buildings);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
       },
       onWorldDirty: () => {
         const curSim = useGameStore.getState().sim;
         biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
         buildingFactory.syncBuildings(curSim.state.buildings);
+        orbitalFx.syncPlumes(curSim.state.buildings);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
       },
       onFocusTile: (tileId) => {
@@ -157,6 +184,17 @@ export function App() {
         cameraRig.setTitleDrift(false);
         cameraRig.focusTile(curSim.getHQTileId(), 11.4, 1.1);
         hqCore.triggerLanding();
+      },
+      onCargoLaunch: (label, color) => {
+        const curSim = useGameStore.getState().sim;
+        const elev = Object.values(curSim.state.buildings).find((b) => b.typeId === 'space_elevator' && b.enabled);
+        const pad = Object.values(curSim.state.buildings).find((b) => b.typeId === 'launch_pad' && b.enabled);
+        const launchTile = elev?.tileId ?? pad?.tileId ?? curSim.getHQTileId();
+        orbitalFx.triggerCargoLaunch(launchTile, label, Boolean(elev), color);
+      },
+      onTechPulse: () => {
+        const curSim = useGameStore.getState().sim;
+        orbitalFx.triggerTechPulse(curSim.getHQTileId());
       },
       onDysonStageUp: () => {
         const st = useGameStore.getState().sim.state.dysonStage;
@@ -172,6 +210,7 @@ export function App() {
         conduitSystem.dispose();
         weatherVfx.dispose();
         hqCore.dispose();
+        orbitalFx.dispose();
 
         planetMesh = new PlanetMesh(curSim.tiles, planetRadius);
         biomeProps = new BiomePropsMesh(curSim.tiles, planetRadius);
@@ -182,6 +221,7 @@ export function App() {
           cameraRig.triggerShake(0.18);
           soundEngine.playSuccess();
         });
+        orbitalFx = new OrbitalEffects(curSim.tiles, planetRadius);
         weatherVfx = new WeatherVFX(curSim.tiles, planetRadius, (shake) => cameraRig.triggerShake(shake));
         cameraRig.setTiles(curSim.tiles);
         dysonRing.setStage(curSim.state.dysonStage);
@@ -189,6 +229,7 @@ export function App() {
         mountPlanetAssets();
         biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
         buildingFactory.syncBuildings(curSim.state.buildings);
+        orbitalFx.syncPlumes(curSim.state.buildings);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
       },
     });
@@ -340,6 +381,7 @@ export function App() {
         if (ticksThisFrame > 0) {
           biomeProps.syncBuildings(sim.state.buildings, sim.state.hqTileId);
           buildingFactory.syncBuildings(sim.state.buildings);
+          orbitalFx.syncPlumes(sim.state.buildings);
           conduitSystem.syncLinks(sim.lastPower.activeLinks);
           dysonRing.setStage(sim.state.dysonStage);
 
@@ -369,9 +411,15 @@ export function App() {
       hqCore.setEmergency(hqEmergency);
       hqCore.update(dt, totalTime);
       atmosphere.update(sunDir, totalTime, sim.lastEvents.auroraActive, sim.lastEvents.isStormActive);
+      const brownoutLevel =
+        sim.lastPower.blackoutRemainingSec > 0
+          ? 1
+          : Math.max(0, Math.min(1, (0.85 - sim.lastPower.globalEfficiency) / 0.45));
+      buildingFactory.setGridHealth(sim.lastPower.globalEfficiency, sim.lastPower.blackoutRemainingSec > 0);
       buildingFactory.update(totalTime, sunDir);
       constructionVfx.update(dt);
-      conduitSystem.update(totalTime);
+      conduitSystem.update(totalTime, brownoutLevel);
+      orbitalFx.update(dt, totalTime);
       drones.update(totalTime);
       dysonRing.update(dt, totalTime);
       weatherVfx.update(dt);
@@ -411,6 +459,7 @@ export function App() {
             canvas.clientHeight
           );
           cur.setBadges(badges);
+          cur.setCallouts(orbitalFx.projectCallouts(sceneMgr.camera, canvas.clientWidth, canvas.clientHeight));
         }
       }
     };
@@ -436,6 +485,7 @@ export function App() {
       drones.dispose();
       dysonRing.dispose();
       hqCore.dispose();
+      orbitalFx.dispose();
       weatherVfx.dispose();
       sceneMgr.dispose();
     };
@@ -452,6 +502,7 @@ export function App() {
       <div className="fixed inset-0 z-[5] grain-overlay" />
 
       <DiegeticBadgeOverlay />
+      <FloatingCalloutsOverlay />
 
       {/* Bande opaque solide sous la barre de statut iOS (zéro flou PWA standalone) */}
       <div

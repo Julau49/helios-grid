@@ -24,6 +24,7 @@ import type {
   TileData,
 } from '../engine/types';
 import type { ProjectedBadge } from '../render/DiegeticBadges';
+import type { FloatingCallout } from '../render/OrbitalEffects';
 import type { RenderQuality } from '../render/SceneManager';
 
 export type ModalId =
@@ -87,6 +88,7 @@ interface GameStore {
   selectedTileId: number | null;
   activeModal: ModalId;
   badges: ProjectedBadge[];
+  callouts: FloatingCallout[];
   offlineReport: OfflineReport | null;
   toast: { message: string; kind: 'info' | 'success' | 'error'; id: number } | null;
   activeRadio: ActiveRadioMessage | null;
@@ -98,6 +100,8 @@ interface GameStore {
   onDysonStageUp?: () => void;
   onPlanetReset?: () => void;
   onLandingTrigger?: () => void;
+  onCargoLaunch?: (label: string, color?: string) => void;
+  onTechPulse?: () => void;
 
   setCallbacks: (cbs: {
     onBuildTrigger?: (tileId: number) => void;
@@ -106,6 +110,8 @@ interface GameStore {
     onDysonStageUp?: () => void;
     onPlanetReset?: () => void;
     onLandingTrigger?: () => void;
+    onCargoLaunch?: (label: string, color?: string) => void;
+    onTechPulse?: () => void;
   }) => void;
   startNewColony: () => void;
   resumeColony: () => void;
@@ -117,6 +123,7 @@ interface GameStore {
   selectTile: (tileId: number | null) => void;
   openModal: (m: ModalId) => void;
   setBadges: (badges: ProjectedBadge[]) => void;
+  setCallouts: (callouts: FloatingCallout[]) => void;
   dismissOfflineReport: () => void;
   showToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
   triggerRadio: (trigger: string, opts?: { tileId?: number; logText?: string }) => void;
@@ -265,6 +272,7 @@ export const useGameStore = create<GameStore>()(
     selectedTileId: null,
     activeModal: null,
     badges: [],
+    callouts: [],
     offlineReport: init.offlineReport,
     toast: null,
     activeRadio: null,
@@ -336,6 +344,7 @@ export const useGameStore = create<GameStore>()(
       set({ activeModal: get().activeModal === m ? null : m });
     },
     setBadges: (badges) => set({ badges }),
+    setCallouts: (callouts) => set({ callouts }),
     dismissOfflineReport: () => set({ offlineReport: null }),
     showToast: (message, kind = 'info') => {
       const id = toastSeq++;
@@ -423,9 +432,10 @@ export const useGameStore = create<GameStore>()(
       get().refreshSnapshot();
     },
     unlockTech: (techId) => {
-      const { sim, refreshSnapshot, showToast, triggerRadio } = get();
+      const { sim, refreshSnapshot, showToast, triggerRadio, onTechPulse } = get();
       if (sim.unlockTechnology(techId)) {
         soundEngine.playSuccess();
+        onTechPulse?.();
         showToast('Technologie débloquée', 'success');
         const count = sim.state.unlockedTechs.length;
         if (count === 1) triggerRadio('tech_first');
@@ -455,6 +465,7 @@ export const useGameStore = create<GameStore>()(
       const res = sim.sell(r, qty);
       if (res.ok) {
         soundEngine.playSuccess();
+        get().onCargoLaunch?.(`+${Math.round(res.netCredits).toLocaleString('fr-FR')} ₡`, '#F2A65A');
         showToast(`Vendu : +${Math.round(res.netCredits)} ₡`, 'success');
         if (res.netCredits >= 2500) triggerRadio('big_sale');
         else if (aboveAvg && res.netCredits >= 120) triggerRadio('first_profitable_sale');
@@ -494,9 +505,13 @@ export const useGameStore = create<GameStore>()(
       }
     },
     deliverContract: (id) => {
-      const { sim, refreshSnapshot, showToast, triggerRadio } = get();
+      const { sim, refreshSnapshot, showToast, triggerRadio, onCargoLaunch } = get();
+      const target = sim.state.activeContracts.find((c) => c.id === id);
       if (sim.deliverOffer(id)) {
         soundEngine.playSuccess();
+        if (target) {
+          onCargoLaunch?.(`+${Math.round(target.rewardCredits).toLocaleString('fr-FR')} ₡`, '#34D399');
+        }
         showToast('Livraison confirmée ! Prime créditée.', 'success');
         if (sim.state.contractStreak >= 3) triggerRadio('contract_streak');
         else triggerRadio('contract_completed');

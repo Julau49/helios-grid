@@ -34,6 +34,7 @@ export class PowerConduitSystem {
       depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
+        uBrownout: { value: 0 },
       },
       vertexShader: `
         precision highp float;
@@ -52,6 +53,7 @@ export class PowerConduitSystem {
       fragmentShader: `
         precision highp float;
         uniform float uTime;
+        uniform float uBrownout;
         varying vec2 vUv;
         varying float vFlowKind;
         varying float vLoad;
@@ -74,8 +76,16 @@ export class PowerConduitSystem {
             col = vec3(0.0, 1.45, 1.05); // Relais Laser : Cyan-Émeraude
           }
 
-          float alpha = 0.20 + packet * 0.62;
-          gl_FragColor = vec4(clamp(col * (0.28 + packet * 0.95), vec3(0.0), vec3(2.0)), clamp(alpha, 0.0, 0.95));
+          // Vacillement physique et glissement vers l'ambre/rouge en brownout
+          float flicker = 1.0;
+          if (uBrownout > 0.01) {
+            float wave = abs(sin(uTime * 19.0 + vUv.x * 11.0) * cos(uTime * 7.3));
+            flicker = mix(1.0, 0.22 + 0.78 * wave, uBrownout);
+            col = mix(col, vec3(1.25, 0.28, 0.12), uBrownout * 0.72);
+          }
+
+          float alpha = (0.20 + packet * 0.62) * flicker;
+          gl_FragColor = vec4(clamp(col * (0.28 + packet * 0.95) * flicker, vec3(0.0), vec3(2.0)), clamp(alpha, 0.0, 0.95));
         }
       `,
     });
@@ -183,8 +193,9 @@ export class PowerConduitSystem {
     this.nodeMesh.instanceMatrix.needsUpdate = true;
   }
 
-  public update(timeSec: number): void {
+  public update(timeSec: number, brownoutLevel = 0): void {
     this.material.uniforms.uTime.value = timeSec;
+    this.material.uniforms.uBrownout.value = brownoutLevel;
   }
 
   public dispose(): void {
