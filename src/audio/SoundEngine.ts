@@ -1,14 +1,49 @@
 /**
- * Moteur audio 100 % procédural Web Audio API (aucun fichier externe).
- * Déverrouillé proprement au premier pointerdown iOS Safari.
+ * Moteur audio cinématographique 100 % procédural Web Audio API :
+ * - Réverbération spatiale stéréo générée en mémoire (ConvolverNode, IR 2.4 s filtrée)
+ * - Musique générative évolutive (Dm9 / Bbmaj7 / Fsus2 / Asus4) adaptative à l'Ère et aux crises
+ * - SFX organiques "matière & mécanique" (clic switch, ancrage + laser, cargo bruit rose, squelch radio)
+ * - Contrôles séparés persistants : Volume Musique / Volume SFX / Mute 1 tap
  */
+
+const CHORDS: number[][] = [
+  [146.83, 174.61, 220.0, 261.63], // Dm9 (sans fondamentale haute redondante)
+  [116.54, 174.61, 220.0, 293.66], // Bbmaj7
+  [174.61, 196.0, 261.63, 349.23], // Fsus2
+  [110.0, 146.83, 164.81, 220.0],  // Asus4
+];
+
+const ARP_POOL = [293.66, 329.63, 349.23, 440.0, 523.25, 587.33, 659.25];
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
 class ProceduralSoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private ambientOsc: OscillatorNode | null = null;
-  private ambientFilter: BiquadFilterNode | null = null;
+  private musicGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private reverbNode: ConvolverNode | null = null;
+  private padFilter: BiquadFilterNode | null = null;
+  private padBus: GainNode | null = null;
+  private subOsc: OscillatorNode | null = null;
+  private subGain: GainNode | null = null;
+  private padOscs: OscillatorNode[] = [];
+  private pinkBuffer: AudioBuffer | null = null;
+  private whiteBuffer: AudioBuffer | null = null;
+
+  private musicTimer: number | null = null;
+  private arpTimer: number | null = null;
+  private chordIdx = 0;
+
   private muted = false;
+  private musicVolume = 0.48;
+  private sfxVolume = 0.78;
   private unlocked = false;
+  private currentEra = 1;
+  private inCrisis = false;
+  private cameraDist = 14;
 
   public unlock(): void {
     if (this.unlocked) {
@@ -18,42 +53,202 @@ class ProceduralSoundEngine {
       return;
     }
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.28;
-      this.masterGain.connect(this.ctx.destination);
 
-      // Nappe spatiale douce sine + triangle (propre sur haut-parleur iPhone sans grésillement)
-      this.ambientOsc = this.ctx.createOscillator();
-      this.ambientOsc.type = 'sine';
-      this.ambientOsc.frequency.value = 52;
-      const harmonicOsc = this.ctx.createOscillator();
-      harmonicOsc.type = 'triangle';
-      harmonicOsc.frequency.value = 78;
-      this.ambientFilter = this.ctx.createBiquadFilter();
-      this.ambientFilter.type = 'lowpass';
-      this.ambientFilter.frequency.value = 180;
-      const ambGain = this.ctx.createGain();
-      ambGain.gain.value = 0.06;
-      this.ambientOsc.connect(this.ambientFilter);
-      harmonicOsc.connect(this.ambientFilter);
-      this.ambientFilter.connect(ambGain);
-      ambGain.connect(this.masterGain);
-      this.ambientOsc.start();
-      harmonicOsc.start();
+      const ctx = new AudioCtx();
+      this.ctx = ctx;
+
+      this.masterGain = ctx.createGain();
+      this.masterGain.gain.value = this.muted ? 0 : 0.75;
+      this.masterGain.connect(ctx.destination);
+
+      this.musicGain = ctx.createGain();
+      this.musicGain.gain.value = this.musicVolume * 0.42;
+      this.musicGain.connect(this.masterGain);
+
+      this.sfxGain = ctx.createGain();
+      this.sfxGain.gain.value = this.sfxVolume * 0.55;
+      this.sfxGain.connect(this.masterGain);
+
+      // Réverbération spatiale stéréo 2.4 s générée en mémoire
+      this.reverbNode = ctx.createConvolver();
+      this.reverbNode.buffer = this.buildImpulseResponse(ctx, 2.4, 2.9);
+      const revReturn = ctx.createGain();
+      revReturn.gain.value = 0.52;
+      this.reverbNode.connect(revReturn);
+      revReturn.connect(this.masterGain);
+
+      // Buffers de bruit réutilisables (blanc + rose)
+      this.whiteBuffer = this.buildWhiteNoiseBuffer(ctx, 0.5);
+      this.pinkBuffer = this.buildPinkNoiseBuffer(ctx, 2.0);
+
+      // Nappe générative chaude (oscillateurs légèrement désaccordés + filtre passe-bas LFO lent)
+      this.padFilter = ctx.createBiquadFilter();
+      this.padFilter.type = 'lowpass';
+      this.padFilter.frequency.value = 340;
+      this.padFilter.Q.value = 1.4;
+
+      this.padBus = ctx.createGain();
+      this.padBus.gain.value = 0.22;
+
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.07;
+      lfoGain.gain.value = 95;
+      lfo.connect(lfoGain);
+      lfoGain.connect(this.padFilter.frequency);
+      lfo.start();
+
+      this.padFilter.connect(this.padBus);
+      this.padBus.connect(this.musicGain);
+      this.padBus.connect(this.reverbNode);
+
+      const chord = CHORDS[0];
+      for (let i = 0; i < chord.length; i++) {
+        const o1 = ctx.createOscillator();
+        const og = ctx.createGain();
+        o1.type = i % 2 === 0 ? 'triangle' : 'sawtooth';
+        o1.frequency.value = chord[i];
+        o1.detune.value = (i - 1.5) * 6;
+        og.gain.value = i % 2 === 0 ? 0.22 : 0.065;
+        o1.connect(og);
+        og.connect(this.padFilter);
+        o1.start();
+        this.padOscs.push(o1);
+      }
+
+      // Basse harmonique profonde activée dès l'Ère 3
+      this.subOsc = ctx.createOscillator();
+      this.subOsc.type = 'sine';
+      this.subOsc.frequency.value = chord[0] * 0.5;
+      this.subGain = ctx.createGain();
+      this.subGain.gain.value = this.currentEra >= 3 ? 0.16 : 0.02;
+      this.subOsc.connect(this.subGain);
+      this.subGain.connect(this.musicGain);
+      this.subOsc.start();
+
+      // Progression d'accords lente toutes les 9.5 s
+      this.musicTimer = window.setInterval(() => this.advanceChord(), 9500);
+      // Arpèges cristallins très espacés
+      this.arpTimer = window.setInterval(() => this.playAmbientNote(), 4200);
+
       this.unlocked = true;
     } catch {
-      // Silencieux si bloqué
+      // Silencieux si bloqué par l'environnement
     }
+  }
+
+  private buildImpulseResponse(ctx: AudioContext, durationSec: number, decay: number): AudioBuffer {
+    const rate = ctx.sampleRate;
+    const len = Math.floor(rate * durationSec);
+    const buf = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      let prev = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        const env = Math.pow(1 - t, decay);
+        const white = Math.random() * 2 - 1;
+        // Passe-bas doux progressif pour simuler une réverb de grande salle chaude
+        const lp = 0.35 + t * 0.52;
+        prev = prev * lp + white * (1 - lp);
+        data[i] = prev * env * 0.85;
+      }
+    }
+    return buf;
+  }
+
+  private buildWhiteNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
+    const len = Math.floor(ctx.sampleRate * durationSec);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+
+  private buildPinkNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
+    const len = Math.floor(ctx.sampleRate * durationSec);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + w * 0.0555179;
+      b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.969 * b2 + w * 0.153852;
+      b3 = 0.8665 * b3 + w * 0.3104856;
+      b4 = 0.55 * b4 + w * 0.5329522;
+      b5 = -0.7616 * b5 - w * 0.016898;
+      d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.08;
+      b6 = w * 0.115926;
+    }
+    return buf;
+  }
+
+  private advanceChord(): void {
+    if (!this.ctx || this.padOscs.length === 0 || this.ctx.state !== 'running') return;
+    this.chordIdx = (this.chordIdx + 1) % CHORDS.length;
+    const chord = CHORDS[this.chordIdx];
+    const now = this.ctx.currentTime;
+    this.padOscs.forEach((osc, i) => {
+      const f = chord[i] ?? chord[0];
+      osc.frequency.setTargetAtTime(f, now, 1.8);
+    });
+    if (this.subOsc) {
+      this.subOsc.frequency.setTargetAtTime(chord[0] * 0.5, now, 2.0);
+    }
+  }
+
+  private playAmbientNote(): void {
+    if (!this.ctx || !this.musicGain || !this.reverbNode || this.muted || this.ctx.state !== 'running') return;
+    if (this.inCrisis || Math.random() < 0.32) return;
+    const now = this.ctx.currentTime;
+    const freq = ARP_POOL[Math.floor(Math.random() * ARP_POOL.length)];
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = this.currentEra >= 4 ? freq : freq * 0.5;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.085, now + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+    osc.connect(g);
+    g.connect(this.musicGain);
+    g.connect(this.reverbNode);
+    osc.start(now);
+    osc.stop(now + 2.8);
   }
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.28, this.ctx.currentTime, 0.04);
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.75, this.ctx.currentTime, 0.05);
     }
+  }
+
+  public setMusicVolume(v: number): void {
+    this.musicVolume = clamp01(v);
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setTargetAtTime(this.musicVolume * 0.42, this.ctx.currentTime, 0.06);
+    }
+  }
+
+  public setSfxVolume(v: number): void {
+    this.sfxVolume = clamp01(v);
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setTargetAtTime(this.sfxVolume * 0.55, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  public getMusicVolume(): number {
+    return this.musicVolume;
+  }
+
+  public getSfxVolume(): number {
+    return this.sfxVolume;
   }
 
   public isMuted(): boolean {
@@ -61,38 +256,123 @@ class ProceduralSoundEngine {
   }
 
   public updateCameraDistance(dist: number): void {
-    if (!this.ambientFilter || !this.ctx) return;
-    const t = Math.max(0, Math.min(1, (dist - 8) / 16));
-    this.ambientFilter.frequency.setTargetAtTime(190 - t * 90, this.ctx.currentTime, 0.15);
+    this.cameraDist = dist;
+    this.applyAtmosphere();
   }
 
+  public updateMood(era: number, inCrisis: boolean): void {
+    this.currentEra = era;
+    this.inCrisis = inCrisis;
+    this.applyAtmosphere();
+  }
+
+  private applyAtmosphere(): void {
+    if (!this.padFilter || !this.subGain || !this.ctx) return;
+    const t = Math.max(0, Math.min(1, (this.cameraDist - 8) / 16));
+    const eraBoost = (this.currentEra - 1) * 45;
+    const targetCutoff = this.inCrisis ? 195 : 360 + eraBoost - t * 120;
+    this.padFilter.frequency.setTargetAtTime(targetCutoff, this.ctx.currentTime, 0.45);
+    this.subGain.gain.setTargetAtTime(
+      this.inCrisis ? 0.24 : this.currentEra >= 3 ? 0.16 : 0.025,
+      this.ctx.currentTime,
+      0.5
+    );
+  }
+
+  /** Micro-clic mécanique d'interrupteur (12 ms bruit filtré + corps 220 Hz doux) */
   public playClick(): void {
-    this.playTone(540, 260, 0.045, 'triangle', 0.18);
+    if (!this.ctx || !this.sfxGain || !this.whiteBuffer || this.muted || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.whiteBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1800;
+    bp.Q.value = 2.4;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.001, now);
+    ng.gain.linearRampToValueAtTime(0.16, now + 0.002);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(this.sfxGain);
+    src.start(now);
+    src.stop(now + 0.025);
+
+    this.playTone(220, 145, 0.04, 'triangle', 0.11, false);
   }
 
+  /** Construction : impact sourd d'ancrage + souffle laser filtré + accord de mise sous tension */
   public playBuildLaser(): void {
-    this.playTone(220, 880, 0.22, 'sawtooth', 0.12);
-    setTimeout(() => this.playTone(523.25, 659.25, 0.18, 'sine', 0.14), 140);
+    if (!this.ctx || !this.sfxGain || this.muted || this.ctx.state !== 'running') return;
+    this.playTone(105, 42, 0.22, 'triangle', 0.28, true);
+    setTimeout(() => this.playTone(280, 760, 0.24, 'sawtooth', 0.06, true, 900), 60);
+    setTimeout(() => {
+      this.playTone(293.66, 293.66, 0.55, 'sine', 0.10, true);
+      this.playTone(440.0, 440.0, 0.65, 'triangle', 0.07, true);
+    }, 180);
+  }
+
+  /** Décollage cargo : grondement de bruit rose filtré ascendant dans la réverb */
+  public playCargoLaunch(): void {
+    if (!this.ctx || !this.sfxGain || !this.pinkBuffer || !this.reverbNode || this.muted || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.pinkBuffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'bandpass';
+    lp.frequency.setValueAtTime(160, now);
+    lp.frequency.exponentialRampToValueAtTime(920, now + 1.15);
+    lp.Q.value = 1.1;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.32, now + 0.16);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(this.sfxGain);
+    g.connect(this.reverbNode);
+    src.start(now);
+    src.stop(now + 1.45);
+  }
+
+  /** Squelch radio analogique très doux (40 ms) */
+  public playRadioSquelch(): void {
+    if (!this.ctx || !this.sfxGain || !this.whiteBuffer || this.muted || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.whiteBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2100, now);
+    bp.frequency.exponentialRampToValueAtTime(1400, now + 0.042);
+    bp.Q.value = 3.2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.044);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfxGain);
+    src.start(now);
+    src.stop(now + 0.05);
   }
 
   public playSuccess(): void {
-    const notes = [440, 554.37, 659.25, 880];
+    const notes = [293.66, 369.99, 440.0, 587.33];
     notes.forEach((f, idx) => {
-      setTimeout(() => this.playTone(f, f * 1.01, 0.28, 'triangle', 0.12), idx * 75);
+      setTimeout(() => this.playTone(f, f * 1.004, 0.52, 'triangle', 0.09, true), idx * 72);
     });
   }
 
   public playError(): void {
-    this.playTone(190, 125, 0.14, 'square', 0.12);
+    this.playTone(175, 118, 0.16, 'triangle', 0.16, false, 480);
   }
 
   public playAlert(): void {
-    this.playTone(680, 420, 0.12, 'sawtooth', 0.12);
-    setTimeout(() => this.playTone(680, 420, 0.12, 'sawtooth', 0.1), 160);
-  }
-
-  public playRadioSquelch(): void {
-    this.playTone(1450, 920, 0.04, 'triangle', 0.045);
+    this.playTone(510, 390, 0.16, 'triangle', 0.12, true, 1200);
+    setTimeout(() => this.playTone(480, 360, 0.18, 'triangle', 0.11, true, 1200), 190);
   }
 
   private playTone(
@@ -100,22 +380,46 @@ class ProceduralSoundEngine {
     freqEnd: number,
     duration: number,
     type: OscillatorType,
-    volume: number
+    volume: number,
+    sendReverb = false,
+    cutoffHz?: number
   ): void {
-    if (!this.ctx || !this.masterGain || this.muted || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.sfxGain || this.muted || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freqStart, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(volume, now + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    osc.connect(g);
-    g.connect(this.masterGain);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(volume, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    let tail: AudioNode = osc;
+    if (cutoffHz) {
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = cutoffHz;
+      osc.connect(f);
+      tail = f;
+    }
+    tail.connect(g);
+    g.connect(this.sfxGain);
+    if (sendReverb && this.reverbNode) {
+      const rs = this.ctx.createGain();
+      rs.gain.value = 0.42;
+      g.connect(rs);
+      rs.connect(this.reverbNode);
+    }
     osc.start(now);
-    osc.stop(now + duration + 0.02);
+    osc.stop(now + duration + 0.04);
+  }
+
+  public dispose(): void {
+    if (this.musicTimer !== null) window.clearInterval(this.musicTimer);
+    if (this.arpTimer !== null) window.clearInterval(this.arpTimer);
+    this.musicTimer = null;
+    this.arpTimer = null;
   }
 }
 

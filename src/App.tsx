@@ -398,6 +398,10 @@ export function App() {
       // Mise à jour caméra & visuels 60 FPS (zéro allocation React, soleil 100 % fluide)
       cameraRig.update(dt);
       soundEngine.updateCameraDistance(cameraRig.getDistance());
+      soundEngine.updateMood(
+        sim.state.era,
+        sim.lastPower.blackoutRemainingSec > 0 || sim.lastPower.brownoutTimerSec > 2 || sim.lastEvents.isStormActive
+      );
 
       const sunDir = getSunDirection(visualSunAngle, sim.state.planetModifier);
       sceneMgr.updateSunDirection(sunDir, dt);

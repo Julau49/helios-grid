@@ -85,6 +85,8 @@ interface GameStore {
   overlay: OverlayMode;
   quality: RenderQuality;
   muted: boolean;
+  musicVolume: number;
+  sfxVolume: number;
   selectedTileId: number | null;
   activeModal: ModalId;
   badges: ProjectedBadge[];
@@ -120,6 +122,8 @@ interface GameStore {
   setOverlay: (o: OverlayMode) => void;
   setQuality: (q: RenderQuality) => void;
   toggleMute: () => void;
+  setMusicVolume: (v: number) => void;
+  setSfxVolume: (v: number) => void;
   selectTile: (tileId: number | null) => void;
   openModal: (m: ModalId) => void;
   setBadges: (badges: ProjectedBadge[]) => void;
@@ -155,8 +159,29 @@ interface GameStore {
 }
 
 const MUTE_KEY = 'helios_muted_v4';
+const MUSIC_VOL_KEY = 'helios_music_vol_v4';
+const SFX_VOL_KEY = 'helios_sfx_vol_v4';
 const mwHistoryBuf: number[] = [];
 let toastSeq = 1;
+
+function loadNumPref(key: string, fallback: number): number {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage?.getItem(key) : null;
+    if (raw === null) return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveNumPref(key: string, v: number): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage?.setItem(key, String(v));
+  } catch {
+    // ignore
+  }
+}
 
 function loadMutedPref(): boolean {
   try {
@@ -259,7 +284,11 @@ export function pushMwHistorySample(netMW: number): void {
 
 const init = createInitialSim();
 const initialMuted = loadMutedPref();
+const initialMusicVol = loadNumPref(MUSIC_VOL_KEY, 0.48);
+const initialSfxVol = loadNumPref(SFX_VOL_KEY, 0.78);
 soundEngine.setMuted(initialMuted);
+soundEngine.setMusicVolume(initialMusicVol);
+soundEngine.setSfxVolume(initialSfxVol);
 
 export const useGameStore = create<GameStore>()(
   subscribeWithSelector((set, get) => ({
@@ -269,6 +298,8 @@ export const useGameStore = create<GameStore>()(
     overlay: 'standard',
     quality: 'quality',
     muted: initialMuted,
+    musicVolume: initialMusicVol,
+    sfxVolume: initialSfxVol,
     selectedTileId: null,
     activeModal: null,
     badges: [],
@@ -333,6 +364,18 @@ export const useGameStore = create<GameStore>()(
       soundEngine.setMuted(next);
       saveMutedPref(next);
       set({ muted: next });
+    },
+    setMusicVolume: (v) => {
+      const clamped = Math.max(0, Math.min(1, v));
+      soundEngine.setMusicVolume(clamped);
+      saveNumPref(MUSIC_VOL_KEY, clamped);
+      set({ musicVolume: clamped });
+    },
+    setSfxVolume: (v) => {
+      const clamped = Math.max(0, Math.min(1, v));
+      soundEngine.setSfxVolume(clamped);
+      saveNumPref(SFX_VOL_KEY, clamped);
+      set({ sfxVolume: clamped });
     },
     selectTile: (tileId) => {
       soundEngine.playClick();
@@ -464,7 +507,7 @@ export const useGameStore = create<GameStore>()(
       const aboveAvg = entry.price > entry.equilibrium * 1.03;
       const res = sim.sell(r, qty);
       if (res.ok) {
-        soundEngine.playSuccess();
+        soundEngine.playCargoLaunch();
         get().onCargoLaunch?.(`+${Math.round(res.netCredits).toLocaleString('fr-FR')} ₡`, '#F2A65A');
         showToast(`Vendu : +${Math.round(res.netCredits)} ₡`, 'success');
         if (res.netCredits >= 2500) triggerRadio('big_sale');
@@ -508,7 +551,7 @@ export const useGameStore = create<GameStore>()(
       const { sim, refreshSnapshot, showToast, triggerRadio, onCargoLaunch } = get();
       const target = sim.state.activeContracts.find((c) => c.id === id);
       if (sim.deliverOffer(id)) {
-        soundEngine.playSuccess();
+        soundEngine.playCargoLaunch();
         if (target) {
           onCargoLaunch?.(`+${Math.round(target.rewardCredits).toLocaleString('fr-FR')} ₡`, '#34D399');
         }

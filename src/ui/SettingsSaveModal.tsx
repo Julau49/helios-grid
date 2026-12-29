@@ -5,6 +5,12 @@ import { CloseIcon, CopyIcon, ResetIcon, SaveIcon, UploadIcon } from './Icons';
 export function SettingsSaveModal() {
   const quality = useGameStore((s) => s.quality);
   const setQuality = useGameStore((s) => s.setQuality);
+  const muted = useGameStore((s) => s.muted);
+  const toggleMute = useGameStore((s) => s.toggleMute);
+  const musicVolume = useGameStore((s) => s.musicVolume);
+  const sfxVolume = useGameStore((s) => s.sfxVolume);
+  const setMusicVolume = useGameStore((s) => s.setMusicVolume);
+  const setSfxVolume = useGameStore((s) => s.setSfxVolume);
   const openModal = useGameStore((s) => s.openModal);
   const saveNow = useGameStore((s) => s.saveNow);
   const exportBase64 = useGameStore((s) => s.exportBase64);
@@ -80,6 +86,54 @@ export function SettingsSaveModal() {
               Éco (Batterie)
             </button>
           </div>
+        </div>
+
+        {/* Audio génératif & SFX */}
+        <div className="space-y-2 pt-2 border-t border-[#EAE4D3]/12">
+          <div className="flex items-center justify-between text-[10px] font-telemetry uppercase tracking-wider text-[#8C96A4]">
+            <span>Audio Procédural (Réverb)</span>
+            <button
+              type="button"
+              onClick={toggleMute}
+              className={`px-2 py-0.5 aero-btn border text-[9.5px] font-bold ${
+                muted
+                  ? 'border-[#FF3B30]/60 text-[#FF3B30] bg-[#FF3B30]/12'
+                  : 'border-[#34D399]/50 text-[#34D399] bg-[#34D399]/12'
+              }`}
+            >
+              {muted ? 'MUET' : 'ACTIF'}
+            </button>
+          </div>
+          <label className="block space-y-1">
+            <div className="flex justify-between text-[10px] font-telemetry text-[#EAE4D3]/80">
+              <span>Musique générative</span>
+              <span>{Math.round(musicVolume * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={musicVolume}
+              onChange={(e) => setMusicVolume(Number(e.target.value))}
+              className="w-full accent-[#F2A65A]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <div className="flex justify-between text-[10px] font-telemetry text-[#EAE4D3]/80">
+              <span>Effets mécaniques & radio</span>
+              <span>{Math.round(sfxVolume * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={sfxVolume}
+              onChange={(e) => setSfxVolume(Number(e.target.value))}
+              className="w-full accent-[#F2A65A]"
+            />
+          </label>
         </div>
 
         <div className="space-y-2 pt-2 border-t border-[#EAE4D3]/12">
