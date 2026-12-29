@@ -297,10 +297,11 @@ function buildSnapshot(sim: HeliosSimulation, selectedTileId: number | null): Hu
     }
   }
 
-  // Réutiliser la même fonction de vérification exacte que ContractsModal (incl. minSurplusMW)
+  // Réutiliser la même fonction de vérification exacte que ContractsModal (incl. minSurplusMW, quota & taxe)
+  const snapMods = computeModifiers(s);
   let hasDeliverableContract = false;
   for (const c of s.activeContracts) {
-    if (canDeliverContract(s, c, p).ok) {
+    if (canDeliverContract(s, c, p, snapMods).ok) {
       hasDeliverableContract = true;
       break;
     }
