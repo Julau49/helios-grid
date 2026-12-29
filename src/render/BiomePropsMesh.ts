@@ -10,15 +10,6 @@ const _q = new THREE.Quaternion();
 const _spin = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
-const _gPos = new THREE.Vector3();
-const _gDir = new THREE.Vector3();
-const _gUp = new THREE.Vector3();
-const _gQuat = new THREE.Quaternion();
-const _gBank = new THREE.Quaternion();
-const _gLookMat = new THREE.Matrix4();
-const _zAxis = new THREE.Vector3(0, 0, 1);
-
-const BIRD_COUNT = 12;
 
 function hash(n: number): number {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -121,7 +112,6 @@ export class BiomePropsMesh {
   private duneRockMesh: THREE.InstancedMesh;
   private succulentMesh: THREE.InstancedMesh;
   private ventSteamMesh: THREE.InstancedMesh;
-  private birdMesh: THREE.InstancedMesh;
   private ventSteamTiles: number[] = [];
 
   private mats: THREE.Material[] = [];
@@ -132,14 +122,12 @@ export class BiomePropsMesh {
     this.planetRadius = planetRadius;
     this.group = new THREE.Group();
 
-    // 1. silicon_crater : petits îlots sable-bleu + 2–3 prismes aqua bas & arrondis (limbe lisse)
+    // 1. silicon_crater (~22 %, décentré) : petit îlot plat sable-bleu + 1 cristal lagon discret
     const crystalGeo = mergeParts([
-      tintPart(new THREE.CylinderGeometry(0.11, 0.15, 0.038, 8).translate(-0.04, 0.012, 0.03), '#DCE8F2'),
-      tintPart(new THREE.CylinderGeometry(0.036, 0.052, 0.10, 6).rotateZ(0.10).translate(-0.06, 0.062, 0.03), '#5CD0F2'),
-      tintPart(new THREE.CylinderGeometry(0.042, 0.058, 0.13, 6).rotateX(-0.08).translate(0.04, 0.075, -0.04), '#8DE4FA'),
-      tintPart(new THREE.CylinderGeometry(0.030, 0.044, 0.082, 6).rotateZ(-0.14).translate(0.09, 0.046, 0.07), '#4ABEE6'),
+      tintPart(new THREE.CylinderGeometry(0.095, 0.125, 0.028, 7).translate(0.14, 0.008, -0.09), '#CFE2EE'),
+      tintPart(new THREE.CylinderGeometry(0.028, 0.044, 0.11, 6).rotateZ(0.10).translate(0.14, 0.062, -0.09), '#68C8EA'),
     ]);
-    const crystalMat = makePropShaderMaterial(0.45, 36.0, 0.34, [0.68, 0.92, 1.0], this.sunUniform);
+    const crystalMat = makePropShaderMaterial(0.32, 26.0, 0.24, [0.68, 0.90, 0.98], this.sunUniform);
 
     // 2. stratosphere_peak : montagnes coniques 8 côtés à calotte de neige mate épousant EXACTEMENT la pente (0 sphère !)
     const peakGeo = mergeParts([
@@ -152,13 +140,12 @@ export class BiomePropsMesh {
     ]);
     const peakMat = makePropShaderMaterial(0.05, 10.0, 0.18, [0.84, 0.82, 0.96], this.sunUniform);
 
-    // 3. cryo_pole : bas dômes de neige & blocs glace turquoise arrondis (limbe doux, sans frange hérissée)
+    // 3. cryo_pole (~27 %, décentré) : petits blocs de banquise biseautés bas pastel (zéro œuf poché centré)
     const iceGeo = mergeParts([
-      tintPart(new THREE.SphereGeometry(0.115, 10, 8).scale(1.32, 0.36, 1.08).translate(0.05, 0.012, 0.02), '#F2F9FF'),
-      tintPart(new THREE.SphereGeometry(0.072, 10, 8).scale(1.15, 0.72, 1.05).translate(-0.09, 0.034, -0.04), '#8AD2F4'),
-      tintPart(new THREE.SphereGeometry(0.054, 9, 7).scale(1.2, 0.62, 1.0).translate(-0.03, 0.022, 0.08), '#B8E5FB'),
+      tintPart(new THREE.CylinderGeometry(0.078, 0.105, 0.042, 6).translate(0.14, 0.018, 0.08), '#EEF7FE'),
+      tintPart(new THREE.CylinderGeometry(0.048, 0.068, 0.058, 6).translate(-0.10, 0.025, -0.06), '#BFE4F8'),
     ]);
-    const iceMat = makePropShaderMaterial(0.24, 28.0, 0.30, [0.76, 0.93, 1.0], this.sunUniform);
+    const iceMat = makePropShaderMaterial(0.18, 22.0, 0.22, [0.80, 0.93, 1.0], this.sunUniform);
 
     // 4. geothermal_rift : 1 seul petit rocher volcanique arrondi près du bord extérieur (zéro galet en plein magma)
     const pebbleGeo = mergeParts([
@@ -177,42 +164,31 @@ export class BiomePropsMesh {
     ]);
     const treeMat = makePropShaderMaterial(0.06, 12.0, 0.22, [0.74, 0.94, 0.78], this.sunUniform);
 
-    // 6a. regolith (variante rare ~17 %) : petit rocher stratifié / arche en grès pâle
+    // 6a. regolith (~12 %) : très basse crête/arche en grès couleur sable (ton sur ton)
     const duneRockGeo = mergeParts([
-      tintPart(new THREE.CylinderGeometry(0.068, 0.115, 0.095, 7).scale(1.25, 1.0, 0.92).translate(0.0, 0.042, 0.0), '#E1B77A'),
-      tintPart(new THREE.CylinderGeometry(0.052, 0.072, 0.068, 7).scale(1.15, 1.0, 0.88).translate(0.02, 0.115, -0.01), '#C7935F'),
-      tintPart(new THREE.SphereGeometry(0.042, 8, 6).scale(1.3, 0.58, 1.0).translate(-0.08, 0.018, 0.06), '#E1B77A'),
+      tintPart(new THREE.CylinderGeometry(0.088, 0.135, 0.052, 7).scale(1.45, 1.0, 0.72).translate(0.08, 0.020, -0.04), '#DFB884'),
+      tintPart(new THREE.CylinderGeometry(0.048, 0.078, 0.038, 6).scale(1.25, 1.0, 0.78).translate(-0.04, 0.015, 0.03), '#E5C38F'),
     ]);
-    const duneRockMat = makePropShaderMaterial(0.08, 14.0, 0.18, [1.0, 0.90, 0.74], this.sunUniform);
+    const duneRockMat = makePropShaderMaterial(0.04, 10.0, 0.12, [0.98, 0.90, 0.76], this.sunUniform);
 
-    // 6b. regolith (variante rare ~16 %) : minuscule duo de succulentes/palmes sauge-sarcelle
+    // 6b. regolith (~13 %) : mini-rocher plat ton sur ton + 1 touffe sauge posée contre lui
     const succulentGeo = mergeParts([
-      tintPart(new THREE.CylinderGeometry(0.016, 0.022, 0.065, 6).rotateZ(0.24).translate(-0.03, 0.03, 0.0), '#B38E68'),
-      tintPart(new THREE.SphereGeometry(0.044, 8, 6).scale(1.2, 0.72, 0.95).translate(-0.045, 0.075, 0.0), '#5FA686'),
-      tintPart(new THREE.CylinderGeometry(0.012, 0.018, 0.048, 6).rotateZ(-0.28).translate(0.045, 0.022, 0.035), '#B38E68'),
-      tintPart(new THREE.SphereGeometry(0.032, 8, 6).scale(1.15, 0.72, 0.95).translate(0.06, 0.055, 0.04), '#74B999'),
+      tintPart(new THREE.CylinderGeometry(0.068, 0.095, 0.042, 7).scale(1.25, 1.0, 0.92).translate(0.06, 0.016, 0.04), '#DFB884'),
+      tintPart(new THREE.SphereGeometry(0.046, 9, 7).scale(1.12, 0.85, 0.96).translate(-0.01, 0.042, 0.065), '#6BA682'),
     ]);
-    const succulentMat = makePropShaderMaterial(0.06, 12.0, 0.22, [0.76, 0.96, 0.88], this.sunUniform);
+    const succulentMat = makePropShaderMaterial(0.05, 10.0, 0.16, [0.80, 0.94, 0.84], this.sunUniform);
 
     // 7. Volutes de vapeur rondes corail-crème montant doucement depuis les calderas
-    const steamGeo = new THREE.SphereGeometry(0.052, 9, 7);
+    const steamGeo = new THREE.SphereGeometry(0.048, 9, 7);
     const steamMat = new THREE.MeshBasicMaterial({
       color: 0xffebd6,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.22,
       depthWrite: false,
     });
 
-    // 8. Petits oiseaux crème très doux (envergure réduite ~0.14 pour zéro tache blanche agressive au limbe)
-    const birdGeo = mergeParts([
-      tintPart(new THREE.BoxGeometry(0.072, 0.010, 0.034).rotateZ(0.24).rotateY(0.22).translate(-0.036, 0.006, 0), '#EAE2D2'),
-      tintPart(new THREE.BoxGeometry(0.072, 0.010, 0.034).rotateZ(-0.24).rotateY(-0.22).translate(0.036, 0.006, 0), '#EAE2D2'),
-      tintPart(new THREE.SphereGeometry(0.016, 6, 5).scale(0.85, 0.72, 1.5).translate(0, 0, 0.008), '#E0D6C4'),
-    ]);
-    const birdMat = makePropShaderMaterial(0.04, 10.0, 0.12, [0.92, 0.88, 0.82], this.sunUniform);
-
-    this.geos.push(crystalGeo, peakGeo, iceGeo, pebbleGeo, treeGeo, duneRockGeo, succulentGeo, steamGeo, birdGeo);
-    this.mats.push(crystalMat, peakMat, iceMat, pebbleMat, treeMat, duneRockMat, succulentMat, steamMat, birdMat);
+    this.geos.push(crystalGeo, peakGeo, iceGeo, pebbleGeo, treeGeo, duneRockGeo, succulentGeo, steamGeo);
+    this.mats.push(crystalMat, peakMat, iceMat, pebbleMat, treeMat, duneRockMat, succulentMat, steamMat);
 
     const max = tiles.length;
     this.crystalMesh = new THREE.InstancedMesh(crystalGeo, crystalMat, max);
@@ -223,7 +199,6 @@ export class BiomePropsMesh {
     this.duneRockMesh = new THREE.InstancedMesh(duneRockGeo, duneRockMat, max);
     this.succulentMesh = new THREE.InstancedMesh(succulentGeo, succulentMat, max);
     this.ventSteamMesh = new THREE.InstancedMesh(steamGeo, steamMat, max * 2);
-    this.birdMesh = new THREE.InstancedMesh(birdGeo, birdMat, BIRD_COUNT);
 
     for (const m of [
       this.crystalMesh,
@@ -234,13 +209,11 @@ export class BiomePropsMesh {
       this.duneRockMesh,
       this.succulentMesh,
       this.ventSteamMesh,
-      this.birdMesh,
     ]) {
       m.count = 0;
       m.frustumCulled = false;
       this.group.add(m);
     }
-    this.birdMesh.count = BIRD_COUNT;
 
     this.syncBuildings({});
   }
@@ -271,18 +244,18 @@ export class BiomePropsMesh {
       _s.set(sc, sc * (0.86 + r3 * 0.34), sc);
       _m.compose(_p, _q, _s);
 
-      if (t.biome === 'silicon_crater' && r1 > 0.64) {
+      if (t.biome === 'silicon_crater' && r1 > 0.78) {
         this.crystalMesh.setMatrixAt(ci++, _m);
       } else if (t.biome === 'stratosphere_peak' && r1 > 0.52) {
         this.peakMesh.setMatrixAt(pi++, _m);
-      } else if (t.biome === 'cryo_pole' && r1 > 0.66) {
+      } else if (t.biome === 'cryo_pole' && r1 > 0.73) {
         this.iceMesh.setMatrixAt(ii++, _m);
       } else if (t.biome === 'geothermal_rift' && r1 > 0.75) {
         this.pebbleMesh.setMatrixAt(vi++, _m);
         this.ventSteamTiles.push(t.id);
-      } else if (t.biome === 'basalt_plateau' && r1 > 0.38) {
+      } else if (t.biome === 'basalt_plateau' && r1 > 0.45) {
         this.treeMesh.setMatrixAt(ti++, _m);
-      } else if (t.biome === 'regolith' && r1 > 0.67) {
+      } else if (t.biome === 'regolith' && r1 > 0.75) {
         if (r2 > 0.48) this.duneRockMesh.setMatrixAt(dri++, _m);
         else this.succulentMesh.setMatrixAt(sui++, _m);
       }
@@ -336,28 +309,6 @@ export class BiomePropsMesh {
     }
     this.ventSteamMesh.count = si;
     if (si > 0) this.ventSteamMesh.instanceMatrix.needsUpdate = true;
-
-    // 2. Petits oiseaux crème planant calmement autour de l'atmosphère
-    for (let i = 0; i < BIRD_COUNT; i++) {
-      const speed = 0.16 + (i % 4) * 0.032;
-      const angle = timeSec * speed + i * 1.48;
-      const inc = (i % 5 - 2) * 0.38;
-      const r = this.planetRadius * (1.132 + (i % 3) * 0.018);
-      _gPos.set(Math.cos(angle), Math.sin(angle + i) * inc, Math.sin(angle)).normalize().multiplyScalar(r);
-
-      const angleNext = angle + 0.06;
-      _gDir.set(Math.cos(angleNext), Math.sin(angleNext + i) * inc, Math.sin(angleNext)).normalize().multiplyScalar(r);
-      _gUp.copy(_gPos).normalize();
-      _gLookMat.lookAt(_gPos, _gDir, _gUp);
-      _gQuat.setFromRotationMatrix(_gLookMat);
-      _gBank.setFromAxisAngle(_zAxis, Math.sin(timeSec * 3.8 + i * 2.1) * 0.22);
-      _gQuat.multiply(_gBank);
-      const wingScale = 0.76 + (i % 3) * 0.16;
-      _s.set(wingScale, 1 + Math.sin(timeSec * 4.5 + i) * 0.22, wingScale);
-      _m.compose(_gPos, _gQuat, _s);
-      this.birdMesh.setMatrixAt(i, _m);
-    }
-    this.birdMesh.instanceMatrix.needsUpdate = true;
   }
 
   public dispose(): void {
