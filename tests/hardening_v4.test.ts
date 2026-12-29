@@ -4,6 +4,7 @@ import { solvePowerGrid } from '../src/engine/power_grid';
 import { allocateTokamakFuel, stepProduction } from '../src/engine/production_engine';
 import { HeliosSimulation } from '../src/engine/simulation';
 import { computeModifiers, getRepairCost, getUpgradeCost } from '../src/engine/tech_engine';
+import { stepThermal } from '../src/engine/thermal_engine';
 
 function findDisconnectedTile(sim: HeliosSimulation, used: Set<number>): number {
   for (const t of sim.tiles) {
@@ -283,5 +284,68 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     delete sim.state.buildings[n1];
     const snapDry = solvePowerGrid(sim.state, sim.tiles, mods, { brownoutTimerSec: 0, blackoutRemainingSec: 0 }, 1, 0, 0, false);
     expect(snapDry.totalDemandMW).toBeCloseTo(BUILDING_MAP['alloy_foundry'].powerDemandMW * 0.2, 2);
+  });
+
+  it('BUG-09 : Tour Cryo à 0 MW = 0 froid, RL-06 réduit la chaleur et un cluster industriel surchauffe réellement', () => {
+    const sim = new HeliosSimulation(undefined, 909);
+    sim.state.buildings = {};
+    sim.state.hqTileId = 10;
+    const n0 = sim.tiles[10].neighbors[0];
+    const n1 = sim.tiles[10].neighbors[1];
+    const n2 = sim.tiles[10].neighbors[2];
+    const n3 = sim.tiles[10].neighbors[3];
+
+    // 1. Tour Cryo à 0 MW (puissance 0) ne génère aucun refroidissement
+    sim.state.buildings[n0] = {
+      uid: 'ct_off', typeId: 'cryo_tower', tileId: n0, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 0, localHeat: 0,
+    };
+    const zeroSnap = solvePowerGrid(sim.state, sim.tiles, computeModifiers(sim.state), { brownoutTimerSec: 0, blackoutRemainingSec: 0 }, 1, 0, 0, false);
+    zeroSnap.tilePowerRatio[n0] = 0;
+    const resZero = stepThermal(sim.state, sim.tiles, computeModifiers(sim.state), zeroSnap, 0);
+    expect(resZero.dissipatedHeatTotal).toBe(0);
+
+    // 2. Cluster dense non refroidi (3 fonderies + 1 Tokamak) -> surchauffe locale > 80 °C et globale > 50 %
+    sim.state.buildings = {};
+    sim.state.tileHeat = new Array(sim.tiles.length).fill(0);
+    sim.state.globalHeat = 0;
+    sim.state.resources.fe = 10000;
+    sim.state.resources.d2 = 1000;
+    for (const [idx, tid] of [n0, n1, n2, n3].entries()) {
+      sim.state.buildings[tid] = {
+        uid: `hot_${idx}`,
+        typeId: idx === 3 ? 'tokamak_fusion' : 'alloy_foundry',
+        tileId: tid,
+        level: 1,
+        integrity: 100,
+        enabled: true,
+        buildProgress: 1,
+        lastEfficiency: 1,
+        localHeat: 0,
+      };
+    }
+    const mods = computeModifiers(sim.state);
+    const hotSnap = solvePowerGrid(sim.state, sim.tiles, mods, { brownoutTimerSec: 0, blackoutRemainingSec: 0 }, 1, 0, 0, false);
+    let hotRes = stepThermal(sim.state, sim.tiles, mods, hotSnap, 0);
+    for (let t = 0; t < 45; t++) {
+      hotRes = stepThermal(sim.state, sim.tiles, mods, hotSnap, 0);
+    }
+    expect(hotRes.overheatedTiles.length).toBeGreaterThan(0);
+    expect(hotRes.globalHeat).toBeGreaterThan(50);
+
+    // 3. Relique RL-06 (rel_cryo_vane) abaisse sensiblement la chaleur globale
+    const heatNoRelic = hotRes.globalHeat;
+    sim.state.relicsUnlocked = ['rel_cryo_vane'];
+    for (let t = 0; t < 45; t++) {
+      hotRes = stepThermal(sim.state, sim.tiles, mods, hotSnap, 0);
+    }
+    expect(hotRes.globalHeat).toBeLessThan(heatNoRelic);
+  });
+
+  it('BUG-10 : ticksPerCycle = 180, Ère 2 = 10 cycles, hv_pylon > hv_cabling avant tech', () => {
+    expect(ECONOMY_CONFIG.ticksPerCycle).toBe(180);
+    expect(ECONOMY_CONFIG.eras[1].reqCyclesSurvived).toBe(10);
+    expect(BUILDING_MAP['hv_pylon'].transmissionLossOverride).toBeGreaterThan(ECONOMY_CONFIG.powerGrid.htCableLoss);
+    expect(BUILDING_MAP['storm_condenser'].outputs?.he3).toBeLessThanOrEqual(0.002);
   });
 });

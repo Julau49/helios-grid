@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, TECH_TREE, DILEMMAS } from '../src/engine/data_registry';
+import { BUILDINGS, ECONOMY_CONFIG, TECH_TREE, DILEMMAS } from '../src/engine/data_registry';
 import { isContractAchievable } from '../src/engine/contract_engine';
 import { HeliosSimulation } from '../src/engine/simulation';
 
@@ -46,7 +46,7 @@ describe('economy & data integrity', () => {
 
     const report = sim.applyOfflineCatchUp(7200);
     expect(report).not.toBeNull();
-    expect(report!.cyclesSimulated).toBe(120);
+    expect(report!.cyclesSimulated).toBe(Math.floor(7200 / ECONOMY_CONFIG.ticksPerCycle));
     expect(report!.creditsDelta).toBeGreaterThan(0);
   });
 

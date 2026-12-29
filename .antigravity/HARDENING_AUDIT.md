@@ -10,8 +10,8 @@
 | BUG-06 | H1.2 | FIXED | `src/engine/production_engine.ts:195-218`, `src/engine/simulation.ts:670-677` | `telemetry_lab` dégradé à 25 % sans `micro` + message `diagnoseBuilding` | `tests/hardening_v4.test.ts` (BUG-06) |
 | BUG-07 | H1.2 | FIXED | `src/engine/tech_engine.ts:2,237-285` | `getRepairCost` inclut `rel_alloy_stamp`, `getUpgradeCost` accepte `state`/`mods` | `tests/hardening_v4.test.ts` (BUG-07) |
 | BUG-08 | H1.2 | FIXED | `src/engine/production_engine.ts:73-145,253-279`, `src/engine/power_grid.ts:173-192` | Tri déterministe, drones (`integMult`/`heatMult`/coût ₡), Tokamak à sec 0.2x usure, demande proportionnelle `max(0.2, inputRatio)` | `tests/hardening_v4.test.ts` (BUG-08) |
-| BUG-09 | H1.3 | TODO | - | Relique RL-06 `heatMult`, suppression froid gratuit Tour Cryo à 0 MW, division sur tuiles bâties, calibration thermique | - |
-| BUG-10 | H1.3 | TODO | - | `ticksPerCycle = 180`, `reqCyclesSurvived`, `storm_condenser` `he3`, `hv_pylon` vs `hv_cabling`, revenu passif modéré | - |
+| BUG-09 | H1.3 | FIXED | `src/engine/thermal_engine.ts:25-120`, `src/data/economy_config.json`, `src/data/buildings.json` | RL-06 `heatMult`, Tour Cryo 0 MW = 0 froid, division sur tuiles bâties, `globalAmbientDecay` actif, calibration surchauffe cluster | `tests/hardening_v4.test.ts` (BUG-09) |
+| BUG-10 | H1.3 | PARTIAL (H1.3b) | `src/data/economy_config.json`, `src/data/buildings.json` | `ticksPerCycle=180`, Ère 2 `10` cycles, `storm_condenser` `he3=0.0015`, `hv_pylon=0.032`, `droneRepairCostPerHP`, `eclipseDurationTicks=90` | `tests/hardening_v4.test.ts` (BUG-10) |
 | BUG-11 | H2.1 | TODO | - | Taxe `d2` réelle, proportionnelle dès `qty >= 10`, RL-07 dans `sellResource`, `satPenalty` lissé | - |
 | BUG-12 | H2.1 | TODO | - | RL-10 dans Dyson, retrait `* 0.5` sur `minSurplusMW`, dépôt incrémental `dysonProgress`, blocage blackout, noms FR | - |
 | BUG-13 | H2.2 | TODO | - | `survive_night_no_blackout`, propagation `revealedAnomalies`/`triggerIrisAurora`, éclipse 90s, `targetAnomalyId` exact | - |

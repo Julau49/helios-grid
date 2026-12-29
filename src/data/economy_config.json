@@ -1,5 +1,5 @@
 {
-  "ticksPerCycle": 60,
+  "ticksPerCycle": 180,
   "maxOfflineSeconds": 43200,
   "planetRadius": 5.0,
   "startingState": {
@@ -125,8 +125,8 @@
     "localOverheatTemp": 80,
     "overheatEffMult": 0.65,
     "overheatWearMult": 2.0,
-    "globalAmbientDecay": 0.08,
-    "globalHeatScale": 0.065,
+    "globalAmbientDecay": 0.06,
+    "globalHeatScale": 0.08,
     "globalStormThreshold": 50,
     "globalCriticalThreshold": 75,
     "polarCoolingBonus": 2.0,
@@ -140,6 +140,7 @@
     "lowIntegrityEffMult": 0.5,
     "repairCostCreditsPerIntegrity": 0.9,
     "repairCostTicPerIntegrity": 0.04,
+    "droneRepairCostPerHP": 0.35,
     "shieldWearReduction": 0.35,
     "regolithArmorReduction": 0.3
   },
@@ -167,10 +168,10 @@
       "name": "Maillage Trans-Planétaire",
       "subtitle": "Doctrine planétaire & chaîne TiC / µC / D₂",
       "reqProdMW": 150,
-      "reqCyclesSurvived": 28,
+      "reqCyclesSurvived": 10,
       "reqNoBlackout": false,
       "trialName": "Première Nuit Longue",
-      "trialDescription": "Atteindre 150 MW produits et tenir 28 cycles de développement."
+      "trialDescription": "Atteindre 150 MW produits et tenir 10 cycles de développement."
     },
     {
       "era": 3,
@@ -349,6 +350,7 @@
   "events": {
     "minIntervalTicks": 240,
     "maxIntervalTicks": 540,
-    "dilemmaIntervalTicks": 660
+    "dilemmaIntervalTicks": 660,
+    "eclipseDurationTicks": 90
   }
 }
