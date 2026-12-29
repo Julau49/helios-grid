@@ -19,7 +19,7 @@
 | BUG-15 | H2.3 | FIXED | `src/engine/simulation.ts:144-156,796-805`, `src/engine/types.ts:156` | `sunAngle` relatif (fin saut tick 1), ~70s avant 1er coucher, `nightBlackoutsCount` suivi par nuit | `tests/hardening_v4.test.ts` (BUG-15) |
 | BUG-16 | H2.3 | FIXED | `src/engine/simulation.ts:253-286,808-830,854-872` | Fin double récompense onboarding, prêts hors-ligne exacts (`actual`), `starterBuildings` sur `preferredBiome` | `tests/hardening_v4.test.ts` (BUG-16) |
 | BUG-17 | H2.3 | FIXED | `src/engine/simulation.ts:365-450,584-592,684,739,842` | 3e relais laser préserve paire 1-2, fin double init prestige, upgrade sans réparation gratuite, demolish `upgradeCostMult`, `reqNoBlackout`, `°C` | `tests/hardening_v4.test.ts` (BUG-17) |
-| BUG-18 | H3.1 | TODO | - | Simulateur Monte-Carlo fidèle, bots corrigés (`depositToDyson`, `aggressive` vs `prudent`, `cryo_tower`), exit code réel | - |
+| BUG-18 | H3.1 | FIXED | `scripts/simulate_economy.ts:1-405`, `docs/BALANCE_REPORT.md` | Simulation 100 % réelle (`sim.tick()` sans raccourci), bots honnêtes (`depositDyson`, `cryo_tower` 65°C/45%, `aggressive` vs `prudent`, priorité Si), vrai `exitCode=1` si softlock, médiane+P10/P90 | `SIM_RUNS=3 npx tsx scripts/simulate_economy.ts` (9/9 Dyson, 0/9 softlock, 22/22 blds, 8/8 res, 44.66s) |
 | BUG-19 | H4.1 | TODO | - | `accentMesh`/`animMesh` lumineux en `MeshBasicMaterial` (blackout/brownout/dégâts visibles) | - |
 | BUG-20 | H4.1 | TODO | - | `gridMat` émissif modulé jour/nuit et éteint en blackout | - |
 | BUG-21 | H4.1 | TODO | - | `aoMesh` & `levelRingMesh` découplés de `bucketStaticChanged`, capacité `724` | - |
