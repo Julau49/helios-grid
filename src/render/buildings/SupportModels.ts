@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { boxPart, cylPart, hexFoundation, mergeParts, spherePart, torusPart, type BuildingGeometrySpec } from './EnergyModels';
+import { boxPart, cylPart, mergeParts, seatOnPlinth, spherePart, torusPart, type BuildingGeometrySpec } from './EnergyModels';
 
 /**
  * Groupe C — 8 bâtiments Support, Défense, Thermodynamique, Science & Ascenseur Orbital Monumental.
@@ -7,8 +7,7 @@ import { boxPart, cylPart, hexFoundation, mergeParts, spherePart, torusPart, typ
 export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
   // 15. Tour de Refroidissement Cryo (radiateurs en croix + coiffe givrée + anneau bleu glacé)
   const cryoStatic = mergeParts([
-    hexFoundation(0.45, 0.10),
-    cylPart(0.15, 0.26, 0.36, 14, 0, 0.26, 0),
+    cylPart(0.15, 0.26, 0.36, 16, 0, 0.26, 0),
     cylPart(0.23, 0.15, 0.28, 14, 0, 0.56, 0),
   ]);
   const cryoTi = mergeParts([
@@ -25,8 +24,7 @@ export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
 
   // 16. Batterie Défense Laser (bunker octogonal + tourelle double canon orientable)
   const defStatic = mergeParts([
-    hexFoundation(0.44, 0.11),
-    cylPart(0.21, 0.28, 0.22, 8, 0, 0.20, 0),
+    cylPart(0.21, 0.28, 0.22, 10, 0, 0.20, 0),
   ]);
   const defTi = mergeParts([
     boxPart(0.28, 0.14, 0.28, 0, 0.34, 0),
@@ -40,8 +38,7 @@ export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
 
   // 17. Bouclier Magnétique Régional (pylône multipolaire + anneaux gyroscopiques cyan)
   const shStatic = mergeParts([
-    hexFoundation(0.45, 0.105),
-    cylPart(0.15, 0.24, 0.30, 12, 0, 0.24, 0),
+    cylPart(0.15, 0.24, 0.30, 14, 0, 0.24, 0),
     cylPart(0.036, 0.048, 0.48, 8, 0, 0.54, 0),
   ]);
   const shTi = mergeParts([
@@ -57,8 +54,7 @@ export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
 
   // 18. Pylône Haute Tension (treillis effilé + isolateurs doubles + sphères conductrices)
   const pyStatic = mergeParts([
-    hexFoundation(0.36, 0.085),
-    cylPart(0.035, 0.11, 0.72, 4, 0, 0.43, 0),
+    cylPart(0.035, 0.11, 0.72, 6, 0, 0.43, 0),
     boxPart(0.50, 0.038, 0.045, 0, 0.58, 0),
     boxPart(0.34, 0.038, 0.045, 0, 0.70, 0),
   ]);
@@ -74,8 +70,7 @@ export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
 
   // 19. Plateforme de Lancement Spatial (pas circulaire + tour ombilicale + lanceur orbital blanc)
   const padStatic = mergeParts([
-    hexFoundation(0.47, 0.115),
-    cylPart(0.36, 0.40, 0.06, 16, 0, 0.14, 0),
+    cylPart(0.36, 0.40, 0.06, 18, 0, 0.14, 0),
     boxPart(0.075, 0.68, 0.075, -0.27, 0.46, -0.14),
     boxPart(0.28, 0.05, 0.05, -0.14, 0.62, -0.14),
     boxPart(0.22, 0.04, 0.04, -0.16, 0.42, -0.14),
@@ -93,7 +88,6 @@ export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
 
   // 20. Laboratoire de Télémétrie (dôme observatoire blanc + aile communication + parabole orientable)
   const labStatic = mergeParts([
-    hexFoundation(0.45, 0.10),
     boxPart(0.46, 0.22, 0.34, 0, 0.20, 0),
     cylPart(0.022, 0.028, 0.28, 6, 0.17, 0.44, 0.12),
   ]);
@@ -108,8 +102,7 @@ export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
 
   // 21. Hub de Drones Maintenance (hangar hexagonal avec piste éclairée + antenne télémétrie)
   const hubStatic = mergeParts([
-    hexFoundation(0.45, 0.10),
-    cylPart(0.26, 0.32, 0.18, 6, 0, 0.18, 0),
+    cylPart(0.26, 0.32, 0.18, 8, 0, 0.18, 0),
     cylPart(0.025, 0.025, 0.30, 6, 0, 0.56, 0),
   ]);
   const hubTi = mergeParts([
@@ -122,24 +115,23 @@ export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
     spherePart(0.055, 0, 0.72, 0, 10),
   ]);
 
-  // 22. Ascenseur Orbital Monumental (socle gigantesque + 4 arcs haubans + câble carbone + station contrepoids)
+  // 22. Ascenseur Orbital Monumental (socle sculpté + 4 arcs + câble fin à colliers or/aqua)
   const elevStatic = mergeParts([
-    hexFoundation(0.49, 0.15),
-    cylPart(0.26, 0.38, 0.38, 16, 0, 0.30, 0),
+    cylPart(0.26, 0.38, 0.38, 18, 0, 0.30, 0),
     boxPart(0.095, 0.72, 0.095, 0.25, 0.45, 0, 0, 0, -0.26),
     boxPart(0.095, 0.72, 0.095, -0.25, 0.45, 0, 0, 0, 0.26),
     boxPart(0.095, 0.72, 0.095, 0, 0.45, 0.25, 0.26, 0, 0),
     boxPart(0.095, 0.72, 0.095, 0, 0.45, -0.25, -0.26, 0, 0),
-    // Câble carbone géostationnaire montant très haut dans l'espace
-    cylPart(0.032, 0.032, 8.6, 10, 0, 4.9, 0),
-    // Contrepoids / Station orbitale de transfert
+    cylPart(0.028, 0.028, 8.6, 10, 0, 4.9, 0),
     boxPart(0.84, 0.24, 0.84, 0, 9.2, 0),
     boxPart(1.65, 0.05, 0.24, 0, 9.2, 0),
   ]);
   const elevTi = mergeParts([
-    torusPart(0.36, 0.048, 0, 0.72, 0, Math.PI * 0.5),
-    torusPart(0.68, 0.042, 0, 9.2, 0, Math.PI * 0.5),
-    torusPart(0.42, 0.028, 0, 4.6, 0, Math.PI * 0.5),
+    torusPart(0.36, 0.044, 0, 0.72, 0, Math.PI * 0.5),
+    torusPart(0.22, 0.026, 0, 2.4, 0, Math.PI * 0.5),
+    torusPart(0.26, 0.026, 0, 4.6, 0, Math.PI * 0.5),
+    torusPart(0.22, 0.026, 0, 6.8, 0, Math.PI * 0.5),
+    torusPart(0.68, 0.040, 0, 9.2, 0, Math.PI * 0.5),
   ]);
   const elevAnim = mergeParts([
     cylPart(0.125, 0.125, 0.24, 10, 0, 1.0, 0),
@@ -147,13 +139,13 @@ export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
   ]);
 
   return {
-    cryo_tower: { staticGeo: cryoStatic, titaniumGeo: cryoTi, accentGeo: cryoAccent, accentColor: 0xa8e8ff, emissiveIntensity: 1.35, materialKind: 'steel' },
-    laser_defense: { staticGeo: defStatic, titaniumGeo: defTi, animGeo: defAnim, animType: 'spinY', accentColor: 0xff7070, emissiveIntensity: 1.4, materialKind: 'steel' },
-    magnetic_shield: { staticGeo: shStatic, titaniumGeo: shTi, animGeo: shAnim, animType: 'pulse', accentColor: 0x6ce0ff, emissiveIntensity: 1.5, materialKind: 'steel' },
-    hv_pylon: { staticGeo: pyStatic, titaniumGeo: pyTi, accentGeo: pyAccent, accentColor: 0xf4be6b, emissiveIntensity: 1.4, materialKind: 'steel' },
-    launch_pad: { staticGeo: padStatic, titaniumGeo: padTi, accentGeo: padAccent, accentColor: 0xf4be6b, emissiveIntensity: 1.35, materialKind: 'steel' },
-    telemetry_lab: { staticGeo: labStatic, titaniumGeo: labTi, animGeo: labAnim, animType: 'spinY', accentColor: 0x6ce0ff, emissiveIntensity: 1.4, materialKind: 'grid' },
-    drone_hub: { staticGeo: hubStatic, titaniumGeo: hubTi, accentGeo: hubAccent, accentColor: 0x67d8a8, emissiveIntensity: 1.35, materialKind: 'steel' },
-    space_elevator: { staticGeo: elevStatic, titaniumGeo: elevTi, animGeo: elevAnim, animType: 'elevator', accentColor: 0x67d8a8, emissiveIntensity: 1.55, materialKind: 'steel' },
+    cryo_tower: seatOnPlinth({ staticGeo: cryoStatic, titaniumGeo: cryoTi, accentGeo: cryoAccent, accentColor: 0xa8e8ff, emissiveIntensity: 1.0, materialKind: 'steel' }),
+    laser_defense: seatOnPlinth({ staticGeo: defStatic, titaniumGeo: defTi, animGeo: defAnim, animType: 'spinY', accentColor: 0xff8580, emissiveIntensity: 1.05, materialKind: 'steel' }),
+    magnetic_shield: seatOnPlinth({ staticGeo: shStatic, titaniumGeo: shTi, animGeo: shAnim, animType: 'pulse', accentColor: 0x6ce0ff, emissiveIntensity: 1.08, materialKind: 'steel' }),
+    hv_pylon: seatOnPlinth({ staticGeo: pyStatic, titaniumGeo: pyTi, accentGeo: pyAccent, accentColor: 0xf4be6b, emissiveIntensity: 1.05, materialKind: 'steel' }),
+    launch_pad: seatOnPlinth({ staticGeo: padStatic, titaniumGeo: padTi, accentGeo: padAccent, accentColor: 0xf4be6b, emissiveIntensity: 1.0, materialKind: 'steel' }),
+    telemetry_lab: seatOnPlinth({ staticGeo: labStatic, titaniumGeo: labTi, animGeo: labAnim, animType: 'spinY', accentColor: 0x6ce0ff, emissiveIntensity: 1.05, materialKind: 'grid' }),
+    drone_hub: seatOnPlinth({ staticGeo: hubStatic, titaniumGeo: hubTi, accentGeo: hubAccent, accentColor: 0x67d8a8, emissiveIntensity: 1.0, materialKind: 'steel' }),
+    space_elevator: seatOnPlinth({ staticGeo: elevStatic, titaniumGeo: elevTi, animGeo: elevAnim, animType: 'elevator', accentColor: 0x67d8a8, emissiveIntensity: 1.1, materialKind: 'steel' }),
   };
 }

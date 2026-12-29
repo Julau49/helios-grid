@@ -561,7 +561,7 @@ export function App() {
         sim.lastPower.globalEfficiency < 0.7 ||
         (hqNight && !sim.hasBackupStorageBeyondHQ());
       hqCore.setEmergency(hqEmergency);
-      hqCore.update(dt, totalTime);
+      hqCore.update(dt, totalTime, sunDir);
       atmosphere.update(sunDir, totalTime, sim.lastEvents.auroraActive, sim.lastEvents.isStormActive, dt);
       const brownoutLevel =
         sim.lastPower.blackoutRemainingSec > 0

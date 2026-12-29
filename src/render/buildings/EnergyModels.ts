@@ -34,22 +34,19 @@ export function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry 
   return merged;
 }
 
-/** Socle hexagonal chanfreiné à double étage avec contreforts radiaux */
-export function hexFoundation(radius = 0.44, height = 0.1): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [
-    cylPart(radius * 0.94, radius, height * 0.65, 6, 0, height * 0.325, 0),
-    cylPart(radius * 0.80, radius * 0.86, height * 0.42, 6, 0, height * 0.82, 0),
-  ];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const x = Math.cos(a) * radius * 0.84;
-    const z = Math.sin(a) * radius * 0.84;
-    const b = new THREE.BoxGeometry(0.055, height * 0.95, 0.085);
-    b.rotateY(-a + Math.PI * 0.5);
-    b.translate(x, height * 0.48, z);
-    parts.push(b);
+/** Aligne un modèle sans socle épais sur la plinthe basse fondue au biome (y ≈ 0.035). */
+export function seatOnPlinth(spec: BuildingGeometrySpec, yShift = -0.055): BuildingGeometrySpec {
+  if (yShift !== 0) {
+    spec.staticGeo.translate(0, yShift, 0);
+    spec.titaniumGeo?.translate(0, yShift, 0);
+    spec.accentGeo?.translate(0, yShift, 0);
+    spec.animGeo?.translate(0, yShift, 0);
+    spec.staticGeo.computeBoundingSphere();
+    spec.titaniumGeo?.computeBoundingSphere();
+    spec.accentGeo?.computeBoundingSphere();
+    spec.animGeo?.computeBoundingSphere();
   }
-  return mergeParts(parts);
+  return spec;
 }
 
 export function boxPart(w: number, h: number, d: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0): THREE.BufferGeometry {
@@ -88,10 +85,9 @@ export function spherePart(r: number, x = 0, y = 0, z = 0, seg = 14): THREE.Buff
  * Groupe A — 6 bâtiments Énergie haute finition multi-matériaux (Acier + Titane + HDR).
  */
 export function buildEnergyModels(): Record<string, BuildingGeometrySpec> {
-  // 1. Panneau Solaire double-aile orientable avec vérin hydraulique et cadre titane
+  // 1. Panneau Solaire double-aile orientable avec vérin hydraulique et cadre laiton
   const solarStatic = mergeParts([
-    hexFoundation(0.40, 0.085),
-    cylPart(0.06, 0.095, 0.24, 10, 0, 0.18, 0),
+    cylPart(0.06, 0.095, 0.24, 12, 0, 0.18, 0),
     boxPart(0.24, 0.07, 0.16, 0, 0.30, 0),
     cylPart(0.025, 0.025, 0.22, 6, -0.09, 0.20, 0.08, 0, 0, 0.25),
     cylPart(0.025, 0.025, 0.22, 6, 0.09, 0.20, -0.08, 0, 0, -0.25),
@@ -111,10 +107,9 @@ export function buildEnergyModels(): Record<string, BuildingGeometrySpec> {
     boxPart(0.10, 0.018, 0.025, 0, 0.34, 0.09),
   ]);
 
-  // 2. Batterie Lithium-Soufre (4 cellules blindées, collecteur supérieur, barres bus, anneaux de charge HDR)
+  // 2. Batterie Lithium-Soufre (4 cellules rondes, collecteur supérieur, barres bus, anneaux de charge)
   const batStatic = mergeParts([
-    hexFoundation(0.43, 0.095),
-    cylPart(0.105, 0.115, 0.36, 12, -0.15, 0.27, -0.12),
+    cylPart(0.105, 0.115, 0.36, 14, -0.15, 0.27, -0.12),
     cylPart(0.105, 0.115, 0.36, 12, 0.15, 0.27, -0.12),
     cylPart(0.105, 0.115, 0.36, 12, -0.15, 0.27, 0.12),
     cylPart(0.105, 0.115, 0.36, 12, 0.15, 0.27, 0.12),
@@ -137,10 +132,9 @@ export function buildEnergyModels(): Record<string, BuildingGeometrySpec> {
     spherePart(0.032, 0, 0.68, 0, 10),
   ]);
 
-  // 3. Centrale Géothermique (tour hyperboloïde + échangeurs tubulaires + salle turbines + panaches thermiques)
+  // 3. Centrale Géothermique (tour hyperboloïde + échangeurs tubulaires + salle turbines)
   const geoStatic = mergeParts([
-    hexFoundation(0.46, 0.11),
-    cylPart(0.14, 0.23, 0.30, 14, -0.09, 0.25, -0.03),
+    cylPart(0.14, 0.23, 0.30, 16, -0.09, 0.25, -0.03),
     cylPart(0.19, 0.14, 0.26, 14, -0.09, 0.52, -0.03),
     boxPart(0.26, 0.24, 0.32, 0.19, 0.22, 0.04),
     cylPart(0.042, 0.042, 0.38, 8, 0.22, 0.44, 0.11),
@@ -158,10 +152,9 @@ export function buildEnergyModels(): Record<string, BuildingGeometrySpec> {
     boxPart(0.04, 0.035, 0.18, 0.33, 0.25, 0.04),
   ]);
 
-  // 4. Réacteur Fusion Tokamak (enceinte de confinement à 8 bobines toroïdales + cœur plasma HDR)
+  // 4. Réacteur Fusion Tokamak (enceinte de confinement à 8 bobines toroïdales + cœur plasma doux)
   const tokParts: THREE.BufferGeometry[] = [
-    hexFoundation(0.47, 0.115),
-    cylPart(0.32, 0.37, 0.12, 16, 0, 0.16, 0),
+    cylPart(0.32, 0.37, 0.12, 18, 0, 0.16, 0),
     cylPart(0.12, 0.16, 0.46, 12, 0, 0.38, 0),
     cylPart(0.18, 0.26, 0.12, 16, 0, 0.60, 0),
     cylPart(0.05, 0.08, 0.26, 8, 0, 0.78, 0),
@@ -185,10 +178,9 @@ export function buildEnergyModels(): Record<string, BuildingGeometrySpec> {
     spherePart(0.055, 0, 0.92, 0, 10),
   ]);
 
-  // 5. Condensateur de Tempête (flèche paratonnerre tripode + bobines Tesla étagées + condensateurs sphériques)
+  // 5. Condensateur de Tempête (flèche paratonnerre tripode + bobines étagées + sphères)
   const stormStatic = mergeParts([
-    hexFoundation(0.44, 0.1),
-    cylPart(0.045, 0.13, 0.80, 10, 0, 0.48, 0),
+    cylPart(0.045, 0.13, 0.80, 12, 0, 0.48, 0),
     cylPart(0.032, 0.055, 0.52, 6, 0.22, 0.28, 0.13, 0, 0, 0.42),
     cylPart(0.032, 0.055, 0.52, 6, -0.22, 0.28, 0.13, 0, 0, -0.42),
     cylPart(0.032, 0.055, 0.52, 6, 0, 0.28, -0.24, 0.42, 0, 0),
@@ -208,8 +200,7 @@ export function buildEnergyModels(): Record<string, BuildingGeometrySpec> {
 
   // 6. Relais Laser Orbital (cardan double axe + anneau optique de focalisation + cristal émetteur)
   const laserStatic = mergeParts([
-    hexFoundation(0.45, 0.11),
-    cylPart(0.18, 0.27, 0.22, 12, 0, 0.21, 0),
+    cylPart(0.18, 0.27, 0.22, 14, 0, 0.21, 0),
     boxPart(0.08, 0.52, 0.11, 0.18, 0.48, 0),
     boxPart(0.08, 0.52, 0.11, -0.18, 0.48, 0),
   ]);
@@ -225,11 +216,11 @@ export function buildEnergyModels(): Record<string, BuildingGeometrySpec> {
   ]);
 
   return {
-    solar_panel: { staticGeo: solarStatic, titaniumGeo: solarTi, accentGeo: solarAccent, animGeo: solarAnim, animType: 'tiltSun', accentColor: 0x6ce0ff, emissiveIntensity: 1.25, materialKind: 'solar' },
-    battery_ls: { staticGeo: batStatic, titaniumGeo: batTi, accentGeo: batAccent, accentColor: 0x67d8a8, emissiveIntensity: 1.35, materialKind: 'steel' },
-    geothermal_plant: { staticGeo: geoStatic, titaniumGeo: geoTi, accentGeo: geoAccent, accentColor: 0xff7a59, emissiveIntensity: 1.45, materialKind: 'grid' },
-    tokamak_fusion: { staticGeo: tokStatic, titaniumGeo: tokTi, animGeo: tokAnim, animType: 'pulse', accentColor: 0x6ce0ff, emissiveIntensity: 1.55, materialKind: 'steel' },
-    storm_condenser: { staticGeo: stormStatic, titaniumGeo: stormTi, accentGeo: stormAccent, accentColor: 0xf4be6b, emissiveIntensity: 1.4, materialKind: 'steel' },
-    laser_relay: { staticGeo: laserStatic, titaniumGeo: laserTi, animGeo: laserAnim, animType: 'spinY', accentColor: 0x7ce8ff, emissiveIntensity: 1.5, materialKind: 'steel' },
+    solar_panel: seatOnPlinth({ staticGeo: solarStatic, titaniumGeo: solarTi, accentGeo: solarAccent, animGeo: solarAnim, animType: 'tiltSun', accentColor: 0x6ce0ff, emissiveIntensity: 1.0, materialKind: 'solar' }),
+    battery_ls: seatOnPlinth({ staticGeo: batStatic, titaniumGeo: batTi, accentGeo: batAccent, accentColor: 0x67d8a8, emissiveIntensity: 1.0, materialKind: 'steel' }),
+    geothermal_plant: seatOnPlinth({ staticGeo: geoStatic, titaniumGeo: geoTi, accentGeo: geoAccent, accentColor: 0xff9466, emissiveIntensity: 1.05, materialKind: 'grid' }),
+    tokamak_fusion: seatOnPlinth({ staticGeo: tokStatic, titaniumGeo: tokTi, animGeo: tokAnim, animType: 'pulse', accentColor: 0x6ce0ff, emissiveIntensity: 1.1, materialKind: 'steel' }),
+    storm_condenser: seatOnPlinth({ staticGeo: stormStatic, titaniumGeo: stormTi, accentGeo: stormAccent, accentColor: 0xf4be6b, emissiveIntensity: 1.05, materialKind: 'steel' }),
+    laser_relay: seatOnPlinth({ staticGeo: laserStatic, titaniumGeo: laserTi, animGeo: laserAnim, animType: 'spinY', accentColor: 0x7ce8ff, emissiveIntensity: 1.1, materialKind: 'steel' }),
   };
 }
