@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDING_MAP, ECONOMY_CONFIG } from '../src/engine/data_registry';
+import { contributeToDyson, depositToDyson, getDysonStageCost, stepDysonCheck } from '../src/engine/dyson_engine';
+import { applyAutoSell, getLaunchCost, sellResource, stepMarketCycle } from '../src/engine/market_engine';
 import { solvePowerGrid } from '../src/engine/power_grid';
+import { SeededRNG } from '../src/engine/prng';
 import { allocateTokamakFuel, stepProduction } from '../src/engine/production_engine';
 import { HeliosSimulation } from '../src/engine/simulation';
 import { computeModifiers, getRepairCost, getUpgradeCost } from '../src/engine/tech_engine';
@@ -371,5 +374,87 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     const repCalm = stepProduction(sim.state, sim.tiles, modsHT, snapHT, 1, false);
     const repStorm = stepProduction(sim.state, sim.tiles, modsHT, snapHT, 1, true);
     expect(repStorm.netResourcesPerTick.he3).toBeGreaterThan(repCalm.netResourcesPerTick.he3 * 3.5);
+  });
+
+  it('BUG-11 : taxe D2 dès qty >= 10, surcoût réel si D2 = 0, RL-07 dans applyAutoSell, saturation lissée', () => {
+    const sim = new HeliosSimulation(undefined, 1111);
+    sim.state.buildings = {};
+    const mods = computeModifiers(sim.state);
+    // Exploiter des lots de 33 ne contourne plus la taxe D2
+    expect(getLaunchCost(sim.state, 33, mods).d2).toBeGreaterThan(0);
+
+    // Avec D2 = 0, surcoût carburant appliqué en crédits
+    sim.state.resources.fe = 100;
+    sim.state.resources.d2 = 0;
+    sim.state.credits = 200;
+    const resNoD2 = sellResource(sim.state, 'fe', 50, mods);
+    expect(resNoD2.ok).toBe(true);
+    expect(resNoD2.d2SurchargeCredits ?? 0).toBeGreaterThan(0);
+
+    // RL-07 (rel_vespera_cipher) appliqué en source unique y compris via applyAutoSell
+    const s1 = new HeliosSimulation(undefined, 1112);
+    s1.state.unlockedTechs.push('quantum_hyperlogistics');
+    s1.state.buildings = {};
+    s1.state.resources.fe = 200;
+    s1.state.resources.d2 = 50;
+    s1.state.autoSellThresholds = { fe: 50 };
+    const s2 = new HeliosSimulation(structuredClone(s1.state), 1112);
+    s2.state.relicsUnlocked = ['rel_vespera_cipher']; // +8 %
+    const m1 = computeModifiers(s1.state);
+    const m2 = computeModifiers(s2.state);
+    const earnBase = applyAutoSell(s1.state, m1);
+    const earnRelic = applyAutoSell(s2.state, m2);
+    expect(earnBase).toBeGreaterThan(0);
+    expect(earnRelic).toBeGreaterThan(earnBase * 1.05);
+
+    // Saturation lissée : une vente modérée de 100 Fe n'écrase pas instantanément au prix plancher
+    const sm = new HeliosSimulation(undefined, 1113);
+    sm.state.resources.fe = 150;
+    sm.state.resources.d2 = 50;
+    const baseFe = ECONOMY_CONFIG.resources.fe.basePrice;
+    const minFe = baseFe * ECONOMY_CONFIG.market.minPriceMult;
+    sellResource(sm.state, 'fe', 100, computeModifiers(sm.state));
+    stepMarketCycle(sm.state, new SeededRNG(1), computeModifiers(sm.state), {});
+    expect(sm.state.market.fe.price).toBeGreaterThan(minFe * 1.5);
+  });
+
+  it('BUG-12 : Dyson RL-10, retrait du * 0.5 sur minSurplusMW, dépôt incrémental et blocage blackout', () => {
+    const sim = new HeliosSimulation(undefined, 1212);
+    sim.state.era = 5;
+    sim.state.dysonStage = 0;
+    const mods = computeModifiers(sim.state);
+    const costBase = getDysonStageCost(sim.state, mods)!;
+    sim.state.relicsUnlocked = ['rel_dyson_diode']; // -8 %
+    const costRelic = getDysonStageCost(sim.state, mods)!;
+    expect(costRelic.credits).toBeLessThan(costBase.credits);
+
+    // minSurplusMW exact (pas * 0.5 caché)
+    const stage1 = ECONOMY_CONFIG.dysonStages[0];
+    sim.lastPower.netFlowMW = stage1.minSurplusMW * 0.75; // était accepté avant avec *0.5 !
+    sim.lastPower.blackoutRemainingSec = 0;
+    sim.state.dysonSustainedTicks = 0;
+    stepDysonCheck(sim.state, sim.lastPower, mods);
+    expect(sim.state.dysonSustainedTicks).toBe(0);
+
+    // Bloqué pendant blackout
+    sim.lastPower.netFlowMW = stage1.minSurplusMW + 50;
+    sim.lastPower.blackoutRemainingSec = 5;
+    stepDysonCheck(sim.state, sim.lastPower, mods);
+    expect(sim.state.dysonSustainedTicks).toBe(0);
+
+    // Dépôt incrémental dysonProgress
+    sim.state.resources.fe = 400;
+    const dep = depositToDyson(sim.state, 'fe');
+    expect(dep.ok).toBe(true);
+    expect(sim.state.dysonProgress.fe).toBe(400);
+    expect(sim.state.resources.fe).toBe(0);
+
+    // Message d'erreur français si ressource manquante
+    sim.lastPower.blackoutRemainingSec = 0;
+    sim.state.dysonSustainedTicks = stage1.sustainedTicksReq;
+    sim.state.credits = 999999;
+    const fail = contributeToDyson(sim.state, mods, sim.lastPower);
+    expect(fail.ok).toBe(false);
+    expect(fail.reason).toContain('Régolithe');
   });
 });

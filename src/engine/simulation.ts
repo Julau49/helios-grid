@@ -23,7 +23,7 @@ import {
 import { BUILDING_MAP, ECONOMY_CONFIG } from './data_registry';
 import { maybeTriggerDilemma, resolveDilemma } from './dilemma_engine';
 import { stepDynamicOps } from './dynamic_ops_engine';
-import { contributeToDyson, stepDysonCheck } from './dyson_engine';
+import { contributeToDyson, depositToDyson, stepDysonCheck } from './dyson_engine';
 import { detectEquatorialLoop } from './equatorial_loop_detector';
 import { stepEvents, type ActiveEventModifiers } from './event_engine';
 import { applyAutoSell, buyResource, createInitialMarket, hasActiveSpaceElevator, sellResource, stepMarketCycle } from './market_engine';
@@ -32,7 +32,6 @@ import { generatePlanet } from './planet_generator';
 import { SeededRNG } from './prng';
 import { solvePowerGrid, getSunDirection, type PowerSolverRuntime } from './power_grid';
 import { allocateTokamakFuel, stepProduction } from './production_engine';
-import { getRelicModifiers } from './relic_engine';
 import {
   computeModifiers,
   getBuildingCost,
@@ -179,7 +178,7 @@ export class HeliosSimulation {
     if (isNewCycle) {
       stepMarketCycle(s, this.rng, mods, events.marketShocks);
     }
-    applyAutoSell(s, mods);
+    applyAutoSell(s, mods, power);
 
     // 6. Contrats & Prêts
     stepContractsAndLoans(s, this.rng, mods, isNewCycle);
@@ -484,15 +483,8 @@ export class HeliosSimulation {
   public sell(resource: ResourceId, qty: number) {
     const entry = this.state.market[resource];
     const above145 = entry && entry.price >= entry.equilibrium * 1.45;
-    const res = sellResource(this.state, resource, qty, computeModifiers(this.state));
+    const res = sellResource(this.state, resource, qty, computeModifiers(this.state), this.lastPower);
     if (res.ok) {
-      const relicMods = getRelicModifiers(this.state);
-      if (relicMods.tradeMult > 1) {
-        const bonus = res.netCredits * (relicMods.tradeMult - 1);
-        this.state.credits += bonus;
-        this.state.stats.totalCreditsEarned += bonus;
-        res.netCredits += bonus;
-      }
       this.state.salesCount = (this.state.salesCount ?? 0) + 1;
       if (above145) {
         this.state.salesAbove145Count = (this.state.salesAbove145Count ?? 0) + 1;
@@ -544,6 +536,10 @@ export class HeliosSimulation {
 
   public advanceDyson() {
     return contributeToDyson(this.state, computeModifiers(this.state), this.lastPower);
+  }
+
+  public depositDyson(resource?: ResourceId, maxAmount?: number) {
+    return depositToDyson(this.state, resource, maxAmount);
   }
 
   public startPrestige(modifier: GameState['planetModifier'], newSeed?: number): void {
