@@ -5,7 +5,7 @@
   "startingState": {
     "credits": 650,
     "science": 20,
-    "storageCap": 600,
+    "storageCap": 850,
     "resources": {
       "fe": 120,
       "si": 80,
@@ -267,8 +267,8 @@
       "stage": 1,
       "name": "Ancres Orbitales",
       "description": "Déploiement de 12 points d'amarrage géostationnaires autour de l'équateur.",
-      "costCredits": 28000,
-      "costResources": { "fe": 1800, "tic": 380, "micro": 220 },
+      "costCredits": 22000,
+      "costResources": { "fe": 1400, "tic": 320, "micro": 190 },
       "sustainedTicksReq": 180,
       "minSurplusMW": 250
     },
@@ -276,8 +276,8 @@
       "stage": 2,
       "name": "Squelette Torique",
       "description": "Assemblage de la poutre principale en alliage TiC et câblage porteur.",
-      "costCredits": 55000,
-      "costResources": { "tic": 620, "micro": 380, "d2": 420 },
+      "costCredits": 42000,
+      "costResources": { "tic": 520, "micro": 320, "d2": 360 },
       "sustainedTicksReq": 240,
       "minSurplusMW": 400
     },
@@ -285,8 +285,8 @@
       "stage": 3,
       "name": "Collecteurs Photovoltaïques",
       "description": "Déploiement des voiles de silicium haute réflectance à haute altitude.",
-      "costCredits": 92000,
-      "costResources": { "si": 2600, "micro": 640, "qcore": 90 },
+      "costCredits": 68000,
+      "costResources": { "si": 2100, "micro": 480, "qcore": 75 },
       "sustainedTicksReq": 300,
       "minSurplusMW": 600
     },
@@ -294,8 +294,8 @@
       "stage": 4,
       "name": "Relais Supraconducteurs",
       "description": "Interconnexion sans perte de l'anneau par cœurs quantiques et Hélium-3.",
-      "costCredits": 145000,
-      "costResources": { "qcore": 170, "he3": 140, "d2": 720 },
+      "costCredits": 110000,
+      "costResources": { "qcore": 140, "he3": 115, "d2": 580 },
       "sustainedTicksReq": 300,
       "minSurplusMW": 850
     },
@@ -303,8 +303,8 @@
       "stage": 5,
       "name": "Activation du Cœur Hélios",
       "description": "Fermeture de la boucle de résonance stellaire et ignition de l'Anneau.",
-      "costCredits": 220000,
-      "costResources": { "qcore": 260, "he3": 240, "tic": 950 },
+      "costCredits": 165000,
+      "costResources": { "qcore": 220, "he3": 195, "tic": 780 },
       "sustainedTicksReq": 360,
       "minSurplusMW": 1100
     }

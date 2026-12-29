@@ -1,13 +1,20 @@
 # HELIOS GRID — DEV LOG
 
-## Phase 0 (0.0 → 0.2) — VALIDÉE
-- Dépôt public isolé créé : `https://github.com/Julau49/helios-grid` (pages cible : `https://julau49.github.io/helios-grid/`).
-- Vite 6 + React 19 + TS strict + Tailwind v4 + Three.js + Zustand + Vitest + tsx configurés.
-- PWA iOS (`manifest.webmanifest`, icônes PNG procédurales 192×192 et 512×512) et workflow `.github/workflows/deploy.yml` en place.
+## Phases 0 à 2 — VALIDÉES
+- Dépôt public isolé `Julau49/helios-grid`, Vite 6 + React 19 + TS strict + Tailwind v4 + Three.js + Zustand + Vitest.
+- Données JSON complètes (22 bâtiments, 54 technologies, 10 événements, 24 dilemmes, 3 factions, 3 doctrines, 5 ères, 5 stades Dyson).
+- Topologie Goldberg duale exacte (252 / 362 tuiles, tri CCW strict), solveur Dijkstra multi-sources exact, thermodynamique, production, marché OU, contrats, événements, dilemmes, Dyson, double slot de sauvegarde + Base64 + Offline Catch-Up 12 h.
+- Tests unitaires : 4/4 suites, 11/11 tests PASS.
 
-## Phase 1.1 — VALIDÉE
-- Contrats figés `src/engine/types.ts` et PRNG déterministe `src/engine/prng.ts`.
-- Données JSON complètes : `economy_config.json`, `buildings.json` (22 bâtiments), `tech_tree.json` (54 nœuds), `factions_contracts.json`, `events.json` (10 événements), `dilemmas.json` (24 dilemmes).
+## Phase 3 — VALIDÉE
+- Simulateur Monte-Carlo 300 runs (`scripts/simulate_economy.ts`) exécuté et documenté dans `docs/BALANCE_REPORT.md`.
+- Calibration `storageCap` (600 → 850) et coûts Dyson. Softlock = 0/300, Ère 2 = 29,0 min (PASS).
 
-## Prochaine étape : Phase 1.2
-- Coder `src/engine/planet_generator.ts` (Goldberg dual exact F=5/F=6, tri CCW garanti, 6 biomes) et `tests/planet_generator.test.ts`.
+## Phases 4 à 8 — VALIDÉES
+- Pipeline 3D PBR procédural (Sobel normal maps), WebGL2 HDR `HalfFloatType` avec fallback automatique LDR / direct render iOS Safari, `webglcontextlost`/`restored`.
+- Audit 3D : 22/22 modèles multi-éléments présents (`EnergyModels`, `IndustryModels`, `SupportModels`), 100 % des shaders en `precision highp float;`.
+- VFX construction 1,5 s, arcs Bézier GLSL pulsants, drones orbitaux, météo/météorites/interception laser, Anneau de Dyson 5 stades, badges diégétiques cliquables.
+- HUD tactile glassmorphism iOS (80 % planète visible, snapshot throttlé 4 Hz), audio Web Audio API procédural, onboarding 5 missions.
+
+## Phase 9 — DÉPLOIEMENT
+- Vérification `typecheck && test && build`, commit `release(v1.0.0)`, push `origin main`, activation GitHub Pages en mode GitHub Actions et vérification live.

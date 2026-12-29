@@ -1,0 +1,539 @@
+import {
+  acceptContract,
+  deliverContract,
+  generateContractBoard,
+  repayLoanEarly,
+  stepContractsAndLoans,
+  takeLoan,
+} from './contract_engine';
+import { BUILDING_MAP, ECONOMY_CONFIG } from './data_registry';
+import { maybeTriggerDilemma, resolveDilemma } from './dilemma_engine';
+import { contributeToDyson, stepDysonCheck } from './dyson_engine';
+import { stepEvents, type ActiveEventModifiers } from './event_engine';
+import { applyAutoSell, buyResource, createInitialMarket, hasActiveSpaceElevator, sellResource, stepMarketCycle } from './market_engine';
+import { generatePlanet } from './planet_generator';
+import { SeededRNG } from './prng';
+import { solvePowerGrid, type PowerSolverRuntime } from './power_grid';
+import { stepProduction } from './production_engine';
+import {
+  computeModifiers,
+  getBuildingCost,
+  getRepairCost,
+  getUpgradeCost,
+  isBuildingUnlocked,
+  unlockTech,
+} from './tech_engine';
+import { stepThermal } from './thermal_engine';
+import type {
+  BuildingInstance,
+  DoctrineId,
+  GameState,
+  PowerGridSnapshot,
+  ResourceId,
+  TileData,
+} from './types';
+
+export interface OfflineReport {
+  elapsedSeconds: number;
+  cyclesSimulated: number;
+  creditsDelta: number;
+  scienceDelta: number;
+  resourcesDelta: Record<ResourceId, number>;
+}
+
+export interface SimulationStepOutput {
+  power: PowerGridSnapshot;
+  events: ActiveEventModifiers;
+  eraAdvancedTo?: 2 | 3 | 4 | 5;
+  newDilemma: boolean;
+  meteorEvents: ActiveEventModifiers['meteorEvents'];
+}
+
+export class HeliosSimulation {
+  public state: GameState;
+  public tiles: TileData[];
+  public rng: SeededRNG;
+  public lastPower: PowerGridSnapshot;
+  public lastEvents: ActiveEventModifiers;
+  public powerRuntime: PowerSolverRuntime;
+  private nextEventCountdown: { value: number };
+  private nextDilemmaCountdown: { value: number };
+  private lastDissipatedHeat = 0;
+
+  constructor(initialState?: GameState, seed = 2049, planetSize: 'standard' | 'large' = 'standard', modifier: GameState['planetModifier'] = 'balanced', prestigeLevel = 0) {
+    if (initialState) {
+      this.state = initialState;
+      this.tiles = generatePlanet(initialState.seed, initialState.planetSize, initialState.planetModifier);
+      this.rng = new SeededRNG((initialState.seed ^ (initialState.tick * 2654435761)) >>> 0);
+    } else {
+      this.tiles = generatePlanet(seed, planetSize, modifier);
+      this.rng = new SeededRNG(seed);
+      this.state = createNewGameState(this.tiles, this.rng, seed, planetSize, modifier, prestigeLevel);
+    }
+    this.powerRuntime = { brownoutTimerSec: 0, blackoutRemainingSec: 0 };
+    this.nextEventCountdown = { value: this.rng.int(220, 380) };
+    this.nextDilemmaCountdown = { value: this.rng.int(420, 620) };
+    this.lastEvents = {
+      solarMult: 1,
+      stormBonusMW: 0,
+      heatDelta: 0,
+      wearMult: 1,
+      isStormActive: false,
+      auroraActive: false,
+      marketShocks: {},
+      meteorEvents: [],
+    };
+    const mods = computeModifiers(this.state);
+    this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 1, 0, 0, false);
+  }
+
+  public tick(): SimulationStepOutput {
+    const s = this.state;
+    const prevEra = s.era;
+    const hadDilemma = s.pendingDilemma !== null;
+
+    s.tick++;
+    const ticksPerCycle = ECONOMY_CONFIG.ticksPerCycle;
+    const isNewCycle = s.tick % ticksPerCycle === 0;
+    if (isNewCycle) {
+      s.cycle++;
+    }
+    // Rotation solaire continue (ou figée si verrouillage tidal)
+    if (s.planetModifier !== 'tidally_locked') {
+      s.sunAngle = (s.tick / ticksPerCycle) * Math.PI * 2;
+    }
+
+    const mods = computeModifiers(s);
+
+    // 1. Événements & Dilemmes
+    const events = stepEvents(s, this.tiles, this.rng, mods, this.nextEventCountdown);
+    this.lastEvents = events;
+    maybeTriggerDilemma(s, this.rng, this.nextDilemmaCountdown);
+
+    // 2. Solveur électrique exact Dijkstra multi-sources
+    const power = solvePowerGrid(
+      s,
+      this.tiles,
+      mods,
+      this.powerRuntime,
+      events.solarMult,
+      events.stormBonusMW,
+      this.lastDissipatedHeat,
+      true
+    );
+    this.lastPower = power;
+
+    // 3. Thermodynamique locale + diffusion
+    const thermal = stepThermal(s, this.tiles, mods, power, events.heatDelta);
+    this.lastDissipatedHeat = thermal.dissipatedHeatTotal;
+
+    // 4. Production, Science, Usure & Drones
+    stepProduction(s, this.tiles, mods, power, events.wearMult, events.isStormActive);
+
+    // 5. Marché & Auto-vente (fin de cycle)
+    if (isNewCycle) {
+      stepMarketCycle(s, this.rng, mods, events.marketShocks);
+    }
+    applyAutoSell(s, mods);
+
+    // 6. Contrats & Prêts
+    stepContractsAndLoans(s, this.rng, mods, isNewCycle);
+
+    // 7. Dyson & Transitions d'Ère
+    stepDysonCheck(s, power, mods);
+    checkEraTransitions(s, power);
+    updateOnboardingStep(s);
+
+    return {
+      power,
+      events,
+      eraAdvancedTo: s.era > prevEra ? (s.era as 2 | 3 | 4 | 5) : undefined,
+      newDilemma: !hadDilemma && s.pendingDilemma !== null,
+      meteorEvents: events.meteorEvents,
+    };
+  }
+
+  public applyOfflineCatchUp(elapsedSecondsRaw: number): OfflineReport | null {
+    const elapsedSeconds = Math.min(ECONOMY_CONFIG.maxOfflineSeconds, Math.max(0, Math.floor(elapsedSecondsRaw)));
+    if (elapsedSeconds < 60) return null;
+
+    const startCredits = this.state.credits;
+    const startScience = this.state.science;
+    const startRes = { ...this.state.resources };
+
+    // Simulation agrégée sécurisée par pas de cycle moyen (zéro catastrophe destructrice hors-ligne)
+    const ticksPerCycle = ECONOMY_CONFIG.ticksPerCycle;
+    const cycles = Math.max(1, Math.floor(elapsedSeconds / ticksPerCycle));
+    const cappedCycles = Math.min(cycles, 240);
+    const scale = cycles / cappedCycles;
+    const mods = computeModifiers(this.state);
+
+    for (let c = 0; c < cappedCycles; c++) {
+      this.state.cycle++;
+      this.state.tick += ticksPerCycle;
+      this.state.sunAngle = (this.state.cycle * 0.7) % (Math.PI * 2);
+      const avgPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 0.85, 0, this.lastDissipatedHeat, false);
+      const rep = stepProduction(this.state, this.tiles, mods, avgPower, 0.4, false);
+      // Étaler sur ticksPerCycle * scale
+      const extraMult = ticksPerCycle * scale - 1;
+      for (const k of Object.keys(rep.netResourcesPerTick) as ResourceId[]) {
+        this.state.resources[k] = Math.max(
+          0,
+          Math.min(this.state.storageCap, this.state.resources[k] + rep.netResourcesPerTick[k] * extraMult)
+        );
+      }
+      this.state.science += rep.sciencePerTick * extraMult;
+      this.state.credits += rep.passiveCreditsPerTick * extraMult;
+      this.state.stats.totalCreditsEarned += rep.passiveCreditsPerTick * extraMult;
+      stepMarketCycle(this.state, this.rng, mods, {});
+    }
+
+    const resourcesDelta = {} as Record<ResourceId, number>;
+    for (const k of Object.keys(startRes) as ResourceId[]) {
+      resourcesDelta[k] = Math.round(this.state.resources[k] - startRes[k]);
+    }
+
+    return {
+      elapsedSeconds,
+      cyclesSimulated: cycles,
+      creditsDelta: Math.round(this.state.credits - startCredits),
+      scienceDelta: Math.round(this.state.science - startScience),
+      resourcesDelta,
+    };
+  }
+
+  // --- Actions Joueur ---
+
+  public canBuildOnTile(tileId: number, typeId: string): { ok: boolean; reason?: string } {
+    const def = BUILDING_MAP[typeId];
+    if (!def) return { ok: false, reason: 'Bâtiment inconnu' };
+    const tile = this.tiles[tileId];
+    if (!tile) return { ok: false, reason: 'Tuile invalide' };
+    if (this.state.buildings[tileId]) return { ok: false, reason: 'Tuile déjà occupée' };
+    if (!isBuildingUnlocked(this.state, typeId)) return { ok: false, reason: 'Technologie requise' };
+    if (def.allowedBiomes !== 'any' && !def.allowedBiomes.includes(tile.biome)) {
+      return { ok: false, reason: 'Biome incompatible' };
+    }
+    if (def.unique) {
+      for (const b of Object.values(this.state.buildings)) {
+        if (b.typeId === typeId) return { ok: false, reason: 'Structure unique déjà construite' };
+      }
+    }
+    const cost = getBuildingCost(this.state, def);
+    if (this.state.credits < cost.credits) return { ok: false, reason: 'Crédits ₡ insuffisants' };
+    for (const [res, amt] of Object.entries(cost.resources)) {
+      if (amt && this.state.resources[res as ResourceId] < amt) {
+        return { ok: false, reason: `${res.toUpperCase()} insuffisant` };
+      }
+    }
+    return { ok: true };
+  }
+
+  public buildOnTile(tileId: number, typeId: string, instant = false): boolean {
+    const check = this.canBuildOnTile(tileId, typeId);
+    if (!check.ok) return false;
+    const def = BUILDING_MAP[typeId];
+    const cost = getBuildingCost(this.state, def);
+
+    this.state.credits -= cost.credits;
+    this.state.stats.totalCreditsSpent += cost.credits;
+    for (const [res, amt] of Object.entries(cost.resources)) {
+      if (amt) this.state.resources[res as ResourceId] -= amt;
+    }
+
+    const inst: BuildingInstance = {
+      uid: `b_${tileId}_${this.state.tick}`,
+      typeId,
+      tileId,
+      level: 1,
+      integrity: 100,
+      enabled: true,
+      buildProgress: instant ? 1 : 0.05,
+      storedMWh: def.storageMWh ? def.storageMWh * 0.25 : undefined,
+      lastEfficiency: 1,
+      localHeat: this.state.tileHeat[tileId] ?? 0,
+    };
+    this.state.buildings[tileId] = inst;
+
+    // Auto-lier un nouveau Relais Laser à un autre relais existant
+    if (def.isLaserRelay) {
+      const other = Object.values(this.state.buildings).find(
+        (b) => b.tileId !== tileId && BUILDING_MAP[b.typeId]?.isLaserRelay
+      );
+      if (other) {
+        inst.linkedTileId = other.tileId;
+        other.linkedTileId = tileId;
+      }
+    }
+    return true;
+  }
+
+  public upgradeBuilding(tileId: number): boolean {
+    const b = this.state.buildings[tileId];
+    if (!b || b.level >= 3) return false;
+    const def = BUILDING_MAP[b.typeId];
+    if (!def) return false;
+    const mods = computeModifiers(this.state);
+    if (b.level === 2 && def.category === 'industry' && !mods.unlockLevel3Extractors) {
+      return false;
+    }
+    const cost = getUpgradeCost(def, b.level);
+    if (!cost) return false;
+    if (this.state.credits < cost.credits) return false;
+    for (const [res, amt] of Object.entries(cost.resources)) {
+      if (amt && this.state.resources[res as ResourceId] < amt) return false;
+    }
+    this.state.credits -= cost.credits;
+    this.state.stats.totalCreditsSpent += cost.credits;
+    for (const [res, amt] of Object.entries(cost.resources)) {
+      if (amt) this.state.resources[res as ResourceId] -= amt;
+    }
+    b.level = (b.level + 1) as 2 | 3;
+    b.integrity = 100;
+    return true;
+  }
+
+  public repairBuilding(tileId: number): boolean {
+    const b = this.state.buildings[tileId];
+    if (!b || b.integrity >= 100) return false;
+    const cost = getRepairCost(this.state, b.integrity);
+    if (this.state.credits < cost.credits) return false;
+    if (this.state.resources.tic < cost.tic) return false;
+    this.state.credits -= cost.credits;
+    this.state.stats.totalCreditsSpent += cost.credits;
+    this.state.resources.tic -= cost.tic;
+    b.integrity = 100;
+    return true;
+  }
+
+  public demolishBuilding(tileId: number): boolean {
+    const b = this.state.buildings[tileId];
+    if (!b) return false;
+    const def = BUILDING_MAP[b.typeId];
+    if (def) {
+      const refund = Math.round(def.costCredits * 0.45);
+      this.state.credits += refund;
+    }
+    delete this.state.buildings[tileId];
+    return true;
+  }
+
+  public toggleBuilding(tileId: number): boolean {
+    const b = this.state.buildings[tileId];
+    if (!b) return false;
+    b.enabled = !b.enabled;
+    return true;
+  }
+
+  public chooseDoctrine(doctrine: Exclude<DoctrineId, 'none'>): boolean {
+    if (this.state.doctrine !== 'none' || this.state.era < 2) return false;
+    this.state.doctrine = doctrine;
+    return true;
+  }
+
+  public unlockTechnology(techId: string): boolean {
+    return unlockTech(this.state, techId);
+  }
+
+  public sell(resource: ResourceId, qty: number) {
+    return sellResource(this.state, resource, qty, computeModifiers(this.state));
+  }
+
+  public buy(resource: ResourceId, qty: number) {
+    return buyResource(this.state, resource, qty, computeModifiers(this.state));
+  }
+
+  public acceptOffer(contractId: string): boolean {
+    return acceptContract(this.state, contractId);
+  }
+
+  public deliverOffer(contractId: string): boolean {
+    return deliverContract(this.state, contractId, this.lastPower);
+  }
+
+  public requestLoan(offerId: string): boolean {
+    return takeLoan(this.state, offerId, computeModifiers(this.state));
+  }
+
+  public repayLoan(loanId: string): boolean {
+    return repayLoanEarly(this.state, loanId);
+  }
+
+  public chooseDilemmaOption(choiceId: string): boolean {
+    return resolveDilemma(this.state, choiceId);
+  }
+
+  public advanceDyson() {
+    return contributeToDyson(this.state, computeModifiers(this.state));
+  }
+
+  public startPrestige(modifier: GameState['planetModifier'], newSeed?: number): void {
+    const nextPrestige = this.state.prestigeLevel + 1;
+    const seed = newSeed ?? ((this.state.seed * 1664525 + 1013904223) >>> 0);
+    this.tiles = generatePlanet(seed, this.state.planetSize, modifier);
+    this.rng = new SeededRNG(seed);
+    this.state = createNewGameState(this.tiles, this.rng, seed, this.state.planetSize, modifier, nextPrestige);
+    this.powerRuntime = { brownoutTimerSec: 0, blackoutRemainingSec: 0 };
+    const mods = computeModifiers(this.state);
+    this.lastPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 1, 0, 0, false);
+  }
+
+  public getPreviewDelta(tileId: number, typeId: string): { mw: number; heat: number; prodText: string } {
+    const def = BUILDING_MAP[typeId];
+    const tile = this.tiles[tileId];
+    if (!def || !tile) return { mw: 0, heat: 0, prodText: '—' };
+    const mods = computeModifiers(this.state);
+    const biomeBonus =
+      def.preferredBiomes?.includes(tile.biome) && def.preferredBiomeBonus
+        ? def.preferredBiomeBonus
+        : 1;
+    let mw = -def.powerDemandMW * mods.powerDemandMult;
+    if (def.powerProdMW > 0) {
+      mw = def.powerProdMW * biomeBonus * (def.powerType === 'solar' ? mods.solarProdMult : 1) * mods.energyProdBonus;
+    }
+    const heat = def.coolingOutput
+      ? -def.coolingOutput * (tile.biome === 'cryo_pole' ? ECONOMY_CONFIG.thermal.polarCoolingBonus * mods.polarHeatpipeMult : 1)
+      : def.heatOutput * mods.heatOutputMult;
+
+    let prodText = 'Support réseau';
+    if (def.outputs) {
+      const entries = Object.entries(def.outputs).map(([k, v]) => {
+        const val = (v ?? 0) * biomeBonus * 60;
+        return `+${val.toFixed(1)} ${ECONOMY_CONFIG.resources[k as ResourceId].symbol}/cycle`;
+      });
+      prodText = entries.join(', ');
+    } else if (def.sciencePerTick) {
+      prodText = `+${(def.sciencePerTick * biomeBonus * mods.scienceMult * 60).toFixed(0)} Ω/cycle`;
+    } else if (def.storageMWh) {
+      prodText = `${Math.round(def.storageMWh * mods.batteryCapMult)} MWh stock`;
+    } else if (def.powerProdMW > 0) {
+      prodText = `+${mw.toFixed(0)} MW crête`;
+    } else if (def.coolingOutput) {
+      prodText = `${heat.toFixed(0)} °K dissipation`;
+    }
+    return { mw: Math.round(mw * 10) / 10, heat: Math.round(heat * 10) / 10, prodText };
+  }
+}
+
+function createNewGameState(
+  tiles: TileData[],
+  rng: SeededRNG,
+  seed: number,
+  planetSize: 'standard' | 'large',
+  planetModifier: GameState['planetModifier'],
+  prestigeLevel: number
+): GameState {
+  const start = ECONOMY_CONFIG.startingState;
+  const state: GameState = {
+    saveVersion: 4,
+    seed,
+    planetSize,
+    tick: 0,
+    cycle: 0,
+    sunAngle: 0.4,
+    era: 1,
+    doctrine: 'none',
+    prestigeLevel,
+    planetModifier,
+    credits: start.credits,
+    science: start.science,
+    resources: { ...start.resources },
+    storageCap: start.storageCap,
+    globalHeat: 8,
+    tileHeat: new Array(tiles.length).fill(0),
+    buildings: {},
+    unlockedTechs: [],
+    factionReputation: { helios: 10, aegis: 10, vespera: 10 },
+    contractStreak: 0,
+    availableContracts: [],
+    activeContracts: [],
+    loans: [],
+    market: createInitialMarket(),
+    activeEvents: [],
+    pendingDilemma: null,
+    dysonStage: 0,
+    dysonProgress: { fe: 0, si: 0, h2o: 0, tic: 0, micro: 0, d2: 0, qcore: 0, he3: 0 },
+    dysonSustainedTicks: 0,
+    onboardingStep: 0,
+    autoSellThresholds: {},
+    stats: {
+      totalCreditsEarned: start.credits,
+      totalCreditsSpent: 0,
+      contractsCompleted: 0,
+      blackoutsCount: 0,
+      meteoritesIntercepted: 0,
+      eraReachedTicks: { 1: 0 },
+    },
+    lastSavedAtMs: Date.now(),
+  };
+
+  // Placement groupé des bâtiments de départ côté jour pour garantir un démarrage connecté et sain
+  const starterSunDir = [Math.cos(0.4), 0.14, Math.sin(0.4)];
+  const dayTiles = tiles
+    .slice()
+    .sort((a, b) => {
+      const da = a.normal[0] * starterSunDir[0] + a.normal[1] * starterSunDir[1] + a.normal[2] * starterSunDir[2];
+      const db = b.normal[0] * starterSunDir[0] + b.normal[1] * starterSunDir[1] + b.normal[2] * starterSunDir[2];
+      return db - da;
+    });
+
+  const anchor = dayTiles.find((t) => t.biome === 'basalt_plateau' || t.biome === 'regolith') ?? dayTiles[0];
+  const cluster: number[] = [anchor.id, ...anchor.neighbors];
+
+  start.starterBuildings.forEach((sb, idx) => {
+    const tid = cluster[idx % cluster.length];
+    const def = BUILDING_MAP[sb.typeId];
+    if (!def || state.buildings[tid]) return;
+    state.buildings[tid] = {
+      uid: `starter_${idx}`,
+      typeId: sb.typeId,
+      tileId: tid,
+      level: 1,
+      integrity: 100,
+      enabled: true,
+      buildProgress: 1,
+      storedMWh: def.storageMWh ? def.storageMWh * 0.65 : undefined,
+      lastEfficiency: 1,
+      localHeat: 4,
+    };
+  });
+
+  const mods = computeModifiers(state);
+  state.availableContracts = generateContractBoard(state, rng, mods, 4);
+  return state;
+}
+
+function checkEraTransitions(state: GameState, power: PowerGridSnapshot): void {
+  if (state.era >= 5) return;
+  const nextDef = ECONOMY_CONFIG.eras[state.era];
+  if (!nextDef) return;
+  if (nextDef.reqProdMW && power.totalProductionMW < nextDef.reqProdMW) return;
+  if (nextDef.reqCyclesSurvived && state.cycle < nextDef.reqCyclesSurvived) return;
+  if (nextDef.reqTechCount && state.unlockedTechs.length < nextDef.reqTechCount) return;
+  if (nextDef.reqDoctrine && state.doctrine === 'none') return;
+  if (nextDef.reqMaxHeat && state.globalHeat > nextDef.reqMaxHeat) return;
+  if (nextDef.reqSurplusMW && power.netFlowMW < nextDef.reqSurplusMW) return;
+  if (nextDef.reqBuildingType === 'space_elevator' && !hasActiveSpaceElevator(state)) return;
+
+  state.era = nextDef.era;
+  state.stats.eraReachedTicks[state.era] = state.tick;
+}
+
+function updateOnboardingStep(state: GameState): void {
+  const bList = Object.values(state.buildings);
+  if (state.onboardingStep === 0 && bList.some((b) => b.typeId === 'silicon_drill')) {
+    state.onboardingStep = 1;
+  }
+  if (state.onboardingStep === 1 && bList.some((b) => b.typeId === 'telemetry_lab')) {
+    state.onboardingStep = 2;
+  }
+  if (state.onboardingStep === 2 && state.unlockedTechs.length >= 1) {
+    state.onboardingStep = 3;
+  }
+  if (state.onboardingStep === 3 && state.stats.contractsCompleted >= 1) {
+    state.onboardingStep = 4;
+  }
+  if (state.onboardingStep === 4 && bList.length >= 7) {
+    state.onboardingStep = 5;
+  }
+}

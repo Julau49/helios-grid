@@ -1,0 +1,479 @@
+import { create } from 'zustand';
+import { subscribeWithSelector } from 'zustand/middleware';
+import { soundEngine } from '../audio/SoundEngine';
+import { HeliosSimulation, type OfflineReport } from '../engine/simulation';
+import { clearSavedGame, exportSaveBase64, importSaveBase64, loadGameState, saveGameState } from '../engine/save_manager';
+import { canUnlockTech } from '../engine/tech_engine';
+import type {
+  ActiveContract,
+  ActiveDilemma,
+  BuildingInstance,
+  DoctrineId,
+  FactionId,
+  GameState,
+  MarketEntry,
+  OverlayMode,
+  ResourceId,
+  TileData,
+} from '../engine/types';
+import type { ProjectedBadge } from '../render/DiegeticBadges';
+import type { RenderQuality } from '../render/SceneManager';
+
+export type ModalId =
+  | null
+  | 'tech'
+  | 'market'
+  | 'contracts'
+  | 'doctrine'
+  | 'dyson'
+  | 'settings';
+
+export interface HudSnapshot {
+  tick: number;
+  cycle: number;
+  era: 1 | 2 | 3 | 4 | 5;
+  doctrine: DoctrineId;
+  prestigeLevel: number;
+  planetModifier: GameState['planetModifier'];
+  credits: number;
+  science: number;
+  storageCap: number;
+  globalHeat: number;
+  resources: Record<ResourceId, number>;
+  powerProdMW: number;
+  powerDemandMW: number;
+  powerLossMW: number;
+  netFlowMW: number;
+  storedMWh: number;
+  maxStorageMWh: number;
+  globalEfficiency: number;
+  blackoutSec: number;
+  mwHistory: number[];
+  unlockedTechs: string[];
+  hasBuyableTech: boolean;
+  hasDeliverableContract: boolean;
+  factionReputation: Record<FactionId, number>;
+  contractStreak: number;
+  availableContracts: ActiveContract[];
+  activeContracts: ActiveContract[];
+  loans: GameState['loans'];
+  market: Record<ResourceId, MarketEntry>;
+  activeEvents: GameState['activeEvents'];
+  pendingDilemma: ActiveDilemma | null;
+  dysonStage: 0 | 1 | 2 | 3 | 4 | 5;
+  dysonSustainedTicks: number;
+  onboardingStep: number;
+  autoSellThresholds: Partial<Record<ResourceId, number>>;
+  buildingsCount: number;
+  selectedBuilding: BuildingInstance | null;
+  selectedTile: TileData | null;
+  stats: GameState['stats'];
+}
+
+interface GameStore {
+  sim: HeliosSimulation;
+  hud: HudSnapshot;
+  speed: 0 | 1 | 2 | 4;
+  overlay: OverlayMode;
+  quality: RenderQuality;
+  muted: boolean;
+  selectedTileId: number | null;
+  activeModal: ModalId;
+  badges: ProjectedBadge[];
+  offlineReport: OfflineReport | null;
+  toast: { message: string; kind: 'info' | 'success' | 'error'; id: number } | null;
+  onBuildTrigger?: (tileId: number) => void;
+  onFocusTile?: (tileId: number) => void;
+  onDysonStageUp?: () => void;
+  onPlanetReset?: () => void;
+
+  setCallbacks: (cbs: {
+    onBuildTrigger?: (tileId: number) => void;
+    onFocusTile?: (tileId: number) => void;
+    onDysonStageUp?: () => void;
+    onPlanetReset?: () => void;
+  }) => void;
+  refreshSnapshot: () => void;
+  setSpeed: (s: 0 | 1 | 2 | 4) => void;
+  setOverlay: (o: OverlayMode) => void;
+  setQuality: (q: RenderQuality) => void;
+  toggleMute: () => void;
+  selectTile: (tileId: number | null) => void;
+  openModal: (m: ModalId) => void;
+  setBadges: (badges: ProjectedBadge[]) => void;
+  dismissOfflineReport: () => void;
+  showToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
+  focusAlertTile: (tileId: number) => void;
+
+  // Actions métier
+  build: (tileId: number, typeId: string) => void;
+  upgrade: (tileId: number) => void;
+  repair: (tileId: number) => void;
+  demolish: (tileId: number) => void;
+  toggleBuilding: (tileId: number) => void;
+  unlockTech: (techId: string) => void;
+  chooseDoctrine: (d: Exclude<DoctrineId, 'none'>) => void;
+  sellResource: (r: ResourceId, qty: number) => void;
+  buyResource: (r: ResourceId, qty: number) => void;
+  setAutoSell: (r: ResourceId, threshold: number | undefined) => void;
+  acceptContract: (id: string) => void;
+  deliverContract: (id: string) => void;
+  takeLoan: (offerId: string) => void;
+  repayLoan: (loanId: string) => void;
+  resolveDilemma: (choiceId: string) => void;
+  advanceDyson: () => void;
+  startPrestige: (modifier: GameState['planetModifier']) => void;
+  saveNow: () => void;
+  exportBase64: () => string;
+  importBase64: (str: string) => boolean;
+  resetSave: () => void;
+}
+
+const mwHistoryBuf: number[] = [];
+let toastSeq = 1;
+
+function createInitialSim(): { sim: HeliosSimulation; offlineReport: OfflineReport | null } {
+  const saved = loadGameState();
+  if (saved) {
+    const sim = new HeliosSimulation(saved);
+    const elapsed = (Date.now() - (saved.lastSavedAtMs || Date.now())) / 1000;
+    const offlineReport = sim.applyOfflineCatchUp(elapsed);
+    return { sim, offlineReport };
+  }
+  return { sim: new HeliosSimulation(undefined, 2049, 'standard', 'balanced', 0), offlineReport: null };
+}
+
+function buildSnapshot(sim: HeliosSimulation, selectedTileId: number | null): HudSnapshot {
+  const s = sim.state;
+  const p = sim.lastPower;
+
+  // Vérifier si au moins 1 tech est achetable
+  let hasBuyableTech = false;
+  for (const id of [
+    'helio_trackers', 'high_density_cells', 'hv_cabling', 'smart_load_shed',
+    'vibratory_drills', 'plasma_arc_furnaces', 'photovoltaic_lithography',
+    'passive_heatsinks', 'cryo_active_cooling', 'pressurized_silos',
+    'maintenance_drones_mk1', 'algo_brokerage', 'helios_accreditation',
+  ]) {
+    if (canUnlockTech(s, id).ok) {
+      hasBuyableTech = true;
+      break;
+    }
+  }
+
+  let hasDeliverableContract = false;
+  for (const c of s.activeContracts) {
+    const ok = Object.entries(c.requirements).every(
+      ([res, req]) => !req || s.resources[res as ResourceId] >= req
+    );
+    if (ok && (c.maxHeatConstraint === undefined || s.globalHeat <= c.maxHeatConstraint)) {
+      hasDeliverableContract = true;
+      break;
+    }
+  }
+
+  return {
+    tick: s.tick,
+    cycle: s.cycle,
+    era: s.era,
+    doctrine: s.doctrine,
+    prestigeLevel: s.prestigeLevel,
+    planetModifier: s.planetModifier,
+    credits: s.credits,
+    science: s.science,
+    storageCap: s.storageCap,
+    globalHeat: s.globalHeat,
+    resources: { ...s.resources },
+    powerProdMW: p.totalProductionMW,
+    powerDemandMW: p.totalDemandMW,
+    powerLossMW: p.totalLossMW,
+    netFlowMW: p.netFlowMW,
+    storedMWh: p.storedMWh,
+    maxStorageMWh: p.maxStorageMWh,
+    globalEfficiency: p.globalEfficiency,
+    blackoutSec: p.blackoutRemainingSec,
+    mwHistory: mwHistoryBuf.slice(-28),
+    unlockedTechs: [...s.unlockedTechs],
+    hasBuyableTech,
+    hasDeliverableContract,
+    factionReputation: { ...s.factionReputation },
+    contractStreak: s.contractStreak,
+    availableContracts: s.availableContracts.map((c) => ({ ...c })),
+    activeContracts: s.activeContracts.map((c) => ({ ...c })),
+    loans: s.loans.map((l) => ({ ...l })),
+    market: Object.fromEntries(
+      Object.entries(s.market).map(([k, v]) => [k, { ...v, history: [...v.history], forecast: [...v.forecast] }])
+    ) as Record<ResourceId, MarketEntry>,
+    activeEvents: s.activeEvents.map((e) => ({ ...e })),
+    pendingDilemma: s.pendingDilemma,
+    dysonStage: s.dysonStage,
+    dysonSustainedTicks: s.dysonSustainedTicks,
+    onboardingStep: s.onboardingStep,
+    autoSellThresholds: { ...s.autoSellThresholds },
+    buildingsCount: Object.keys(s.buildings).length,
+    selectedBuilding: selectedTileId !== null && s.buildings[selectedTileId] ? { ...s.buildings[selectedTileId] } : null,
+    selectedTile: selectedTileId !== null ? sim.tiles[selectedTileId] ?? null : null,
+    stats: { ...s.stats },
+  };
+}
+
+export function pushMwHistorySample(netMW: number): void {
+  mwHistoryBuf.push(Math.round(netMW));
+  if (mwHistoryBuf.length > 36) mwHistoryBuf.shift();
+}
+
+const init = createInitialSim();
+
+export const useGameStore = create<GameStore>()(
+  subscribeWithSelector((set, get) => ({
+    sim: init.sim,
+    hud: buildSnapshot(init.sim, null),
+    speed: 1,
+    overlay: 'standard',
+    quality: 'quality',
+    muted: false,
+    selectedTileId: null,
+    activeModal: null,
+    badges: [],
+    offlineReport: init.offlineReport,
+    toast: null,
+
+    setCallbacks: (cbs) => set(cbs),
+    refreshSnapshot: () => {
+      const { sim, selectedTileId } = get();
+      set({ hud: buildSnapshot(sim, selectedTileId) });
+    },
+    setSpeed: (speed) => {
+      soundEngine.playClick();
+      set({ speed });
+    },
+    setOverlay: (overlay) => {
+      soundEngine.playClick();
+      set({ overlay });
+    },
+    setQuality: (quality) => {
+      soundEngine.playClick();
+      set({ quality });
+    },
+    toggleMute: () => {
+      const next = !get().muted;
+      soundEngine.setMuted(next);
+      set({ muted: next });
+    },
+    selectTile: (tileId) => {
+      soundEngine.playClick();
+      const { sim } = get();
+      set({ selectedTileId: tileId, hud: buildSnapshot(sim, tileId) });
+    },
+    openModal: (m) => {
+      soundEngine.playClick();
+      set({ activeModal: get().activeModal === m ? null : m });
+    },
+    setBadges: (badges) => set({ badges }),
+    dismissOfflineReport: () => set({ offlineReport: null }),
+    showToast: (message, kind = 'info') => {
+      const id = toastSeq++;
+      set({ toast: { message, kind, id } });
+      setTimeout(() => {
+        if (get().toast?.id === id) set({ toast: null });
+      }, 2800);
+    },
+    focusAlertTile: (tileId) => {
+      get().onFocusTile?.(tileId);
+      get().selectTile(tileId);
+    },
+
+    build: (tileId, typeId) => {
+      const { sim, onBuildTrigger, showToast, refreshSnapshot } = get();
+      const check = sim.canBuildOnTile(tileId, typeId);
+      if (!check.ok) {
+        soundEngine.playError();
+        showToast(check.reason ?? 'Construction impossible', 'error');
+        return;
+      }
+      if (sim.buildOnTile(tileId, typeId, false)) {
+        soundEngine.playBuildLaser();
+        onBuildTrigger?.(tileId);
+        showToast('Construction orbitale engagée', 'success');
+        refreshSnapshot();
+      }
+    },
+    upgrade: (tileId) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      if (sim.upgradeBuilding(tileId)) {
+        soundEngine.playSuccess();
+        showToast('Structure améliorée', 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast('Ressources insuffisantes pour améliorer', 'error');
+      }
+    },
+    repair: (tileId) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      if (sim.repairBuilding(tileId)) {
+        soundEngine.playSuccess();
+        showToast('Intégrité restaurée à 100 %', 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast('Crédits ou TiC insuffisants', 'error');
+      }
+    },
+    demolish: (tileId) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      if (sim.demolishBuilding(tileId)) {
+        soundEngine.playClick();
+        showToast('Structure démantelée (45 % remboursés)', 'info');
+        refreshSnapshot();
+      }
+    },
+    toggleBuilding: (tileId) => {
+      soundEngine.playClick();
+      get().sim.toggleBuilding(tileId);
+      get().refreshSnapshot();
+    },
+    unlockTech: (techId) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      if (sim.unlockTechnology(techId)) {
+        soundEngine.playSuccess();
+        showToast('Technologie débloquée', 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+      }
+    },
+    chooseDoctrine: (d) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      if (sim.chooseDoctrine(d)) {
+        soundEngine.playSuccess();
+        showToast('Doctrine planétaire ratifiée', 'success');
+        refreshSnapshot();
+      }
+    },
+    sellResource: (r, qty) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      const res = sim.sell(r, qty);
+      if (res.ok) {
+        soundEngine.playSuccess();
+        showToast(`Vendu : +${Math.round(res.netCredits)} ₡`, 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast(res.reason ?? 'Vente refusée', 'error');
+      }
+    },
+    buyResource: (r, qty) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      const res = sim.buy(r, qty);
+      if (res.ok) {
+        soundEngine.playClick();
+        showToast(`Acheté : -${Math.round(res.cost)} ₡`, 'info');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast(res.reason ?? 'Achat refusé', 'error');
+      }
+    },
+    setAutoSell: (r, threshold) => {
+      const s = get().sim.state;
+      if (threshold === undefined || threshold <= 0) delete s.autoSellThresholds[r];
+      else s.autoSellThresholds[r] = threshold;
+      get().refreshSnapshot();
+    },
+    acceptContract: (id) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      if (sim.acceptOffer(id)) {
+        soundEngine.playClick();
+        showToast('Contrat orbital signé', 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast('Maximum 3 contrats actifs', 'error');
+      }
+    },
+    deliverContract: (id) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      if (sim.deliverOffer(id)) {
+        soundEngine.playSuccess();
+        showToast('Livraison confirmée ! Prime créditée.', 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast('Conditions de livraison non remplies', 'error');
+      }
+    },
+    takeLoan: (offerId) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      if (sim.requestLoan(offerId)) {
+        soundEngine.playSuccess();
+        showToast('Emprunt orbital débloqué', 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast('Conditions d’emprunt non remplies', 'error');
+      }
+    },
+    repayLoan: (loanId) => {
+      const { sim, refreshSnapshot } = get();
+      if (sim.repayLoan(loanId)) {
+        soundEngine.playClick();
+        refreshSnapshot();
+      }
+    },
+    resolveDilemma: (choiceId) => {
+      const { sim, refreshSnapshot, showToast } = get();
+      if (sim.chooseDilemmaOption(choiceId)) {
+        soundEngine.playSuccess();
+        showToast('Décision transmise à l’équipage', 'info');
+        refreshSnapshot();
+      }
+    },
+    advanceDyson: () => {
+      const { sim, refreshSnapshot, showToast, onDysonStageUp } = get();
+      const res = sim.advanceDyson();
+      if (res.ok) {
+        soundEngine.playSuccess();
+        onDysonStageUp?.();
+        showToast(`Stade ${sim.state.dysonStage}/5 de l’Anneau de Dyson achevé !`, 'success');
+        refreshSnapshot();
+      } else {
+        soundEngine.playError();
+        showToast(res.reason ?? 'Impossible de progresser', 'error');
+      }
+    },
+    startPrestige: (modifier) => {
+      const { sim, refreshSnapshot, onPlanetReset, showToast } = get();
+      sim.startPrestige(modifier);
+      saveGameState(sim.state);
+      onPlanetReset?.();
+      set({ activeModal: null, selectedTileId: null });
+      showToast('Nouvelle exoplanète initialisée (+10 % rendement ancestral)', 'success');
+      refreshSnapshot();
+    },
+    saveNow: () => {
+      saveGameState(get().sim.state);
+      get().showToast('Sauvegarde locale sécurisée', 'success');
+    },
+    exportBase64: () => exportSaveBase64(get().sim.state),
+    importBase64: (str) => {
+      const state = importSaveBase64(str);
+      if (!state) return false;
+      const newSim = new HeliosSimulation(state);
+      saveGameState(newSim.state);
+      set({ sim: newSim, selectedTileId: null, activeModal: null });
+      get().onPlanetReset?.();
+      get().refreshSnapshot();
+      get().showToast('Sauvegarde importée', 'success');
+      return true;
+    },
+    resetSave: () => {
+      clearSavedGame();
+      const newSim = new HeliosSimulation(undefined, (Date.now() >>> 0), 'standard', 'balanced', 0);
+      set({ sim: newSim, selectedTileId: null, activeModal: null });
+      get().onPlanetReset?.();
+      get().refreshSnapshot();
+      get().showToast('Nouvelle colonie lancée', 'info');
+    },
+  }))
+);
