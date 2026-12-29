@@ -118,7 +118,8 @@ export class BiomePropsMesh {
   private iceMesh: THREE.InstancedMesh;
   private pebbleMesh: THREE.InstancedMesh;
   private treeMesh: THREE.InstancedMesh;
-  private duneMesh: THREE.InstancedMesh;
+  private duneRockMesh: THREE.InstancedMesh;
+  private succulentMesh: THREE.InstancedMesh;
   private ventSteamMesh: THREE.InstancedMesh;
   private birdMesh: THREE.InstancedMesh;
   private ventSteamTiles: number[] = [];
@@ -176,13 +177,22 @@ export class BiomePropsMesh {
     ]);
     const treeMat = makePropShaderMaterial(0.06, 12.0, 0.22, [0.74, 0.94, 0.78], this.sunUniform);
 
-    // 6. regolith : très fines ondulations de sable fondues au biome (zéro pastille orange)
-    const duneGeo = mergeParts([
-      tintPart(new THREE.SphereGeometry(0.12, 10, 7).scale(1.65, 0.14, 0.78).translate(0.04, 0.002, -0.04), '#E5B26E'),
-      tintPart(new THREE.SphereGeometry(0.082, 9, 6).scale(1.45, 0.15, 0.72).translate(-0.09, 0.002, 0.08), '#D69859'),
-      tintPart(new THREE.SphereGeometry(0.036, 8, 6).scale(1.1, 0.78, 1.0).translate(0.11, 0.022, 0.09), '#7DA67A'),
+    // 6a. regolith (variante rare ~17 %) : petit rocher stratifié / arche en grès pâle
+    const duneRockGeo = mergeParts([
+      tintPart(new THREE.CylinderGeometry(0.068, 0.115, 0.095, 7).scale(1.25, 1.0, 0.92).translate(0.0, 0.042, 0.0), '#E1B77A'),
+      tintPart(new THREE.CylinderGeometry(0.052, 0.072, 0.068, 7).scale(1.15, 1.0, 0.88).translate(0.02, 0.115, -0.01), '#C7935F'),
+      tintPart(new THREE.SphereGeometry(0.042, 8, 6).scale(1.3, 0.58, 1.0).translate(-0.08, 0.018, 0.06), '#E1B77A'),
     ]);
-    const duneMat = makePropShaderMaterial(0.04, 10.0, 0.16, [1.0, 0.88, 0.70], this.sunUniform);
+    const duneRockMat = makePropShaderMaterial(0.08, 14.0, 0.18, [1.0, 0.90, 0.74], this.sunUniform);
+
+    // 6b. regolith (variante rare ~16 %) : minuscule duo de succulentes/palmes sauge-sarcelle
+    const succulentGeo = mergeParts([
+      tintPart(new THREE.CylinderGeometry(0.016, 0.022, 0.065, 6).rotateZ(0.24).translate(-0.03, 0.03, 0.0), '#B38E68'),
+      tintPart(new THREE.SphereGeometry(0.044, 8, 6).scale(1.2, 0.72, 0.95).translate(-0.045, 0.075, 0.0), '#5FA686'),
+      tintPart(new THREE.CylinderGeometry(0.012, 0.018, 0.048, 6).rotateZ(-0.28).translate(0.045, 0.022, 0.035), '#B38E68'),
+      tintPart(new THREE.SphereGeometry(0.032, 8, 6).scale(1.15, 0.72, 0.95).translate(0.06, 0.055, 0.04), '#74B999'),
+    ]);
+    const succulentMat = makePropShaderMaterial(0.06, 12.0, 0.22, [0.76, 0.96, 0.88], this.sunUniform);
 
     // 7. Volutes de vapeur rondes corail-crème montant doucement depuis les calderas
     const steamGeo = new THREE.SphereGeometry(0.052, 9, 7);
@@ -201,8 +211,8 @@ export class BiomePropsMesh {
     ]);
     const birdMat = makePropShaderMaterial(0.08, 12.0, 0.28, [1.0, 0.96, 0.90], this.sunUniform);
 
-    this.geos.push(crystalGeo, peakGeo, iceGeo, pebbleGeo, treeGeo, duneGeo, steamGeo, birdGeo);
-    this.mats.push(crystalMat, peakMat, iceMat, pebbleMat, treeMat, duneMat, steamMat, birdMat);
+    this.geos.push(crystalGeo, peakGeo, iceGeo, pebbleGeo, treeGeo, duneRockGeo, succulentGeo, steamGeo, birdGeo);
+    this.mats.push(crystalMat, peakMat, iceMat, pebbleMat, treeMat, duneRockMat, succulentMat, steamMat, birdMat);
 
     const max = tiles.length;
     this.crystalMesh = new THREE.InstancedMesh(crystalGeo, crystalMat, max);
@@ -210,7 +220,8 @@ export class BiomePropsMesh {
     this.iceMesh = new THREE.InstancedMesh(iceGeo, iceMat, max);
     this.pebbleMesh = new THREE.InstancedMesh(pebbleGeo, pebbleMat, max);
     this.treeMesh = new THREE.InstancedMesh(treeGeo, treeMat, max);
-    this.duneMesh = new THREE.InstancedMesh(duneGeo, duneMat, max);
+    this.duneRockMesh = new THREE.InstancedMesh(duneRockGeo, duneRockMat, max);
+    this.succulentMesh = new THREE.InstancedMesh(succulentGeo, succulentMat, max);
     this.ventSteamMesh = new THREE.InstancedMesh(steamGeo, steamMat, max * 2);
     this.birdMesh = new THREE.InstancedMesh(birdGeo, birdMat, BIRD_COUNT);
 
@@ -220,7 +231,8 @@ export class BiomePropsMesh {
       this.iceMesh,
       this.pebbleMesh,
       this.treeMesh,
-      this.duneMesh,
+      this.duneRockMesh,
+      this.succulentMesh,
       this.ventSteamMesh,
       this.birdMesh,
     ]) {
@@ -239,7 +251,8 @@ export class BiomePropsMesh {
     let ii = 0;
     let vi = 0;
     let ti = 0;
-    let di = 0;
+    let dri = 0;
+    let sui = 0;
     this.ventSteamTiles.length = 0;
 
     for (const t of this.tiles) {
@@ -269,8 +282,9 @@ export class BiomePropsMesh {
         this.ventSteamTiles.push(t.id);
       } else if (t.biome === 'basalt_plateau' && r1 > 0.38) {
         this.treeMesh.setMatrixAt(ti++, _m);
-      } else if (t.biome === 'regolith' && r1 > 0.68) {
-        this.duneMesh.setMatrixAt(di++, _m);
+      } else if (t.biome === 'regolith' && r1 > 0.67) {
+        if (r2 > 0.48) this.duneRockMesh.setMatrixAt(dri++, _m);
+        else this.succulentMesh.setMatrixAt(sui++, _m);
       }
     }
 
@@ -279,10 +293,19 @@ export class BiomePropsMesh {
     this.iceMesh.count = ii;
     this.pebbleMesh.count = vi;
     this.treeMesh.count = ti;
-    this.duneMesh.count = di;
+    this.duneRockMesh.count = dri;
+    this.succulentMesh.count = sui;
     this.ventSteamMesh.count = this.ventSteamTiles.length * 2;
 
-    for (const m of [this.crystalMesh, this.peakMesh, this.iceMesh, this.pebbleMesh, this.treeMesh, this.duneMesh]) {
+    for (const m of [
+      this.crystalMesh,
+      this.peakMesh,
+      this.iceMesh,
+      this.pebbleMesh,
+      this.treeMesh,
+      this.duneRockMesh,
+      this.succulentMesh,
+    ]) {
       m.instanceMatrix.needsUpdate = true;
     }
   }
