@@ -196,13 +196,17 @@ describe('VISUAL_REBUILD_V6 — Verrous shaders, matériaux & géométries diora
     expect(swarm).not.toMatch(/toneMapped\s*:\s*false/);
   });
 
-  it('v6.1.0 — Lave continue 3D (zéro length(vUv-0.5)), dunes vLocalDir et spawn initial terrestre', () => {
+  it('v6.2.0 — Sable doux sans fract(), lave continue 3D, dunes vLocalDir et spawn initial terrestre', () => {
     const fsCode = stripComments(PLANET_FRAGMENT_SHADER);
     // Zéro plaque de cuisson centrée par tuile dans geothermal_rift
     expect(fsCode).not.toContain('length(vUv - vec2(0.5))');
-    // Dunes directionnelles continues en coordonnées 3D (pDir = safeNormalize(vLocalDir))
-    expect(fsCode).toContain('macroBank');
-    expect(fsCode).toContain('dot(pDir, safeNormalize(vec3(0.82, 0.34, 0.46)))');
+    // Bloc regolith : zéro fract() dent-de-scie, ondulation sin douce continue en pDir
+    const regolithMatch = fsCode.match(/if\s*\(\s*vBiomeId\s*<\s*0\.5\s*\)\s*\{([\s\S]*?)\}\s*else if/);
+    expect(regolithMatch, 'bloc regolith introuvable').not.toBeNull();
+    const regolithBlock = regolithMatch![1];
+    expect(regolithBlock).not.toContain('fract(');
+    expect(regolithBlock).toContain('sin(dot(pDir,');
+    expect(regolithBlock).toContain('softDune');
     // Zéro rond blanc central sur stratosphere_peak
     expect(fsCode).not.toContain('summitMask');
     // Vérifier sur plusieurs seeds que l'extracteur de régolithe ne tombe pas sur l'eau

@@ -134,23 +134,20 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
     vec3 rimColor = vec3(0.62, 0.86, 1.0);
 
     if (vBiomeId < 0.5) {
-      // 1. Dunes dorées sculptées (Monument Valley / Journey : continues sur vLocalDir)
-      float macroBank = fbm3(pDir * 1.8);
-      float warp = fbm3(pDir * 4.5) * 1.35;
-      float wave = fract(dot(pDir, safeNormalize(vec3(0.82, 0.34, 0.46))) * 14.0 + warp);
-      // Pente longue au vent + revers court ombré
-      float ridge = smoothstep(0.0, 0.58, wave) * (1.0 - smoothstep(0.58, 1.0, wave));
-      vec3 sandShadow = vec3(0.80, 0.58, 0.37);    // #CC945E abricot-pêche doux
-      vec3 sandMid = vec3(0.91, 0.75, 0.49);       // #E7C07D sable miel doré
-      vec3 sandCrest = vec3(0.96, 0.87, 0.67);     // #F5DFAC crème-champagne chaud
-      albedo = mix(sandShadow, sandMid, smoothstep(0.05, 0.75, ridge));
-      albedo = mix(albedo, sandCrest, smoothstep(0.56, 0.96, ridge) * 0.78);
-      // Macro-variation continentale calme (bancs champagne vs miel/pêche)
-      albedo = mix(albedo, sandCrest, smoothstep(0.45, 0.82, macroBank) * 0.28);
-      albedo = mix(albedo, sandShadow, smoothstep(0.42, 0.14, macroBank) * 0.18);
-      specStrength = 0.12;
-      shininess = 22.0;
-      rimColor = vec3(1.0, 0.90, 0.72);
+      // 1. Sable doux Monument Valley / Dorfromantik (zéro rayure, zéro fract, faible contraste)
+      float m1 = fbm3(pDir * 1.9 + vec3(2.1, 0.7, 1.3));
+      float m2 = fbm3(pDir * 4.2 + vec3(m1 * 0.9, -m1 * 0.6, 0.4));
+      float dune = 0.5 + 0.5 * sin(dot(pDir, safeNormalize(vec3(0.78, 0.30, 0.54))) * 4.8 + m1 * 2.4);
+      float softDune = smoothstep(0.18, 0.82, dune);
+      vec3 sandLow = vec3(0.85, 0.67, 0.47);   // #D9AB78 abricot sable doux
+      vec3 sandMid = vec3(0.91, 0.78, 0.57);   // #E8C692 sable doré chaud
+      vec3 sandHi = vec3(0.95, 0.87, 0.72);    // #F3DFB8 crème champagne
+      vec3 sand = mix(sandLow, sandMid, smoothstep(0.25, 0.75, m1 * 0.65 + m2 * 0.35));
+      sand = mix(sand, sandHi, softDune * 0.32);
+      albedo = sand;
+      specStrength = 0.04;
+      shininess = 10.0;
+      rimColor = vec3(0.98, 0.89, 0.75);
     } else if (vBiomeId < 1.5) {
       // 2. Lagons Cristallins Azur (eau + caustiques + écume pastel)
       float shore = smoothstep(0.56, 0.92, vEdgeFactor);
