@@ -1,0 +1,354 @@
+{
+  "ticksPerCycle": 60,
+  "maxOfflineSeconds": 43200,
+  "planetRadius": 5.0,
+  "startingState": {
+    "credits": 650,
+    "science": 20,
+    "storageCap": 600,
+    "resources": {
+      "fe": 120,
+      "si": 80,
+      "h2o": 50,
+      "tic": 20,
+      "micro": 10,
+      "d2": 10,
+      "qcore": 0,
+      "he3": 0
+    },
+    "starterBuildings": [
+      { "typeId": "solar_panel", "preferredBiome": "basalt_plateau" },
+      { "typeId": "solar_panel", "preferredBiome": "regolith" },
+      { "typeId": "battery_ls", "preferredBiome": "basalt_plateau" },
+      { "typeId": "regolith_extractor", "preferredBiome": "regolith" }
+    ]
+  },
+  "resources": {
+    "fe": {
+      "name": "Régolithe Ferreux",
+      "symbol": "Fe",
+      "tier": 1,
+      "basePrice": 4.2,
+      "color": "#B8734B",
+      "ouTheta": 0.14,
+      "ouSigma": 0.08,
+      "saturationAlpha": 0.0005
+    },
+    "si": {
+      "name": "Silicium Cristallin",
+      "symbol": "Si",
+      "tier": 1,
+      "basePrice": 5.8,
+      "color": "#7FD8FF",
+      "ouTheta": 0.14,
+      "ouSigma": 0.09,
+      "saturationAlpha": 0.0006
+    },
+    "h2o": {
+      "name": "Glace Cryogénique",
+      "symbol": "H₂O",
+      "tier": 1,
+      "basePrice": 5.0,
+      "color": "#9AD1E8",
+      "ouTheta": 0.15,
+      "ouSigma": 0.08,
+      "saturationAlpha": 0.0006
+    },
+    "tic": {
+      "name": "Alliage Titane-Carbone",
+      "symbol": "TiC",
+      "tier": 2,
+      "basePrice": 24,
+      "color": "#CBD5E1",
+      "ouTheta": 0.12,
+      "ouSigma": 0.11,
+      "saturationAlpha": 0.0014
+    },
+    "micro": {
+      "name": "Micro-Circuits",
+      "symbol": "µC",
+      "tier": 2,
+      "basePrice": 36,
+      "color": "#38BDF8",
+      "ouTheta": 0.12,
+      "ouSigma": 0.12,
+      "saturationAlpha": 0.0018
+    },
+    "d2": {
+      "name": "Deutérium Liquide",
+      "symbol": "D₂",
+      "tier": 2,
+      "basePrice": 32,
+      "color": "#00E5FF",
+      "ouTheta": 0.13,
+      "ouSigma": 0.13,
+      "saturationAlpha": 0.0016
+    },
+    "qcore": {
+      "name": "Cœur Supraconducteur",
+      "symbol": "QC",
+      "tier": 3,
+      "basePrice": 240,
+      "color": "#00FF9D",
+      "ouTheta": 0.10,
+      "ouSigma": 0.15,
+      "saturationAlpha": 0.004
+    },
+    "he3": {
+      "name": "Isotope Hélium-3",
+      "symbol": "He³",
+      "tier": 3,
+      "basePrice": 310,
+      "color": "#FFB703",
+      "ouTheta": 0.10,
+      "ouSigma": 0.16,
+      "saturationAlpha": 0.0045
+    }
+  },
+  "powerGrid": {
+    "baseEdgeLoss": 0.04,
+    "htCableLoss": 0.02,
+    "superconductorLoss": 0.002,
+    "solarExponent": 0.85,
+    "batteryBaseChargeEff": 0.85,
+    "batteryTechChargeEff": 0.96,
+    "brownoutRatioThreshold": 0.4,
+    "brownoutTriggerTicks": 15,
+    "blackoutDurationTicks": 10,
+    "blackoutWearPenalty": 3,
+    "cogenHeatToMWFactor": 0.15,
+    "basePassiveCreditsPerCycle": 28
+  },
+  "thermal": {
+    "neighborDiffusionRate": 0.25,
+    "containmentReduction": 0.6,
+    "localOverheatTemp": 80,
+    "overheatEffMult": 0.65,
+    "overheatWearMult": 2.0,
+    "globalAmbientDecay": 0.08,
+    "globalHeatScale": 0.065,
+    "globalStormThreshold": 50,
+    "globalCriticalThreshold": 75,
+    "polarCoolingBonus": 2.0,
+    "volcanicHeatMult": 1.35,
+    "cryoHeatMult": 0.72,
+    "passiveHeatReductionTech": 0.15,
+    "magnetosphereHeatReduction": 0.35
+  },
+  "maintenance": {
+    "lowIntegrityThreshold": 50,
+    "lowIntegrityEffMult": 0.5,
+    "repairCostCreditsPerIntegrity": 0.9,
+    "repairCostTicPerIntegrity": 0.04,
+    "shieldWearReduction": 0.35,
+    "regolithArmorReduction": 0.3
+  },
+  "market": {
+    "historyLength": 24,
+    "forecastSteps": 3,
+    "minPriceMult": 0.35,
+    "maxPriceMult": 2.8,
+    "launchTaxCreditsBase": 18,
+    "launchTaxD2PerUnit": 0.015,
+    "launchCostReductionTech": 0.3,
+    "buySpreadMult": 1.18,
+    "saturationDecayPerCycle": 0.16
+  },
+  "eras": [
+    {
+      "era": 1,
+      "name": "Avant-Poste Solaire",
+      "subtitle": "Survie jour/nuit et extraction primaire",
+      "trialName": "Déploiement Initial",
+      "trialDescription": "Établissez une première grille solaire autonome."
+    },
+    {
+      "era": 2,
+      "name": "Maillage Trans-Planétaire",
+      "subtitle": "Doctrine planétaire & chaîne TiC / µC / D₂",
+      "reqProdMW": 150,
+      "reqCyclesSurvived": 28,
+      "reqNoBlackout": false,
+      "trialName": "Première Nuit Longue",
+      "trialDescription": "Atteindre 150 MW produits et tenir 28 cycles de développement."
+    },
+    {
+      "era": 3,
+      "name": "Industrialisation Cryo & Fusion",
+      "subtitle": "Réacteurs Tokamak, pôles et défenses actives",
+      "reqProdMW": 420,
+      "reqTechCount": 8,
+      "reqDoctrine": true,
+      "trialName": "Tempête Solaire de Classe X",
+      "trialDescription": "Choisir une Doctrine, débloquer 8 technologies et atteindre 420 MW."
+    },
+    {
+      "era": 4,
+      "name": "Supraconductivité & Ascenseur Orbital",
+      "subtitle": "Raffinage Quantique et exportations orbitales",
+      "reqProdMW": 950,
+      "reqMaxHeat": 65,
+      "reqTechCount": 18,
+      "trialName": "Essaim Météoritique Orbital",
+      "trialDescription": "Maintenir la chaleur globale < 65 %, 18 technologies et 950 MW."
+    },
+    {
+      "era": 5,
+      "name": "Projet Anneau de Dyson",
+      "subtitle": "Mégastructure orbitale en 5 phases",
+      "reqProdMW": 1500,
+      "reqSurplusMW": 150,
+      "reqBuildingType": "space_elevator",
+      "trialName": "Allumage de l'Ascenseur Orbital",
+      "trialDescription": "Activer l'Ascenseur Orbital avec 1 500 MW produits et 150 MW de surplus."
+    }
+  ],
+  "doctrines": {
+    "heavy_industry": {
+      "name": "Industrielle Lourde",
+      "subtitle": "Rendement maximal au prix d'une signature thermique accrue",
+      "pros": [
+        "+25 % extraction et raffinage industriel",
+        "-25 % pénalités sur les contrats Hélios",
+        "Accès aux nœuds de surcadencement"
+      ],
+      "cons": [
+        "+20 % chaleur émise par l'ensemble du réseau",
+        "Réputation Aegis plafonnée à 70"
+      ],
+      "modifiers": {
+        "industryProdMult": 1.25,
+        "heliosPenaltyMult": 0.75,
+        "heatOutputMult": 1.2,
+        "aegisRepCap": 70
+      }
+    },
+    "cryo_balance": {
+      "name": "Cryo-Équilibre",
+      "subtitle": "Ingénierie thermodynamique propre et excellence scientifique",
+      "pros": [
+        "-30 % chaleur émise par les installations",
+        "+35 % production de Science Ω et primes Aegis",
+        "Accès à la fusion propre Hélium-3"
+      ],
+      "cons": [
+        "+20 % coût de construction des fonderies",
+        "Pénalités doublées si chaleur globale > 60 %"
+      ],
+      "modifiers": {
+        "heatOutputMult": 0.7,
+        "scienceMult": 1.35,
+        "aegisRewardMult": 1.35,
+        "foundryCostMult": 1.2,
+        "highHeatPenaltyMult": 2.0
+      }
+    },
+    "orbital_arbitrage": {
+      "name": "Arbitrage Orbital",
+      "subtitle": "Domination commerciale inter-système et levier financier",
+      "pros": [
+        "+20 % marges de vente et récompenses de contrats",
+        "Accès anticipé à l'achat sur le marché orbital",
+        "Taux d'intérêt des prêts réduit de 40 %"
+      ],
+      "cons": [
+        "+15 % consommation énergétique des bâtiments"
+      ],
+      "modifiers": {
+        "tradeMarginMult": 1.2,
+        "earlyMarketBuy": 1,
+        "loanInterestMult": 0.6,
+        "powerDemandMult": 1.15
+      }
+    }
+  },
+  "dysonStages": [
+    {
+      "stage": 1,
+      "name": "Ancres Orbitales",
+      "description": "Déploiement de 12 points d'amarrage géostationnaires autour de l'équateur.",
+      "costCredits": 28000,
+      "costResources": { "fe": 1800, "tic": 380, "micro": 220 },
+      "sustainedTicksReq": 180,
+      "minSurplusMW": 250
+    },
+    {
+      "stage": 2,
+      "name": "Squelette Torique",
+      "description": "Assemblage de la poutre principale en alliage TiC et câblage porteur.",
+      "costCredits": 55000,
+      "costResources": { "tic": 620, "micro": 380, "d2": 420 },
+      "sustainedTicksReq": 240,
+      "minSurplusMW": 400
+    },
+    {
+      "stage": 3,
+      "name": "Collecteurs Photovoltaïques",
+      "description": "Déploiement des voiles de silicium haute réflectance à haute altitude.",
+      "costCredits": 92000,
+      "costResources": { "si": 2600, "micro": 640, "qcore": 90 },
+      "sustainedTicksReq": 300,
+      "minSurplusMW": 600
+    },
+    {
+      "stage": 4,
+      "name": "Relais Supraconducteurs",
+      "description": "Interconnexion sans perte de l'anneau par cœurs quantiques et Hélium-3.",
+      "costCredits": 145000,
+      "costResources": { "qcore": 170, "he3": 140, "d2": 720 },
+      "sustainedTicksReq": 300,
+      "minSurplusMW": 850
+    },
+    {
+      "stage": 5,
+      "name": "Activation du Cœur Hélios",
+      "description": "Fermeture de la boucle de résonance stellaire et ignition de l'Anneau.",
+      "costCredits": 220000,
+      "costResources": { "qcore": 260, "he3": 240, "tic": 950 },
+      "sustainedTicksReq": 360,
+      "minSurplusMW": 1100
+    }
+  ],
+  "prestige": {
+    "bonusPerLevel": 0.1,
+    "modifiers": {
+      "balanced": {
+        "name": "Exoplanète Équilibrée",
+        "description": "Conditions atmosphériques nominales pour le déploiement initial.",
+        "solarMult": 1.0,
+        "heatMult": 1.0,
+        "stormMult": 1.0,
+        "prodMult": 1.0
+      },
+      "tidally_locked": {
+        "name": "Verrouillage Tidal",
+        "description": "Soleil figé : face diurne brûlante, face nocturne glaciale. +30 % rendement solaire.",
+        "solarMult": 1.3,
+        "heatMult": 1.15,
+        "stormMult": 1.1,
+        "prodMult": 1.08
+      },
+      "volcanic": {
+        "name": "Monde Volcanique",
+        "description": "Fissures géothermiques denses mais chaleur ambiante +35 %.",
+        "solarMult": 0.88,
+        "heatMult": 1.35,
+        "stormMult": 1.4,
+        "prodMult": 1.2
+      },
+      "cryo_desert": {
+        "name": "Désert Cryogénique",
+        "description": "Refroidissement naturel massif (-28 % chaleur) mais insolation faible.",
+        "solarMult": 0.78,
+        "heatMult": 0.72,
+        "stormMult": 1.25,
+        "prodMult": 1.1
+      }
+    }
+  },
+  "events": {
+    "minIntervalTicks": 240,
+    "maxIntervalTicks": 540,
+    "dilemmaIntervalTicks": 660
+  }
+}

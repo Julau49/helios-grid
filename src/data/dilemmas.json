@@ -1,0 +1,246 @@
+[
+  {
+    "id": "dil_01_dust_cargo",
+    "title": "Convoi Ensablé en Approche",
+    "description": "Un cargo minier en détresse demande une autorisation d'atterrissage d'urgence sur votre plateau principal.",
+    "minEra": 1,
+    "choices": [
+      { "id": "rescue", "label": "Escorter et récupérer la cargaison", "effectSummary": "+80 Fe, +40 Si, -45 ₡ carburant", "effects": { "credits": -45, "resources": { "fe": 80, "si": 40 } } },
+      { "id": "salvage_fee", "label": "Exiger un droit de transit", "effectSummary": "+220 ₡, -4 réputation Hélios", "effects": { "credits": 220, "reputation": { "helios": -4 } } }
+    ]
+  },
+  {
+    "id": "dil_02_solar_anomaly",
+    "title": "Résonance Photovoltaïque",
+    "description": "Vos ingénieurs détectent une harmonique inhabituelle sur la bande d'absorption du silicium local.",
+    "minEra": 1,
+    "choices": [
+      { "id": "analyze", "label": "Allouer les capteurs à l'étude", "effectSummary": "+45 Ω Science, -120 ₡", "effects": { "science": 45, "credits": -120 } },
+      { "id": "sell_data", "label": "Vendre la télémétrie brute à Aegis", "effectSummary": "+280 ₡, +6 rép. Aegis", "effects": { "credits": 280, "reputation": { "aegis": 6 } } },
+      { "id": "calibrate", "label": "Recalibrer instantanément (Traqueurs)", "effectSummary": "+75 Ω Science, +260 ₡", "requiredTechId": "helio_trackers", "effects": { "science": 75, "credits": 260 } }
+    ]
+  },
+  {
+    "id": "dil_03_ice_pocket",
+    "title": "Poche Cryogénique Sous-Surface",
+    "description": "Un forage révèle une nappe de glace pure sous pression à proximité de l'équateur.",
+    "minEra": 1,
+    "choices": [
+      { "id": "harvest", "label": "Siphonner pour les stocks", "effectSummary": "+95 H₂O, -3 °K chaleur", "effects": { "resources": { "h2o": 95 }, "heatDelta": -3 } },
+      { "id": "vent", "label": "Ouvrir en purge thermique globale", "effectSummary": "-10 °K chaleur globale", "effects": { "heatDelta": -10 } }
+    ]
+  },
+  {
+    "id": "dil_04_worker_fatigue",
+    "title": "Fatigue des Équipes d'Orbite",
+    "description": "Après plusieurs nuits longues consécutives, les opérateurs demandent une fenêtre de maintenance sécurisée.",
+    "minEra": 1,
+    "choices": [
+      { "id": "grant", "label": "Accorder une rotation complète", "effectSummary": "+15 % intégrité réseau, -180 ₡", "effects": { "repairAll": 15, "credits": -180 } },
+      { "id": "bonus", "label": "Doubler la prime de quart", "effectSummary": "-120 ₡, +5 rép. Hélios", "effects": { "credits": -120, "reputation": { "helios": 5 } } },
+      { "id": "automate", "label": "Basculer sur les drones (Mk.I)", "effectSummary": "+25 % intégrité, +40 Ω", "requiredTechId": "maintenance_drones_mk1", "effects": { "repairAll": 25, "science": 40 } }
+    ]
+  },
+  {
+    "id": "dil_05_vespera_tip",
+    "title": "Fuite d'Information Vespera",
+    "description": "Un courtier anonyme propose la date exacte d'une pénurie de Titane-Carbone dans le secteur voisin.",
+    "minEra": 2,
+    "choices": [
+      { "id": "buy_tip", "label": "Financer le renseignement (-350 ₡)", "effectSummary": "Hausse du cours TiC (+40 %), +5 rép. Vespera", "requiredCredits": 350, "effects": { "credits": -350, "marketBoostResource": "tic", "marketBoostMult": 1.4, "reputation": { "vespera": 5 } } },
+      { "id": "report", "label": "Transmettre au régulateur Aegis", "effectSummary": "+90 Ω Science, +10 rép. Aegis, -5 Vespera", "effects": { "science": 90, "reputation": { "aegis": 10, "vespera": -5 } } }
+    ]
+  },
+  {
+    "id": "dil_06_thermal_spike",
+    "title": "Poche Magmatique Instable",
+    "description": "Les sismographes enregistrent un dégazage rapide sous l'une des failles exploitées.",
+    "minEra": 2,
+    "choices": [
+      { "id": "throttle", "label": "Purger et stabiliser le manteau", "effectSummary": "-8 °K chaleur, -300 ₡", "effects": { "heatDelta": -8, "credits": -300 } },
+      { "id": "exploit", "label": "Surpressuriser les turbines", "effectSummary": "+60 TiC, +8 °K chaleur", "effects": { "resources": { "tic": 60 }, "heatDelta": 8 } },
+      { "id": "cryo_cap", "label": "Injecter du fluide cryo (Cryo-Actif)", "effectSummary": "-12 °K chaleur, +45 TiC", "requiredTechId": "cryo_active_cooling", "effects": { "heatDelta": -12, "resources": { "tic": 45 } } }
+    ]
+  },
+  {
+    "id": "dil_07_research_grant",
+    "title": "Bourse d'Observation Aegis",
+    "description": "L'Institut Aegis recherche un site de mesure longue durée pour calibrer ses interféromètres.",
+    "minEra": 2,
+    "choices": [
+      { "id": "accept", "label": "Héberger la station de mesure", "effectSummary": "+140 Ω Science, +9 rép. Aegis", "effects": { "science": 140, "reputation": { "aegis": 9 } } },
+      { "id": "negotiate", "label": "Négocier un cofinancement", "effectSummary": "+850 ₡, +65 Ω Science", "effects": { "credits": 850, "science": 65 } }
+    ]
+  },
+  {
+    "id": "dil_08_corridor_toll",
+    "title": "Transit de la Guilde Minière",
+    "description": "Une flotte indépendante demande à traverser votre espace orbital en direction de la ceinture externe.",
+    "minEra": 2,
+    "choices": [
+      { "id": "toll", "label": "Appliquer un tarif de passage", "effectSummary": "+1 100 ₡", "effects": { "credits": 1100 } },
+      { "id": "barter", "label": "Troquer du carburant contre des µC", "effectSummary": "-30 D₂, +42 µC", "effects": { "resources": { "d2": -30, "micro": 42 } } }
+    ]
+  },
+  {
+    "id": "dil_09_micro_batch",
+    "title": "Lot de Processeurs Surcadencés",
+    "description": "Une salle blanche a produit une série de µC hors tolérances mais 30 % plus rapides.",
+    "minEra": 2,
+    "choices": [
+      { "id": "deploy", "label": "Intégrer à vos laboratoires", "effectSummary": "+120 Ω Science, +4 °K chaleur", "effects": { "science": 120, "heatDelta": 4 } },
+      { "id": "export", "label": "Revendre sur le marché gris", "effectSummary": "+1 450 ₡, +7 rép. Vespera", "effects": { "credits": 1450, "reputation": { "vespera": 7 } } }
+    ]
+  },
+  {
+    "id": "dil_10_comet_tail",
+    "title": "Queue de Comète en Approche",
+    "description": "La trajectoire d'une comète périodique va frôler la haute atmosphère durant 2 cycles.",
+    "minEra": 2,
+    "choices": [
+      { "id": "collect", "label": "Capturer les glaces résiduelles", "effectSummary": "+180 H₂O, +50 D₂", "effects": { "resources": { "h2o": 180, "d2": 50 } } },
+      { "id": "study", "label": "Cartographier les isotopes rares", "effectSummary": "+150 Ω Science, +8 He³", "effects": { "science": 150, "resources": { "he3": 8 } } }
+    ]
+  },
+  {
+    "id": "dil_11_helios_audit",
+    "title": "Audit Technique Hélios",
+    "description": "Un inspecteur du Consortium contrôle la conformité structurelle de vos lignes haute tension.",
+    "minEra": 2,
+    "choices": [
+      { "id": "comply", "label": "Mettre aux normes (+20 % intégrité)", "effectSummary": "+20 % intégrité, -550 ₡, +10 rép. Hélios", "effects": { "repairAll": 20, "credits": -550, "reputation": { "helios": 10 } } },
+      { "id": "fast_track", "label": "Signer un avenant commercial", "effectSummary": "+1 200 ₡, -8 rép. Aegis", "effects": { "credits": 1200, "reputation": { "aegis": -8 } } }
+    ]
+  },
+  {
+    "id": "dil_12_cryo_leak",
+    "title": "Fissure sur le Collecteur Polaire",
+    "description": "Une vanne de détente menace de geler le collecteur nord si aucune action n'est prise.",
+    "minEra": 2,
+    "choices": [
+      { "id": "repair", "label": "Envoyer l'équipe de soudure", "effectSummary": "-450 ₡, +12 % intégrité", "effects": { "credits": -450, "repairAll": 12 } },
+      { "id": "vent_safe", "label": "Laisser purger la vapeur", "effectSummary": "-10 °K chaleur, -50 H₂O", "effects": { "heatDelta": -10, "resources": { "h2o": -50 } } }
+    ]
+  },
+  {
+    "id": "dil_13_tokamak_drift",
+    "title": "Dérive du Plasma Torique",
+    "description": "Les bobines poloïdales enregistrent une légère turbulence magnétique en charge nominale.",
+    "minEra": 3,
+    "choices": [
+      { "id": "stabilize", "label": "Injecter du D₂ de stabilisation", "effectSummary": "-40 D₂, +240 Ω Science", "effects": { "resources": { "d2": -40 }, "science": 240 } },
+      { "id": "push", "label": "Forcer la puissance de crête", "effectSummary": "+3 200 ₡, +10 °K chaleur", "effects": { "credits": 3200, "heatDelta": 10 } },
+      { "id": "shield_sync", "label": "Synchroniser les boucliers magnétiques", "effectSummary": "+310 Ω, -6 °K chaleur", "requiredTechId": "magnetic_shields", "effects": { "science": 310, "heatDelta": -6 } }
+    ]
+  },
+  {
+    "id": "dil_14_satellite_wreck",
+    "title": "Épave de Sonde Ancestrale",
+    "description": "Une ancienne sonde d'exploration dérive en orbite basse avec des composants intactes.",
+    "minEra": 3,
+    "choices": [
+      { "id": "dismantle", "label": "Récupérer les métaux supraconducteurs", "effectSummary": "+14 QC, +85 TiC", "effects": { "resources": { "qcore": 14, "tic": 85 } } },
+      { "id": "decode", "label": "Décrypter les banques mémoire", "effectSummary": "+320 Ω Science", "effects": { "science": 320 } }
+    ]
+  },
+  {
+    "id": "dil_15_he3_surge",
+    "title": "Poche Stratosphérique d'Hélium-3",
+    "description": "Un courant-jet rare concentre des isotopes d'Hélium-3 dans l'hémisphère sud.",
+    "minEra": 3,
+    "choices": [
+      { "id": "harvest_he3", "label": "Ouvrir les vannes à plein débit", "effectSummary": "+22 He³, -1 000 ₡", "effects": { "resources": { "he3": 22 }, "credits": -1000 } },
+      { "id": "short_sell", "label": "Vendre la fenêtre d'exploitation", "effectSummary": "+4 800 ₡, +8 rép. Vespera", "effects": { "credits": 4800, "reputation": { "vespera": 8 } } }
+    ]
+  },
+  {
+    "id": "dil_16_aegis_ultimatum",
+    "title": "Avertissement Thermique Aegis",
+    "description": "Les observatoires externes relèvent votre signature infrarouge et exigent une baisse d'activité.",
+    "minEra": 3,
+    "choices": [
+      { "id": "comply_cool", "label": "Purger les radiateurs d'urgence", "effectSummary": "-14 °K chaleur, +12 rép. Aegis", "effects": { "heatDelta": -14, "reputation": { "aegis": 12 } } },
+      { "id": "ignore", "label": "Ignorer et maintenir la cadence", "effectSummary": "+2 800 ₡, -12 rép. Aegis", "effects": { "credits": 2800, "reputation": { "aegis": -12 } } }
+    ]
+  },
+  {
+    "id": "dil_17_drone_firmware",
+    "title": "Mise à Jour IA des Drones",
+    "description": "Une nouvelle heuristique de trajectoire promet une maintenance plus rapide mais instable.",
+    "minEra": 3,
+    "choices": [
+      { "id": "deploy_fw", "label": "Déployer sur tout le réseau", "effectSummary": "+30 % intégrité, -900 ₡", "effects": { "repairAll": 30, "credits": -900 } },
+      { "id": "sandbox", "label": "Analyser en simulation", "effectSummary": "+220 Ω Science", "effects": { "science": 220 } }
+    ]
+  },
+  {
+    "id": "dil_18_quantum_defect",
+    "title": "Décohérence d'un Lot Quantique",
+    "description": "Trois Cœurs Supraconducteurs présentent un bruit de phase récupérable.",
+    "minEra": 4,
+    "choices": [
+      { "id": "recoil", "label": "Recalibrer sous hélium liquide", "effectSummary": "+18 QC, -1 800 ₡", "effects": { "resources": { "qcore": 18 }, "credits": -1800 } },
+      { "id": "salvage_q", "label": "Démonter pour étude théorique", "effectSummary": "+420 Ω Science", "effects": { "science": 420 } }
+    ]
+  },
+  {
+    "id": "dil_19_elevator_harmonic",
+    "title": "Harmoniques du Câble Orbital",
+    "description": "Les vents stratosphériques induisent une résonance transversale sur les haubans.",
+    "minEra": 4,
+    "choices": [
+      { "id": "damp", "label": "Installer des amortisseurs actifs", "effectSummary": "-2 400 ₡, +20 % intégrité, +10 rép. Hélios", "effects": { "credits": -2400, "repairAll": 20, "reputation": { "helios": 10 } } },
+      { "id": "throttle_lift", "label": "Ralentir le trafic temporairement", "effectSummary": "-6 °K chaleur, +180 Ω", "effects": { "heatDelta": -6, "science": 180 } }
+    ]
+  },
+  {
+    "id": "dil_20_consortium_merger",
+    "title": "Offre d'Alliance Stratégique",
+    "description": "Hélios propose de financer l'assemblage orbital contre une clause d'exclusivité commerciale.",
+    "minEra": 4,
+    "choices": [
+      { "id": "accept_helios", "label": "Signer l'accord industriel", "effectSummary": "+9 500 ₡, +15 rép. Hélios, -8 Vespera", "effects": { "credits": 9500, "reputation": { "helios": 15, "vespera": -8 } } },
+      { "id": "decline", "label": "Préserver votre indépendance", "effectSummary": "+280 Ω, +8 rép. Aegis, +8 Vespera", "effects": { "science": 280, "reputation": { "aegis": 8, "vespera": 8 } } }
+    ]
+  },
+  {
+    "id": "dil_21_vespera_heist",
+    "title": "Enchère Secrète d'Hélium-3",
+    "description": "Un syndicat externe liquide un stock complet d'Hélium-3 avant un contrôle douanier.",
+    "minEra": 4,
+    "choices": [
+      { "id": "buy_lot", "label": "Racheter le lot (-6 500 ₡)", "effectSummary": "+36 He³, +12 rép. Vespera", "requiredCredits": 6500, "effects": { "credits": -6500, "resources": { "he3": 36 }, "reputation": { "vespera": 12 } } },
+      { "id": "pass", "label": "Passer l'offre", "effectSummary": "+260 Ω Science, +6 rép. Aegis", "effects": { "science": 260, "reputation": { "aegis": 6 } } }
+    ]
+  },
+  {
+    "id": "dil_22_dyson_alignment",
+    "title": "Alignement Orbital Critique",
+    "description": "Une fenêtre gravitationnelle rare permet de réduire l'effort de mise en orbite des segments.",
+    "minEra": 5,
+    "choices": [
+      { "id": "launch_surge", "label": "Lancer un tir groupé massif", "effectSummary": "+18 000 ₡ économisés en subventions, +6 °K", "effects": { "credits": 18000, "heatDelta": 6 } },
+      { "id": "scientific_pass", "label": "Mesurer l'effet marée stellaire", "effectSummary": "+620 Ω Science, -8 °K chaleur", "effects": { "science": 620, "heatDelta": -8 } }
+    ]
+  },
+  {
+    "id": "dil_23_solar_echo",
+    "title": "Écho Électromagnétique de l'Anneau",
+    "description": "Les premiers collecteurs de Dyson amplifient la luminosité de la haute atmosphère.",
+    "minEra": 5,
+    "choices": [
+      { "id": "harvest_echo", "label": "Capter la surtension en He³", "effectSummary": "+32 He³, +24 QC", "effects": { "resources": { "he3": 32, "qcore": 24 } } },
+      { "id": "radiate", "label": "Rediriger vers le refroidissement global", "effectSummary": "-16 °K chaleur, +25 % intégrité", "effects": { "heatDelta": -16, "repairAll": 25 } }
+    ]
+  },
+  {
+    "id": "dil_24_galactic_delegate",
+    "title": "Délégation Interstellaire",
+    "description": "Des émissaires des trois factions saluent l'avancée historique du Projet Anneau de Dyson.",
+    "minEra": 5,
+    "choices": [
+      { "id": "public_charter", "label": "Ouvrir les données au public", "effectSummary": "+750 Ω Science, +15 rép. toutes factions", "effects": { "science": 750, "reputation": { "helios": 15, "aegis": 15, "vespera": 15 } } },
+      { "id": "sovereign_fund", "label": "Lever un fonds d'achèvement", "effectSummary": "+28 000 ₡, +10 rép. Hélios", "effects": { "credits": 28000, "reputation": { "helios": 10 } } }
+    ]
+  }
+]

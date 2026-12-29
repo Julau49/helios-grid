@@ -1,0 +1,26 @@
+{
+  "files": [
+    "MASTER_SPEC.md",
+    "package.json",
+    "tsconfig.json",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "index.html",
+    "public/manifest.webmanifest",
+    "public/icons/icon-192.png",
+    "public/icons/icon-512.png",
+    ".github/workflows/deploy.yml",
+    "scripts/generate_icons.ts",
+    "src/index.css",
+    "src/main.tsx",
+    "src/App.tsx",
+    "src/engine/types.ts",
+    "src/engine/prng.ts",
+    "src/data/economy_config.json",
+    "src/data/buildings.json",
+    "src/data/tech_tree.json",
+    "src/data/factions_contracts.json",
+    "src/data/events.json",
+    "src/data/dilemmas.json"
+  ]
+}

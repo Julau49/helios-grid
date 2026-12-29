@@ -1,0 +1,59 @@
+{
+  "factions": {
+    "helios": {
+      "id": "helios",
+      "name": "Consortium Hélios",
+      "tagline": "Logistique industrielle lourde et contrats de volume.",
+      "color": "#FFB703",
+      "focus": "Crédits ₡ massifs — livraisons Fe, TiC, D₂",
+      "templates": [
+        { "tier": 1, "title": "Quota Régolithe Brut", "requirements": { "fe": 140 }, "rewardCredits": 920, "rewardScience": 18, "rewardReputation": 8, "penaltyCredits": 140, "durationCycles": 10 },
+        { "tier": 1, "title": "Approvisionnement Verre Silicium", "requirements": { "si": 110 }, "rewardCredits": 980, "rewardScience": 20, "rewardReputation": 8, "penaltyCredits": 150, "durationCycles": 10 },
+        { "tier": 2, "title": "Blindage Chantier Orbital", "requirements": { "tic": 95 }, "rewardCredits": 3100, "rewardScience": 40, "rewardReputation": 11, "penaltyCredits": 480, "durationCycles": 12 },
+        { "tier": 2, "title": "Ravitaillement Flotte Cargo", "requirements": { "fe": 260, "d2": 65 }, "rewardCredits": 3450, "rewardScience": 42, "rewardReputation": 12, "penaltyCredits": 540, "durationCycles": 12 },
+        { "tier": 3, "title": "Chantier Poutre Maîtresse", "requirements": { "tic": 180, "d2": 110 }, "rewardCredits": 9600, "rewardScience": 95, "rewardReputation": 14, "penaltyCredits": 1400, "durationCycles": 15 },
+        { "tier": 4, "title": "Commande Spéciale Anneau", "requirements": { "tic": 320, "qcore": 26 }, "rewardCredits": 22500, "rewardScience": 180, "rewardReputation": 18, "penaltyCredits": 3200, "durationCycles": 18 },
+        { "tier": 5, "title": "Grand Programme Solaire", "requirements": { "tic": 520, "qcore": 55, "d2": 220 }, "rewardCredits": 48000, "rewardScience": 320, "rewardReputation": 24, "penaltyCredits": 6500, "durationCycles": 22 }
+      ]
+    },
+    "aegis": {
+      "id": "aegis",
+      "name": "Institut Aegis",
+      "tagline": "Science appliquée sous contrainte thermodynamique stricte.",
+      "color": "#00E5FF",
+      "focus": "Science Ω élevée — signature thermique maîtrisée",
+      "templates": [
+        { "tier": 1, "title": "Relevés Glaciaires Propres", "requirements": { "h2o": 100 }, "maxHeatConstraint": 65, "rewardCredits": 620, "rewardScience": 75, "rewardReputation": 10, "penaltyCredits": 120, "durationCycles": 10 },
+        { "tier": 1, "title": "Échantillons Silicium Pur", "requirements": { "si": 95 }, "maxHeatConstraint": 60, "rewardCredits": 680, "rewardScience": 82, "rewardReputation": 10, "penaltyCredits": 130, "durationCycles": 10 },
+        { "tier": 2, "title": "Capteurs de Télémétrie", "requirements": { "micro": 65 }, "maxHeatConstraint": 58, "rewardCredits": 2100, "rewardScience": 195, "rewardReputation": 13, "penaltyCredits": 380, "durationCycles": 12 },
+        { "tier": 2, "title": "Protocole Cryo-Calibrage", "requirements": { "h2o": 180, "d2": 55 }, "maxHeatConstraint": 55, "rewardCredits": 2300, "rewardScience": 220, "rewardReputation": 14, "penaltyCredits": 420, "durationCycles": 12 },
+        { "tier": 3, "title": "Observatoire Neutrino", "requirements": { "micro": 130, "d2": 90 }, "maxHeatConstraint": 52, "rewardCredits": 6800, "rewardScience": 460, "rewardReputation": 17, "penaltyCredits": 1100, "durationCycles": 15 },
+        { "tier": 4, "title": "Résonateur Supraconducteur", "requirements": { "qcore": 28, "micro": 140 }, "maxHeatConstraint": 50, "rewardCredits": 15800, "rewardScience": 920, "rewardReputation": 21, "penaltyCredits": 2500, "durationCycles": 18 },
+        { "tier": 5, "title": "Archive Stellaire Intégrale", "requirements": { "qcore": 52, "he3": 36 }, "maxHeatConstraint": 48, "rewardCredits": 34000, "rewardScience": 1650, "rewardReputation": 26, "penaltyCredits": 5200, "durationCycles": 22 }
+      ]
+    },
+    "vespera": {
+      "id": "vespera",
+      "name": "Syndicat Vespera",
+      "tagline": "Urgences orbitales haute marge et courtage de crise.",
+      "color": "#00FF9D",
+      "focus": "Crédits ₡ rapides — surplus MW & ressources rares",
+      "templates": [
+        { "tier": 1, "title": "Achat Express Ferreux", "requirements": { "fe": 110, "si": 70 }, "rewardCredits": 1250, "rewardScience": 12, "rewardReputation": 9, "penaltyCredits": 240, "durationCycles": 8 },
+        { "tier": 2, "title": "Dépannage Micro-Processeurs", "requirements": { "micro": 75 }, "minSurplusMW": 20, "rewardCredits": 4300, "rewardScience": 30, "rewardReputation": 12, "penaltyCredits": 850, "durationCycles": 9 },
+        { "tier": 2, "title": "Corridor Énergétique", "requirements": { "d2": 80 }, "minSurplusMW": 45, "rewardCredits": 4900, "rewardScience": 36, "rewardReputation": 13, "penaltyCredits": 950, "durationCycles": 9 },
+        { "tier": 3, "title": "Urgence Fonderie Externe", "requirements": { "tic": 160, "micro": 90 }, "minSurplusMW": 80, "rewardCredits": 12800, "rewardScience": 80, "rewardReputation": 16, "penaltyCredits": 2400, "durationCycles": 11 },
+        { "tier": 4, "title": "Transit Cœurs Quantiques", "requirements": { "qcore": 34 }, "minSurplusMW": 160, "rewardCredits": 31000, "rewardScience": 140, "rewardReputation": 20, "penaltyCredits": 5500, "durationCycles": 12 },
+        { "tier": 5, "title": "Enchère Hélium-3 Rare", "requirements": { "he3": 48, "qcore": 38 }, "minSurplusMW": 260, "rewardCredits": 68000, "rewardScience": 240, "rewardReputation": 28, "penaltyCredits": 11000, "durationCycles": 14 }
+      ]
+    }
+  },
+  "streakBonusPerContract": 0.08,
+  "maxStreakBonusBase": 0.32,
+  "maxStreakBonusTech": 0.6,
+  "loanOffers": [
+    { "id": "loan_micro", "name": "Crédit d'Amorçage", "amount": 2500, "cycles": 14, "interestRate": 0.14, "minEra": 1 },
+    { "id": "loan_industrial", "name": "Obligation Industrielle", "amount": 12000, "cycles": 20, "interestRate": 0.18, "minEra": 2 },
+    { "id": "loan_sovereign", "name": "Emprunt Orbital Souverain", "amount": 48000, "cycles": 28, "interestRate": 0.22, "minEra": 3 }
+  ]
+}
