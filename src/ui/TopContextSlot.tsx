@@ -88,6 +88,14 @@ export function TopContextSlot() {
           ? '#E5B567'
           : '#F2A65A';
 
+  const missingTechId =
+    mission?.hintContext?.buildingTypeId && !isBuildingUnlocked(sim.state, mission.hintContext.buildingTypeId)
+      ? BUILDING_MAP[mission.hintContext.buildingTypeId]?.requiredTechId
+      : mission?.hintContext?.techId && !sim.state.unlockedTechs.includes(mission.hintContext.techId)
+        ? mission.hintContext.techId
+        : undefined;
+  const missingTechDef = missingTechId ? TECH_MAP[missingTechId] : undefined;
+
   // Action intelligente du bouton CIBLER
   const handleTargetClick = () => {
     if (!mission) return;
@@ -101,8 +109,21 @@ export function TopContextSlot() {
         return;
       }
     }
-    if (hc?.uiTarget === 'tech') {
-      if (hc.techId) openTechFocused(hc.techId);
+    if (hc?.uiTarget === 'anomaly') {
+      const firstAnom = Object.values(sim.state.anomalies ?? {}).find(
+        (a) => a.revealed && a.status !== 'resolved'
+      );
+      if (firstAnom) {
+        setTargetHighlight(firstAnom.tileId, []);
+        onFocusTile?.(firstAnom.tileId);
+        closeMissionDetail();
+        showToast('Anomalie ciblée sur le globe', 'info');
+        return;
+      }
+    }
+    if (hc?.uiTarget === 'tech' || (missingTechDef && !hc?.uiTarget)) {
+      if (hc?.techId) openTechFocused(hc.techId);
+      else if (missingTechDef) openTechFocused(missingTechDef.id);
       else openModal('tech');
       closeMissionDetail();
       return;
@@ -111,6 +132,11 @@ export function TopContextSlot() {
     if (hc?.uiTarget === 'contracts') { openModal('contracts'); closeMissionDetail(); return; }
     if (hc?.uiTarget === 'doctrine') { openModal('doctrine'); closeMissionDetail(); return; }
     if (hc?.uiTarget === 'dyson') { openModal('dyson'); closeMissionDetail(); return; }
+    if (missingTechDef && hc?.uiTarget === 'tile') {
+      openTechFocused(missingTechDef.id);
+      closeMissionDetail();
+      return;
+    }
 
     // Ciblage intelligent d'une case libre éligible (sans ouvrir le drawer automatiquement !)
     const found = findBestEligibleTile(sim, hc?.buildingTypeId, hc?.biomeIds);
@@ -125,7 +151,8 @@ export function TopContextSlot() {
   };
 
   const targetBtnLabel =
-    mission?.hintContext?.uiTarget === 'tech'
+    mission?.hintContext?.uiTarget === 'tech' ||
+    (missingTechDef && (!mission?.hintContext?.uiTarget || mission.hintContext.uiTarget === 'tile'))
       ? 'TECH'
       : mission?.hintContext?.uiTarget === 'market'
         ? 'MARCHÉ'
@@ -211,14 +238,6 @@ export function TopContextSlot() {
       : mission?.id === 'm_1_02' || mission?.id === 'm_1_03'
         ? 'Astuce : le solaire chute la nuit (cadran JOUR/NUIT) — les batteries prennent le relais.'
         : null;
-
-  const missingTechId =
-    mission?.hintContext?.buildingTypeId && !isBuildingUnlocked(sim.state, mission.hintContext.buildingTypeId)
-      ? BUILDING_MAP[mission.hintContext.buildingTypeId]?.requiredTechId
-      : mission?.hintContext?.techId && !sim.state.unlockedTechs.includes(mission.hintContext.techId)
-        ? mission.hintContext.techId
-        : undefined;
-  const missingTechDef = missingTechId ? TECH_MAP[missingTechId] : undefined;
 
   const targetBuildingDef = mission?.hintContext?.buildingTypeId ? BUILDING_MAP[mission.hintContext.buildingTypeId] : undefined;
   const targetBuildCost = targetBuildingDef ? getBuildingCost(sim.state, targetBuildingDef) : null;

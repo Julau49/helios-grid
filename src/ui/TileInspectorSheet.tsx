@@ -95,15 +95,15 @@ export function TileInspectorSheet() {
 
   return (
     <div
-      className={`w-full max-w-lg sm:max-w-[300px] lg:max-w-none lg:w-[300px] sm:w-[292px] mx-auto pointer-events-auto glass-tactical px-3 pb-2.5 pt-1 overflow-y-auto no-scrollbar transition-all duration-200 ${
+      className={`w-full max-w-lg mx-auto pointer-events-auto glass-tactical px-3 pb-2.5 pt-1 overflow-y-auto no-scrollbar transition-all duration-200 ${
         expanded ? 'max-h-[52vh]' : 'max-h-[34vh]'
-      } [@media(orientation:landscape)_and_(min-width:640px)]:max-h-[calc(100dvh-130px)] lg:max-h-[calc(100dvh-130px)]`}
+      } [@media(orientation:landscape)_and_(min-width:640px)]:w-[292px] [@media(orientation:landscape)_and_(min-width:640px)]:max-w-none [@media(orientation:landscape)_and_(min-width:640px)]:max-h-[calc(100dvh-130px)] lg:w-[300px] lg:max-w-none lg:max-h-[calc(100dvh-130px)]`}
     >
       {/* Poignée tactile mobile (tap pour déplier / replier la fiche) */}
       <button
         type="button"
         onClick={() => setExpanded((e) => !e)}
-        className="w-full py-1.5 flex items-center justify-center lg:hidden"
+        className="w-full py-1.5 flex items-center justify-center [@media(orientation:landscape)_and_(min-width:640px)]:hidden lg:hidden"
         aria-label={expanded ? 'Réduire la fiche' : 'Déplier la fiche'}
       >
         <span className="w-9 h-1 rounded-full bg-[#EAE4D3]/30" />
@@ -298,7 +298,7 @@ export function TileInspectorSheet() {
           <div
             key={cat}
             ref={carouselRef}
-            className="flex lg:flex-col gap-2 overflow-x-auto lg:overflow-x-visible no-scrollbar pb-0.5 snap-x scroll-smooth"
+            className="flex [@media(orientation:landscape)_and_(min-width:640px)]:flex-col lg:flex-col gap-2 overflow-x-auto [@media(orientation:landscape)_and_(min-width:640px)]:overflow-x-visible lg:overflow-x-visible no-scrollbar pb-0.5 snap-x scroll-smooth"
           >
             {buildable.map((b) => {
               const unlocked = isBuildingUnlocked(sim.state, b.id);
@@ -312,7 +312,7 @@ export function TileInspectorSheet() {
                   key={b.id}
                   type="button"
                   onClick={() => build(tile.id, b.id)}
-                  className={`snap-start shrink-0 w-[184px] lg:w-full text-left aero-card p-2 transition active:scale-[0.98] ${
+                  className={`snap-start shrink-0 w-[184px] [@media(orientation:landscape)_and_(min-width:640px)]:w-full lg:w-full text-left aero-card p-2 transition active:scale-[0.98] ${
                     isMissionPick
                       ? 'border-[#F2A65A] shadow-[inset_0_1px_0_rgba(242,166,90,0.35)]'
                       : check.ok

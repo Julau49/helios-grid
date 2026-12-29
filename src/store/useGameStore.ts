@@ -389,6 +389,10 @@ export const useGameStore = create<GameStore>()(
         activeModal: null,
         offlineReport: null,
         activeRadio: null,
+        radioQueue: [],
+        missionDetailOpen: false,
+        targetHighlight: { primaryTileId: null, hintTileIds: [] },
+        focusTechId: null,
         hud: buildSnapshot(newSim, null),
       });
       get().onPlanetReset?.();
@@ -876,7 +880,15 @@ export const useGameStore = create<GameStore>()(
       sim.startPrestige(modifier);
       saveGameState(sim.state);
       onPlanetReset?.();
-      set({ activeModal: null, selectedTileId: null, endingSummary: null });
+      set({
+        activeModal: null,
+        selectedTileId: null,
+        endingSummary: null,
+        radioQueue: [],
+        missionDetailOpen: false,
+        targetHighlight: { primaryTileId: null, hintTileIds: [] },
+        focusTechId: null,
+      });
       showToast('Nouvelle exoplanète initialisée (+10 % rendement ancestral)', 'success');
       if (sim.state.previousColonies && sim.state.previousColonies.length > 0) {
         setTimeout(() => get().triggerRadio('prestige_echo'), 1400);
@@ -895,7 +907,15 @@ export const useGameStore = create<GameStore>()(
       mwHistoryBuf.length = 0;
       const newSim = new HeliosSimulation(state);
       saveGameState(newSim.state);
-      set({ sim: newSim, selectedTileId: null, activeModal: null });
+      set({
+        sim: newSim,
+        selectedTileId: null,
+        activeModal: null,
+        radioQueue: [],
+        missionDetailOpen: false,
+        targetHighlight: { primaryTileId: null, hintTileIds: [] },
+        focusTechId: null,
+      });
       get().onPlanetReset?.();
       get().refreshSnapshot();
       get().showToast('Sauvegarde importée', 'success');
@@ -905,7 +925,15 @@ export const useGameStore = create<GameStore>()(
       clearSavedGame();
       mwHistoryBuf.length = 0;
       const newSim = new HeliosSimulation(undefined, (Date.now() >>> 0), 'standard', 'balanced', 0);
-      set({ sim: newSim, selectedTileId: null, activeModal: null });
+      set({
+        sim: newSim,
+        selectedTileId: null,
+        activeModal: null,
+        radioQueue: [],
+        missionDetailOpen: false,
+        targetHighlight: { primaryTileId: null, hintTileIds: [] },
+        focusTechId: null,
+      });
       get().onPlanetReset?.();
       get().refreshSnapshot();
       get().showToast('Nouvelle colonie lancée', 'info');
