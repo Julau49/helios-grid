@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { soundEngine } from '../audio/SoundEngine';
+import { canDeliverContract } from '../engine/contract_engine';
+import { TECH_TREE } from '../engine/data_registry';
 import { HeliosSimulation, type OfflineReport } from '../engine/simulation';
 import { clearSavedGame, exportSaveBase64, importSaveBase64, loadGameState, saveGameState } from '../engine/save_manager';
 import { canUnlockTech } from '../engine/tech_engine';
@@ -83,12 +85,14 @@ interface GameStore {
   offlineReport: OfflineReport | null;
   toast: { message: string; kind: 'info' | 'success' | 'error'; id: number } | null;
   onBuildTrigger?: (tileId: number) => void;
+  onWorldDirty?: () => void;
   onFocusTile?: (tileId: number) => void;
   onDysonStageUp?: () => void;
   onPlanetReset?: () => void;
 
   setCallbacks: (cbs: {
     onBuildTrigger?: (tileId: number) => void;
+    onWorldDirty?: () => void;
     onFocusTile?: (tileId: number) => void;
     onDysonStageUp?: () => void;
     onPlanetReset?: () => void;
@@ -129,8 +133,25 @@ interface GameStore {
   resetSave: () => void;
 }
 
+const MUTE_KEY = 'helios_muted_v4';
 const mwHistoryBuf: number[] = [];
 let toastSeq = 1;
+
+function loadMutedPref(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage?.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveMutedPref(m: boolean): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage?.setItem(MUTE_KEY, m ? '1' : '0');
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function createInitialSim(): { sim: HeliosSimulation; offlineReport: OfflineReport | null } {
   const saved = loadGameState();
@@ -147,26 +168,19 @@ function buildSnapshot(sim: HeliosSimulation, selectedTileId: number | null): Hu
   const s = sim.state;
   const p = sim.lastPower;
 
-  // Vérifier si au moins 1 tech est achetable
+  // Vérifier l'ensemble des 54 technologies (plus de liste partielle codée en dur)
   let hasBuyableTech = false;
-  for (const id of [
-    'helio_trackers', 'high_density_cells', 'hv_cabling', 'smart_load_shed',
-    'vibratory_drills', 'plasma_arc_furnaces', 'photovoltaic_lithography',
-    'passive_heatsinks', 'cryo_active_cooling', 'pressurized_silos',
-    'maintenance_drones_mk1', 'algo_brokerage', 'helios_accreditation',
-  ]) {
-    if (canUnlockTech(s, id).ok) {
+  for (const node of TECH_TREE) {
+    if (canUnlockTech(s, node.id).ok) {
       hasBuyableTech = true;
       break;
     }
   }
 
+  // Réutiliser la même fonction de vérification exacte que ContractsModal (incl. minSurplusMW)
   let hasDeliverableContract = false;
   for (const c of s.activeContracts) {
-    const ok = Object.entries(c.requirements).every(
-      ([res, req]) => !req || s.resources[res as ResourceId] >= req
-    );
-    if (ok && (c.maxHeatConstraint === undefined || s.globalHeat <= c.maxHeatConstraint)) {
+    if (canDeliverContract(s, c, p).ok) {
       hasDeliverableContract = true;
       break;
     }
@@ -223,6 +237,8 @@ export function pushMwHistorySample(netMW: number): void {
 }
 
 const init = createInitialSim();
+const initialMuted = loadMutedPref();
+soundEngine.setMuted(initialMuted);
 
 export const useGameStore = create<GameStore>()(
   subscribeWithSelector((set, get) => ({
@@ -231,7 +247,7 @@ export const useGameStore = create<GameStore>()(
     speed: 1,
     overlay: 'standard',
     quality: 'quality',
-    muted: false,
+    muted: initialMuted,
     selectedTileId: null,
     activeModal: null,
     badges: [],
@@ -258,6 +274,7 @@ export const useGameStore = create<GameStore>()(
     toggleMute: () => {
       const next = !get().muted;
       soundEngine.setMuted(next);
+      saveMutedPref(next);
       set({ muted: next });
     },
     selectTile: (tileId) => {
@@ -299,9 +316,10 @@ export const useGameStore = create<GameStore>()(
       }
     },
     upgrade: (tileId) => {
-      const { sim, refreshSnapshot, showToast } = get();
+      const { sim, refreshSnapshot, showToast, onWorldDirty } = get();
       if (sim.upgradeBuilding(tileId)) {
         soundEngine.playSuccess();
+        onWorldDirty?.();
         showToast('Structure améliorée', 'success');
         refreshSnapshot();
       } else {
@@ -310,9 +328,10 @@ export const useGameStore = create<GameStore>()(
       }
     },
     repair: (tileId) => {
-      const { sim, refreshSnapshot, showToast } = get();
+      const { sim, refreshSnapshot, showToast, onWorldDirty } = get();
       if (sim.repairBuilding(tileId)) {
         soundEngine.playSuccess();
+        onWorldDirty?.();
         showToast('Intégrité restaurée à 100 %', 'success');
         refreshSnapshot();
       } else {
@@ -321,9 +340,10 @@ export const useGameStore = create<GameStore>()(
       }
     },
     demolish: (tileId) => {
-      const { sim, refreshSnapshot, showToast } = get();
+      const { sim, refreshSnapshot, showToast, onWorldDirty } = get();
       if (sim.demolishBuilding(tileId)) {
         soundEngine.playClick();
+        onWorldDirty?.();
         showToast('Structure démantelée (45 % remboursés)', 'info');
         refreshSnapshot();
       }
@@ -331,6 +351,7 @@ export const useGameStore = create<GameStore>()(
     toggleBuilding: (tileId) => {
       soundEngine.playClick();
       get().sim.toggleBuilding(tileId);
+      get().onWorldDirty?.();
       get().refreshSnapshot();
     },
     unlockTech: (techId) => {
@@ -444,6 +465,7 @@ export const useGameStore = create<GameStore>()(
     },
     startPrestige: (modifier) => {
       const { sim, refreshSnapshot, onPlanetReset, showToast } = get();
+      mwHistoryBuf.length = 0;
       sim.startPrestige(modifier);
       saveGameState(sim.state);
       onPlanetReset?.();
@@ -459,6 +481,7 @@ export const useGameStore = create<GameStore>()(
     importBase64: (str) => {
       const state = importSaveBase64(str);
       if (!state) return false;
+      mwHistoryBuf.length = 0;
       const newSim = new HeliosSimulation(state);
       saveGameState(newSim.state);
       set({ sim: newSim, selectedTileId: null, activeModal: null });
@@ -469,6 +492,7 @@ export const useGameStore = create<GameStore>()(
     },
     resetSave: () => {
       clearSavedGame();
+      mwHistoryBuf.length = 0;
       const newSim = new HeliosSimulation(undefined, (Date.now() >>> 0), 'standard', 'balanced', 0);
       set({ sim: newSim, selectedTileId: null, activeModal: null });
       get().onPlanetReset?.();

@@ -128,6 +128,13 @@ export function App() {
         const bs = useGameStore.getState().sim.state.buildings;
         biomeProps.syncBuildings(bs);
         buildingFactory.syncBuildings(bs);
+        conduitSystem.syncLinks(useGameStore.getState().sim.lastPower.activeLinks);
+      },
+      onWorldDirty: () => {
+        const curSim = useGameStore.getState().sim;
+        biomeProps.syncBuildings(curSim.state.buildings);
+        buildingFactory.syncBuildings(curSim.state.buildings);
+        conduitSystem.syncLinks(curSim.lastPower.activeLinks);
       },
       onFocusTile: (tileId) => {
         cameraRig.focusTile(tileId);
@@ -278,23 +285,35 @@ export function App() {
         planetMesh.updateTelemetryTexture(sim.state.tileHeat, sim.lastPower, sim.state.buildings);
       }
 
-      sceneMgr.render();
+      // Économie de batterie iOS : sauter le rendu 3D lourd derrière une modale plein écran opaque
+      const modalOpaque =
+        cur.activeModal === 'tech' ||
+        cur.activeModal === 'market' ||
+        cur.activeModal === 'contracts' ||
+        cur.activeModal === 'doctrine' ||
+        cur.activeModal === 'dyson';
+
+      if (!modalOpaque) {
+        sceneMgr.render();
+      }
 
       // Snapshot UI React throttlé strictement à 4 Hz (250 ms)
       hudAccum += dt;
       if (hudAccum >= 0.25) {
         hudAccum = 0;
         cur.refreshSnapshot();
-        const badges = computeDiegeticBadges(
-          sim.tiles,
-          planetRadius,
-          sim.state.buildings,
-          sim.lastPower,
-          sceneMgr.camera,
-          canvas.clientWidth,
-          canvas.clientHeight
-        );
-        cur.setBadges(badges);
+        if (!modalOpaque) {
+          const badges = computeDiegeticBadges(
+            sim.tiles,
+            planetRadius,
+            sim.state.buildings,
+            sim.lastPower,
+            sceneMgr.camera,
+            canvas.clientWidth,
+            canvas.clientHeight
+          );
+          cur.setBadges(badges);
+        }
       }
     };
 

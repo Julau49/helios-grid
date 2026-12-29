@@ -4,6 +4,13 @@ import { canDeliverContract } from '../engine/contract_engine';
 import type { ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
 
+function formatTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r.toString().padStart(2, '0')}`;
+}
+
 export function ContractsModal() {
   const hud = useGameStore((s) => s.hud);
   const sim = useGameStore((s) => s.sim);
@@ -63,8 +70,8 @@ export function ContractsModal() {
                       </span>
                       <div className="text-xs font-semibold text-slate-100">{c.title}</div>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-400">
-                      {Math.max(0, c.expiresAtTick - hud.tick)}s
+                    <span className="text-[10px] font-mono tabular-nums text-slate-400">
+                      {formatTime(c.expiresAtTick - hud.tick)}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2 text-[10px] font-mono">

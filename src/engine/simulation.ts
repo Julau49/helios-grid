@@ -71,7 +71,10 @@ export class HeliosSimulation {
       this.rng = new SeededRNG(seed);
       this.state = createNewGameState(this.tiles, this.rng, seed, planetSize, modifier, prestigeLevel);
     }
-    this.powerRuntime = { brownoutTimerSec: 0, blackoutRemainingSec: 0 };
+    this.powerRuntime = {
+      brownoutTimerSec: this.state.brownoutTimerSec ?? 0,
+      blackoutRemainingSec: this.state.blackoutRemainingSec ?? 0,
+    };
     this.nextEventCountdown = { value: this.rng.int(220, 380) };
     this.nextDilemmaCountdown = { value: this.rng.int(420, 620) };
     this.lastEvents = {
@@ -132,6 +135,8 @@ export class HeliosSimulation {
       true
     );
     this.lastPower = power;
+    s.brownoutTimerSec = this.powerRuntime.brownoutTimerSec;
+    s.blackoutRemainingSec = this.powerRuntime.blackoutRemainingSec;
 
     // 3. Thermodynamique locale + diffusion
     const thermal = stepThermal(s, this.tiles, mods, power, events.heatDelta);
@@ -184,18 +189,33 @@ export class HeliosSimulation {
       this.state.sunAngle = (this.state.cycle * 0.7) % (Math.PI * 2);
       const avgPower = solvePowerGrid(this.state, this.tiles, mods, this.powerRuntime, 0.85, 0, this.lastDissipatedHeat, false);
       const rep = stepProduction(this.state, this.tiles, mods, avgPower, 0.4, false);
-      // Étaler sur ticksPerCycle * scale
+      // Étaler sur ticksPerCycle * scale en limitant toute consommation nette au stock disponible
       const extraMult = ticksPerCycle * scale - 1;
       for (const k of Object.keys(rep.netResourcesPerTick) as ResourceId[]) {
-        this.state.resources[k] = Math.max(
-          0,
-          Math.min(this.state.storageCap, this.state.resources[k] + rep.netResourcesPerTick[k] * extraMult)
-        );
+        const delta = rep.netResourcesPerTick[k];
+        if (delta >= 0) {
+          this.state.resources[k] = Math.min(this.state.storageCap, this.state.resources[k] + delta * extraMult);
+        } else {
+          this.state.resources[k] = Math.max(0, this.state.resources[k] + delta * Math.min(extraMult, this.state.resources[k] / Math.max(1e-6, -delta)));
+        }
       }
       this.state.science += rep.sciencePerTick * extraMult;
       this.state.credits += rep.passiveCreditsPerTick * extraMult;
       this.state.stats.totalCreditsEarned += rep.passiveCreditsPerTick * extraMult;
       stepMarketCycle(this.state, this.rng, mods, {});
+      applyAutoSell(this.state, mods);
+      // Rembourser les prêts échus durant l'absence
+      if (this.state.loans.length > 0) {
+        for (let i = this.state.loans.length - 1; i >= 0; i--) {
+          const loan = this.state.loans[i];
+          const pay = Math.min(loan.perCyclePayment, loan.remainingCredits);
+          const actual = Math.min(this.state.credits, pay);
+          this.state.credits -= actual;
+          this.state.stats.totalCreditsSpent += actual;
+          loan.remainingCredits -= pay;
+          if (loan.remainingCredits <= 0.5) this.state.loans.splice(i, 1);
+        }
+      }
     }
 
     const resourcesDelta = {} as Record<ResourceId, number>;
@@ -374,7 +394,7 @@ export class HeliosSimulation {
   }
 
   public advanceDyson() {
-    return contributeToDyson(this.state, computeModifiers(this.state));
+    return contributeToDyson(this.state, computeModifiers(this.state), this.lastPower);
   }
 
   public startPrestige(modifier: GameState['planetModifier'], newSeed?: number): void {
@@ -383,7 +403,10 @@ export class HeliosSimulation {
     this.tiles = generatePlanet(seed, this.state.planetSize, modifier);
     this.rng = new SeededRNG(seed);
     this.state = createNewGameState(this.tiles, this.rng, seed, this.state.planetSize, modifier, nextPrestige);
-    this.powerRuntime = { brownoutTimerSec: 0, blackoutRemainingSec: 0 };
+    this.powerRuntime = {
+      brownoutTimerSec: this.state.brownoutTimerSec ?? 0,
+      blackoutRemainingSec: this.state.blackoutRemainingSec ?? 0,
+    };
     const mods = computeModifiers(this.state);
     // Filtrer d'éventuels contrats hérités d'anciennes sauvegardes demandant des ressources non débloquées
     this.state.availableContracts = this.state.availableContracts.filter((c) =>

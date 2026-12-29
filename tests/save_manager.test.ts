@@ -52,5 +52,8 @@ describe('save_manager (double slot + checksum + Base64)', () => {
     expect(restored!.science).toBe(999);
     expect(restored!.seed).toBe(777);
     expect(importSaveBase64('INVALID###')).toBeNull();
+    // Rejeter une sauvegarde altérée structurellement
+    const badJson = Buffer.from(JSON.stringify({ checksum: '00000000', payload: '{"saveVersion":4}' })).toString('base64');
+    expect(importSaveBase64(badJson)).toBeNull();
   });
 });

@@ -15,6 +15,29 @@ const _scale = new THREE.Vector3();
 const _mat4 = new THREE.Matrix4();
 const _color = new THREE.Color();
 const _sunVec = new THREE.Vector3();
+const _sunTangent = new THREE.Vector3();
+const _east = new THREE.Vector3();
+const _north = new THREE.Vector3();
+const _refAxis = new THREE.Vector3();
+
+function createContactShadowTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.14, size / 2, size / 2, size * 0.5);
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+  grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.34)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const PLUME_TYPES = new Set(['geothermal_plant', 'alloy_foundry', 'cryo_tower', 'tokamak_fusion', 'quantum_factory']);
 
 interface BuildingBucket {
   spec: BuildingGeometrySpec;
@@ -39,6 +62,14 @@ export class BuildingFactory {
   private planetRadius: number;
   private tiles: TileData[];
   private materials: THREE.Material[] = [];
+  private aoMesh: THREE.InstancedMesh;
+  private aoGeo: THREE.PlaneGeometry;
+  private aoTex: THREE.CanvasTexture;
+  private aoMat: THREE.MeshBasicMaterial;
+  private plumeMesh: THREE.InstancedMesh;
+  private plumeGeo: THREE.ConeGeometry;
+  private plumeMat: THREE.MeshBasicMaterial;
+  private plumeTiles: Array<{ tileId: number; isCool: boolean }> = [];
 
   constructor(tiles: TileData[], planetRadius: number) {
     this.tiles = tiles;
@@ -92,6 +123,37 @@ export class BuildingFactory {
     });
 
     this.materials.push(steelMat, titaniumMat, gridMat, solarMat);
+
+    // Ombres de contact AO sous chaque bâtiment (ancrage physique immédiat sur le sol)
+    this.aoGeo = new THREE.PlaneGeometry(1.12, 1.12);
+    this.aoGeo.rotateX(-Math.PI * 0.5);
+    this.aoTex = createContactShadowTexture();
+    this.aoMat = new THREE.MeshBasicMaterial({
+      map: this.aoTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.78,
+    });
+    this.aoMesh = new THREE.InstancedMesh(this.aoGeo, this.aoMat, 362);
+    this.aoMesh.count = 0;
+    this.aoMesh.frustumCulled = false;
+    this.group.add(this.aoMesh);
+
+    // Panaches discrets de vapeur / énergie (Fonderies, Géothermie, Tours Cryo, Tokamak, Quantique)
+    this.plumeGeo = new THREE.ConeGeometry(0.14, 0.72, 8, 1, true);
+    this.plumeGeo.translate(0, 0.36, 0);
+    this.plumeMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.14,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.plumeMesh = new THREE.InstancedMesh(this.plumeGeo, this.plumeMat, 128);
+    this.plumeMesh.count = 0;
+    this.plumeMesh.frustumCulled = false;
+    this.group.add(this.plumeMesh);
 
     const allSpecs: Record<string, BuildingGeometrySpec> = {
       ...buildEnergyModels(),
@@ -177,6 +239,7 @@ export class BuildingFactory {
       bucket.efficiencies.length = 0;
     }
 
+    this.plumeTiles.length = 0;
     for (const b of Object.values(buildings)) {
       const bucket = this.buckets.get(b.typeId);
       if (!bucket || bucket.tiles.length >= MAX_INSTANCES) continue;
@@ -185,6 +248,12 @@ export class BuildingFactory {
       bucket.progress.push(b.buildProgress);
       bucket.integrities.push(b.integrity);
       bucket.efficiencies.push(b.enabled ? b.lastEfficiency : 0);
+      if (b.enabled && b.integrity > 0 && PLUME_TYPES.has(b.typeId) && this.plumeTiles.length < 128) {
+        this.plumeTiles.push({
+          tileId: b.tileId,
+          isCool: b.typeId === 'cryo_tower' || b.typeId === 'tokamak_fusion' || b.typeId === 'quantum_factory',
+        });
+      }
     }
 
     for (const bucket of this.buckets.values()) {
@@ -194,10 +263,12 @@ export class BuildingFactory {
       if (bucket.accentMesh) bucket.accentMesh.count = count;
       if (bucket.animMesh) bucket.animMesh.count = count;
     }
+    this.plumeMesh.count = this.plumeTiles.length;
   }
 
   public update(timeSec: number, sunDir: [number, number, number]): void {
     _sunVec.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
+    let aoIdx = 0;
 
     for (const [typeId, bucket] of this.buckets) {
       const count = bucket.tiles.length;
@@ -220,12 +291,24 @@ export class BuildingFactory {
         bucket.staticMesh.setMatrixAt(i, _mat4);
         if (bucket.titaniumMesh) bucket.titaniumMesh.setMatrixAt(i, _mat4);
 
+        // Ombre de contact AO ancrée pile sur la surface de la tuile
+        if (aoIdx < 362) {
+          _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.008);
+          _scale.set(lvlScale * (0.8 + bp * 0.2), 1, lvlScale * (0.8 + bp * 0.2));
+          _mat4.compose(_pos, _quat, _scale);
+          this.aoMesh.setMatrixAt(aoIdx++, _mat4);
+          // Restaurer _pos et _scale pour la suite
+          _pos.copy(_normal).multiplyScalar(r);
+          _scale.set(lvlScale, lvlScale * bp, lvlScale);
+        }
+
         const integrity = bucket.integrities[i];
         const sunDot = _normal.dot(_sunVec);
         const nightFactor = Math.max(0, Math.min(1, (0.16 - sunDot) / 0.34));
         const eff = bucket.efficiencies[i];
 
         if (bucket.accentMesh) {
+          _mat4.compose(_pos, _quat, _scale);
           bucket.accentMesh.setMatrixAt(i, _mat4);
           const glowBoost = (0.42 + nightFactor * 0.95) * (0.35 + eff * 0.72);
           if (integrity < 45) {
@@ -252,9 +335,16 @@ export class BuildingFactory {
             const elevY = cycle <= 1 ? cycle * 7.2 : (2 - cycle) * 7.2;
             _pos.addScaledVector(_normal, elevY);
           } else if (at === 'tiltSun') {
-            const tilt = Math.max(-0.4, Math.min(0.4, sunDot * 0.4));
-            _spinQuat.setFromAxisAngle(_up, Math.atan2(sunDir[2], sunDir[0]) + tilt * 0.2);
-            _quat.multiply(_spinQuat);
+            // Orientation solaire 3D réelle dans le repère tangent local de la tuile
+            _refAxis.set(Math.abs(_normal.y) < 0.9 ? 0 : 1, Math.abs(_normal.y) < 0.9 ? 1 : 0, 0);
+            _east.crossVectors(_refAxis, _normal).normalize();
+            _north.crossVectors(_normal, _east).normalize();
+            _sunTangent.copy(_sunVec).addScaledVector(_normal, -sunDot);
+            if (_sunTangent.lengthSq() > 1e-4) {
+              const yaw = Math.atan2(_sunTangent.dot(_east), _sunTangent.dot(_north));
+              _spinQuat.setFromAxisAngle(_up, yaw);
+              _quat.multiply(_spinQuat);
+            }
           }
           _mat4.compose(_pos, _quat, _scale);
           bucket.animMesh.setMatrixAt(i, _mat4);
@@ -277,6 +367,27 @@ export class BuildingFactory {
         if (bucket.animMesh.instanceColor) bucket.animMesh.instanceColor.needsUpdate = true;
       }
     }
+
+    this.aoMesh.count = aoIdx;
+    this.aoMesh.instanceMatrix.needsUpdate = true;
+
+    // Mise à jour des panaches thermiques / halos plasma
+    for (let i = 0; i < this.plumeTiles.length; i++) {
+      const pt = this.plumeTiles[i];
+      const tile = this.tiles[pt.tileId];
+      if (!tile) continue;
+      _normal.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
+      _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.56);
+      _quat.setFromUnitVectors(_up, _normal);
+      const pulse = 0.85 + 0.28 * Math.sin(timeSec * 3.1 + pt.tileId * 1.7);
+      _scale.set(pulse, 0.9 + 0.35 * Math.sin(timeSec * 2.4 + pt.tileId), pulse);
+      _mat4.compose(_pos, _quat, _scale);
+      this.plumeMesh.setMatrixAt(i, _mat4);
+      _color.setHex(pt.isCool ? 0x38bdf8 : 0xff7b29).multiplyScalar(0.8);
+      this.plumeMesh.setColorAt(i, _color);
+    }
+    this.plumeMesh.instanceMatrix.needsUpdate = true;
+    if (this.plumeMesh.instanceColor) this.plumeMesh.instanceColor.needsUpdate = true;
   }
 
   public dispose(): void {
@@ -286,6 +397,11 @@ export class BuildingFactory {
       bucket.spec.accentGeo?.dispose();
       bucket.spec.animGeo?.dispose();
     }
+    this.aoGeo.dispose();
+    this.aoTex.dispose();
+    this.aoMat.dispose();
+    this.plumeGeo.dispose();
+    this.plumeMat.dispose();
     for (const m of this.materials) m.dispose();
   }
 }

@@ -87,6 +87,21 @@ export function resolveDilemma(state: GameState, choiceId: string): boolean {
       b.integrity = Math.min(100, b.integrity + eff.repairAll);
     }
   }
+  if (eff.damageRandom) {
+    const list = Object.values(state.buildings);
+    if (list.length > 0) {
+      const target = list[Math.floor(Math.random() * list.length)];
+      target.integrity = Math.max(10, target.integrity - eff.damageRandom);
+    }
+  }
+  if (eff.spawnEventType) {
+    state.activeEvents.push({
+      id: eff.spawnEventType,
+      type: eff.spawnEventType,
+      remainingTicks: 90,
+      severity: 0.65,
+    });
+  }
   if (eff.marketBoostResource && eff.marketBoostMult) {
     const entry = state.market[eff.marketBoostResource];
     entry.price = Math.min(

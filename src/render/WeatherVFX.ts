@@ -19,10 +19,12 @@ interface ShockwaveFX {
 }
 
 const _up = new THREE.Vector3(0, 1, 0);
+const _tmpPos = new THREE.Vector3();
+const _tmpNorm = new THREE.Vector3();
 
 /**
- * Effets météorologiques spectaculaires : météorites, lasers d'interception,
- * ondes de choc d'impact et notification camera shake.
+ * Effets météorologiques : météorites, lasers d'interception pré-alloués (zéro new THREE.* en update),
+ * ondes de choc d'impact et camera shake. Dispose complet des géométries et matériaux.
  */
 export class WeatherVFX {
   public group: THREE.Group;
@@ -45,9 +47,8 @@ export class WeatherVFX {
     this.meteorMat = new THREE.MeshStandardMaterial({
       color: 0x3b2c25,
       emissive: new THREE.Color(0xff4d00),
-      emissiveIntensity: 2.2,
-      roughness: 0.7,
-      toneMapped: false,
+      emissiveIntensity: 1.65,
+      roughness: 0.72,
     });
     this.waveGeo = new THREE.RingGeometry(0.12, 0.24, 24);
     this.waveGeo.rotateX(-Math.PI * 0.5);
@@ -66,11 +67,24 @@ export class WeatherVFX {
     this.group.add(mesh);
 
     let defenderPos: THREE.Vector3 | undefined;
+    let laserLine: THREE.Line | undefined;
     if (intercepted && defenderTileId !== undefined && this.tiles[defenderTileId]) {
       const dt = this.tiles[defenderTileId];
       defenderPos = new THREE.Vector3(dt.normal[0], dt.normal[1], dt.normal[2])
         .normalize()
         .multiplyScalar(this.planetRadius + dt.altitude + 0.55);
+      // Pré-allouer la ligne laser hors boucle update()
+      const mid = start.clone().lerp(target, 0.55);
+      const lGeo = new THREE.BufferGeometry().setFromPoints([defenderPos, mid]);
+      const lMat = new THREE.LineBasicMaterial({
+        color: 0x00ff9d,
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+      });
+      laserLine = new THREE.Line(lGeo, lMat);
+      laserLine.visible = false;
+      this.group.add(laserLine);
     }
 
     this.meteors.push({
@@ -81,6 +95,7 @@ export class WeatherVFX {
       duration: 1.05,
       intercepted,
       defenderPos,
+      laserLine,
     });
   }
 
@@ -95,8 +110,8 @@ export class WeatherVFX {
     });
     const mesh = new THREE.Mesh(this.waveGeo, mat);
     mesh.position.copy(pos);
-    const n = pos.clone().normalize();
-    mesh.quaternion.setFromUnitVectors(_up, n);
+    _tmpNorm.copy(pos).normalize();
+    mesh.quaternion.setFromUnitVectors(_up, _tmpNorm);
     this.group.add(mesh);
     this.waves.push({ mesh, elapsed: 0, duration: 0.75 });
   }
@@ -110,17 +125,10 @@ export class WeatherVFX {
       m.mesh.rotation.x += dt * 6;
       m.mesh.rotation.y += dt * 4;
 
-      if (m.intercepted && m.defenderPos && p >= 0.55 && !m.laserLine) {
-        const lGeo = new THREE.BufferGeometry().setFromPoints([m.defenderPos, m.mesh.position.clone()]);
-        const lMat = new THREE.LineBasicMaterial({
-          color: 0x00ff9d,
-          transparent: true,
-          opacity: 1,
-          blending: THREE.AdditiveBlending,
-        });
-        m.laserLine = new THREE.Line(lGeo, lMat);
-        this.group.add(m.laserLine);
-        this.spawnShockwave(m.mesh.position.clone(), 0x00ff9d);
+      if (m.intercepted && m.laserLine && p >= 0.55 && !m.laserLine.visible) {
+        m.laserLine.visible = true;
+        _tmpPos.copy(m.mesh.position);
+        this.spawnShockwave(_tmpPos, 0x00ff9d);
         this.group.remove(m.mesh);
         m.elapsed = m.duration - 0.16;
       }
@@ -156,17 +164,24 @@ export class WeatherVFX {
   }
 
   public dispose(): void {
-    this.meteorGeo.dispose();
-    this.meteorMat.dispose();
-    this.waveGeo.dispose();
     for (const m of this.meteors) {
+      this.group.remove(m.mesh);
       if (m.laserLine) {
+        this.group.remove(m.laserLine);
         m.laserLine.geometry.dispose();
         (m.laserLine.material as THREE.Material).dispose();
       }
     }
+    this.meteors.length = 0;
+
     for (const w of this.waves) {
+      this.group.remove(w.mesh);
       (w.mesh.material as THREE.Material).dispose();
     }
+    this.waves.length = 0;
+
+    this.meteorGeo.dispose();
+    this.meteorMat.dispose();
+    this.waveGeo.dispose();
   }
 }

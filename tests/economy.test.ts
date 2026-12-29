@@ -32,15 +32,33 @@ describe('economy & data integrity', () => {
     expect(sim.state.globalHeat).toBeLessThanOrEqual(100);
   });
 
-  it('gère vente marché, contrats et offline catch-up jusqu’à 12 h', () => {
+  it('gère vente marché, achat avec doctrine Arbitrage, contrats et offline catch-up jusqu’à 12 h', () => {
     const sim = new HeliosSimulation(undefined, 555);
     const sellRes = sim.sell('fe', 50);
     expect(sellRes.ok).toBe(true);
     expect(sellRes.netCredits).toBeGreaterThan(0);
 
+    // Achat bloqué sans Arbitrage / Doctrine Arbitrage
+    expect(sim.buy('fe', 10).ok).toBe(false);
+    sim.state.era = 2;
+    sim.chooseDoctrine('orbital_arbitrage');
+    expect(sim.buy('fe', 10).ok).toBe(true);
+
     const report = sim.applyOfflineCatchUp(7200);
     expect(report).not.toBeNull();
     expect(report!.cyclesSimulated).toBe(120);
     expect(report!.creditsDelta).toBeGreaterThan(0);
+  });
+
+  it('exige stabilisation orbitale et surplus MW pour valider un stade Dyson', () => {
+    const sim = new HeliosSimulation(undefined, 777);
+    sim.state.era = 5;
+    sim.state.credits = 500000;
+    sim.state.resources = { fe: 3000, si: 3000, h2o: 3000, tic: 2000, micro: 2000, d2: 2000, qcore: 1000, he3: 1000 };
+    expect(sim.advanceDyson().ok).toBe(false);
+    sim.state.dysonSustainedTicks = 999;
+    sim.lastPower.netFlowMW = 500;
+    expect(sim.advanceDyson().ok).toBe(true);
+    expect(sim.state.dysonStage).toBe(1);
   });
 });

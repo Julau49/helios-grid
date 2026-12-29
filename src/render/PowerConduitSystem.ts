@@ -15,6 +15,9 @@ export class PowerConduitSystem {
   public group: THREE.Group;
   private material: THREE.ShaderMaterial;
   private mesh: THREE.Mesh;
+  private nodeMesh: THREE.InstancedMesh;
+  private nodeGeo: THREE.OctahedronGeometry;
+  private nodeMat: THREE.MeshBasicMaterial;
   private tiles: TileData[];
   private planetRadius: number;
   private lastHash = '';
@@ -80,6 +83,20 @@ export class PowerConduitSystem {
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
+
+    // Connecteurs / nœuds lumineux aux extrémités des arcs électriques
+    this.nodeGeo = new THREE.OctahedronGeometry(0.055, 0);
+    this.nodeMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.nodeMesh = new THREE.InstancedMesh(this.nodeGeo, this.nodeMat, 362);
+    this.nodeMesh.count = 0;
+    this.nodeMesh.frustumCulled = false;
+    this.group.add(this.nodeMesh);
   }
 
   public syncLinks(links: PowerGridSnapshot['activeLinks']): void {
@@ -90,6 +107,7 @@ export class PowerConduitSystem {
     if (links.length === 0) {
       this.mesh.geometry.dispose();
       this.mesh.geometry = new THREE.BufferGeometry();
+      this.nodeMesh.count = 0;
       return;
     }
 
@@ -97,11 +115,14 @@ export class PowerConduitSystem {
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
     const mid = new THREE.Vector3();
+    const nodeTiles = new Set<number>();
 
     for (const link of links) {
       const ta = this.tiles[link.from];
       const tb = this.tiles[link.to];
       if (!ta || !tb) continue;
+      nodeTiles.add(link.from);
+      nodeTiles.add(link.to);
 
       a.set(ta.normal[0], ta.normal[1], ta.normal[2]).normalize();
       b.set(tb.normal[0], tb.normal[1], tb.normal[2]).normalize();
@@ -145,6 +166,21 @@ export class PowerConduitSystem {
         this.mesh.geometry = merged;
       }
     }
+
+    // Positionner les connecteurs lumineux aux nœuds connectés
+    const mat4 = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    let ni = 0;
+    for (const tid of nodeTiles) {
+      if (ni >= 362) break;
+      const t = this.tiles[tid];
+      if (!t) continue;
+      pos.set(t.normal[0], t.normal[1], t.normal[2]).normalize().multiplyScalar(this.planetRadius + t.altitude + 0.16);
+      mat4.makeTranslation(pos.x, pos.y, pos.z);
+      this.nodeMesh.setMatrixAt(ni++, mat4);
+    }
+    this.nodeMesh.count = ni;
+    this.nodeMesh.instanceMatrix.needsUpdate = true;
   }
 
   public update(timeSec: number): void {
@@ -154,5 +190,7 @@ export class PowerConduitSystem {
   public dispose(): void {
     this.mesh.geometry.dispose();
     this.material.dispose();
+    this.nodeGeo.dispose();
+    this.nodeMat.dispose();
   }
 }

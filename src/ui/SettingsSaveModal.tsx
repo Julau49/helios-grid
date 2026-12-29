@@ -14,6 +14,7 @@ export function SettingsSaveModal() {
 
   const [importText, setImportText] = useState('');
   const [exportedText, setExportedText] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const handleExport = async () => {
     const data = exportBase64();
@@ -126,11 +127,22 @@ export function SettingsSaveModal() {
         <div className="pt-2 border-t border-slate-800">
           <button
             type="button"
-            onClick={() => resetSave()}
-            className="w-full py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center justify-center gap-1.5"
+            onClick={() => {
+              if (!confirmReset) {
+                setConfirmReset(true);
+                return;
+              }
+              setConfirmReset(false);
+              resetSave();
+            }}
+            className={`w-full py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border transition ${
+              confirmReset
+                ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
+                : 'bg-rose-500/15 border-rose-500/40 text-rose-200'
+            }`}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Réinitialiser la Colonie
+            {confirmReset ? 'Confirmer la réinitialisation complète ?' : 'Réinitialiser la Colonie'}
           </button>
         </div>
       </div>

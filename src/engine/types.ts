@@ -129,6 +129,8 @@ export interface GameState {
   dysonStage: 0 | 1 | 2 | 3 | 4 | 5;
   dysonProgress: Record<ResourceId, number>;
   dysonSustainedTicks: number;
+  brownoutTimerSec?: number;
+  blackoutRemainingSec?: number;
   onboardingStep: number;
   autoSellThresholds: Partial<Record<ResourceId, number>>;
   stats: {

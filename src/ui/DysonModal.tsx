@@ -72,6 +72,20 @@ export function DysonModal() {
                       </span>
                     ))}
                   </div>
+                  <div className="text-[10px] font-mono text-cyan-300 flex justify-between">
+                    <span>Stabilisation orbitale</span>
+                    <span>
+                      {Math.min(st.sustainedTicksReq, Math.floor(hud.dysonSustainedTicks))}/{st.sustainedTicksReq}s · Surplus ≥ {Math.round(st.minSurplusMW * 0.5)} MW
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-amber-400 transition-all duration-300"
+                      style={{
+                        width: `${Math.min(100, (hud.dysonSustainedTicks / Math.max(1, st.sustainedTicksReq)) * 100)}%`,
+                      }}
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={advanceDyson}

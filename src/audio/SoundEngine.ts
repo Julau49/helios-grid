@@ -25,19 +25,24 @@ class ProceduralSoundEngine {
       this.masterGain.gain.value = this.muted ? 0 : 0.28;
       this.masterGain.connect(this.ctx.destination);
 
-      // Nappe spatiale grave filtrée (ambient orbital adaptatif)
+      // Nappe spatiale douce sine + triangle (propre sur haut-parleur iPhone sans grésillement)
       this.ambientOsc = this.ctx.createOscillator();
-      this.ambientOsc.type = 'sawtooth';
-      this.ambientOsc.frequency.value = 54;
+      this.ambientOsc.type = 'sine';
+      this.ambientOsc.frequency.value = 52;
+      const harmonicOsc = this.ctx.createOscillator();
+      harmonicOsc.type = 'triangle';
+      harmonicOsc.frequency.value = 78;
       this.ambientFilter = this.ctx.createBiquadFilter();
       this.ambientFilter.type = 'lowpass';
-      this.ambientFilter.frequency.value = 140;
+      this.ambientFilter.frequency.value = 180;
       const ambGain = this.ctx.createGain();
-      ambGain.gain.value = 0.08;
+      ambGain.gain.value = 0.06;
       this.ambientOsc.connect(this.ambientFilter);
+      harmonicOsc.connect(this.ambientFilter);
       this.ambientFilter.connect(ambGain);
       ambGain.connect(this.masterGain);
       this.ambientOsc.start();
+      harmonicOsc.start();
       this.unlocked = true;
     } catch {
       // Silencieux si bloqué

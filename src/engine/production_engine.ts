@@ -86,13 +86,17 @@ export function stepProduction(
         : 1;
     const lvlMult = def.levelOutputMult[b.level - 1];
 
-    // Consommation de carburant Tokamak
+    // Consommation de carburant Tokamak (uniquement hors blackout pour éviter de gaspiller D2 à 0 MW)
     let eff = b.enabled ? pRatio * integMult * heatMult : 0;
     if (b.typeId === 'tokamak_fusion' && b.enabled && b.integrity > 0 && def.inputs?.d2) {
-      const needD2 = def.inputs.d2 * def.levelPowerMult[b.level - 1];
-      if (state.resources.d2 >= needD2) {
-        state.resources.d2 -= needD2;
-        netResourcesPerTick.d2 -= needD2;
+      if (power.blackoutRemainingSec <= 0) {
+        const needD2 = def.inputs.d2 * def.levelPowerMult[b.level - 1];
+        if (state.resources.d2 >= needD2) {
+          state.resources.d2 -= needD2;
+          netResourcesPerTick.d2 -= needD2;
+        } else {
+          eff = 0;
+        }
       } else {
         eff = 0;
       }

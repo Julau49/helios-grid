@@ -76,6 +76,26 @@ export function saveGameState(state: GameState, storage?: StorageAdapter): boole
   }
 }
 
+function isValidGameState(parsed: unknown): parsed is GameState {
+  if (!parsed || typeof parsed !== 'object') return false;
+  const s = parsed as Partial<GameState>;
+  return (
+    s.saveVersion === 4 &&
+    typeof s.credits === 'number' &&
+    Number.isFinite(s.credits) &&
+    typeof s.science === 'number' &&
+    Number.isFinite(s.science) &&
+    Boolean(s.resources && typeof s.resources === 'object') &&
+    Boolean(s.buildings && typeof s.buildings === 'object') &&
+    Boolean(s.market && typeof s.market === 'object') &&
+    Array.isArray(s.tileHeat) &&
+    Array.isArray(s.unlockedTechs) &&
+    Array.isArray(s.availableContracts) &&
+    Array.isArray(s.activeContracts) &&
+    Boolean(s.stats && typeof s.stats === 'object')
+  );
+}
+
 export function loadGameState(storage?: StorageAdapter): GameState | null {
   const store = storage ?? getDefaultStorage();
   if (!store) return null;
@@ -89,8 +109,8 @@ export function loadGameState(storage?: StorageAdapter): GameState | null {
       const env = JSON.parse(raw) as SaveEnvelope;
       if (!env || typeof env.payload !== 'string' || typeof env.checksum !== 'string') continue;
       if (computeChecksum(env.payload) !== env.checksum) continue;
-      const parsed = JSON.parse(env.payload) as GameState;
-      if (parsed && parsed.saveVersion === 4 && parsed.resources && parsed.buildings) {
+      const parsed: unknown = JSON.parse(env.payload);
+      if (isValidGameState(parsed)) {
         return parsed;
       }
     } catch {
@@ -123,9 +143,11 @@ export function importSaveBase64(b64: string): GameState | null {
     const decoded = base64ToUtf8(b64.trim());
     const env = JSON.parse(decoded) as SaveEnvelope;
     if (!env || computeChecksum(env.payload) !== env.checksum) return null;
-    const parsed = JSON.parse(env.payload) as GameState;
-    if (!parsed || parsed.saveVersion !== 4 || !parsed.resources || !parsed.buildings) return null;
-    return parsed;
+    const parsed: unknown = JSON.parse(env.payload);
+    if (isValidGameState(parsed)) {
+      return parsed;
+    }
+    return null;
   } catch {
     return null;
   }

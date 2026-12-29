@@ -17,11 +17,26 @@ export function getDysonStageCost(state: GameState, mods: TechModifiers) {
 
 export function contributeToDyson(
   state: GameState,
-  mods: TechModifiers
+  mods: TechModifiers,
+  power?: PowerGridSnapshot
 ): { ok: boolean; stageUp: boolean; reason?: string } {
   const cost = getDysonStageCost(state, mods);
   if (!cost) return { ok: false, stageUp: false, reason: 'Anneau de Dyson déjà complété' };
   if (state.era < 5) return { ok: false, stageUp: false, reason: 'Requiert Ère 5' };
+  if (power && power.netFlowMW < cost.stageDef.minSurplusMW * 0.5) {
+    return {
+      ok: false,
+      stageUp: false,
+      reason: `Surplus requis : ≥ ${Math.round(cost.stageDef.minSurplusMW * 0.5)} MW`,
+    };
+  }
+  if (state.dysonSustainedTicks < cost.stageDef.sustainedTicksReq) {
+    return {
+      ok: false,
+      stageUp: false,
+      reason: `Stabilisation orbitale : ${Math.floor(state.dysonSustainedTicks)}/${cost.stageDef.sustainedTicksReq}s`,
+    };
+  }
   if (state.credits < cost.credits) return { ok: false, stageUp: false, reason: 'Crédits insuffisants' };
   for (const [res, amt] of Object.entries(cost.resources)) {
     if (!amt) continue;

@@ -18,13 +18,15 @@ export function TileInspectorSheet() {
   const focusAlertTile = useGameStore((s) => s.focusAlertTile);
 
   const [cat, setCat] = useState<'energy' | 'industry' | 'support'>('energy');
+  const [confirmDemolish, setConfirmDemolish] = useState(false);
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
-  // Remettre systématiquement le défilement horizontal à gauche lors du changement de catégorie ou de tuile
+  // Remettre systématiquement le défilement horizontal à gauche et annuler la confirmation démolition
   useEffect(() => {
     if (carouselRef.current) {
       carouselRef.current.scrollLeft = 0;
     }
+    setConfirmDemolish(false);
   }, [cat, selectedTileId]);
 
   if (selectedTileId === null || !hud.selectedTile) return null;
@@ -99,15 +101,31 @@ export function TileInspectorSheet() {
             <div className="grid grid-cols-4 gap-1.5 text-[10px]">
               {(() => {
                 const upCost = getUpgradeCost(def, building.level);
+                const curLvl = building.level;
+                const nextBonus =
+                  upCost && (curLvl === 1 || curLvl === 2)
+                    ? Math.round((def.levelOutputMult[curLvl] / def.levelOutputMult[curLvl - 1] - 1) * 100)
+                    : 0;
+                const upResText = upCost
+                  ? Object.entries(upCost.resources)
+                      .map(([r, a]) => `${a}${ECONOMY_CONFIG.resources[r as ResourceId].symbol}`)
+                      .join(' ')
+                  : '';
                 return (
                   <button
                     type="button"
                     disabled={!upCost}
                     onClick={() => upgrade(tile.id)}
-                    className="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 disabled:opacity-35"
+                    className="flex flex-col items-center justify-center py-1.5 px-1 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 disabled:opacity-35 leading-tight"
+                    title={upCost ? `Coût : ${upCost.credits}₡ ${upResText} (+${nextBonus}% rendement)` : 'Niveau max'}
                   >
                     <ArrowUpCircle className="w-4 h-4 mb-0.5" />
-                    <span>{upCost ? `${upCost.credits}₡` : 'MAX'}</span>
+                    <span className="tabular-nums font-bold">{upCost ? `${upCost.credits}₡` : 'MAX'}</span>
+                    {upCost && (
+                      <span className="text-[8px] text-cyan-300/80 truncate max-w-full">
+                        +{nextBonus}% · {upResText}
+                      </span>
+                    )}
                   </button>
                 );
               })()}
@@ -119,10 +137,10 @@ export function TileInspectorSheet() {
                     type="button"
                     disabled={building.integrity >= 99}
                     onClick={() => repair(tile.id)}
-                    className="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 disabled:opacity-35"
+                    className="flex flex-col items-center justify-center py-1.5 px-1 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 disabled:opacity-35"
                   >
                     <Wrench className="w-4 h-4 mb-0.5" />
-                    <span>{building.integrity >= 99 ? 'OK' : `${rep.credits}₡`}</span>
+                    <span className="tabular-nums">{building.integrity >= 99 ? 'OK' : `${rep.credits}₡`}</span>
                   </button>
                 );
               })()}
@@ -130,7 +148,7 @@ export function TileInspectorSheet() {
               <button
                 type="button"
                 onClick={() => toggleBuilding(tile.id)}
-                className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border ${
+                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border ${
                   building.enabled
                     ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
                     : 'bg-slate-800 border-slate-600 text-slate-300'
@@ -142,11 +160,22 @@ export function TileInspectorSheet() {
 
               <button
                 type="button"
-                onClick={() => demolish(tile.id)}
-                className="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200"
+                onClick={() => {
+                  if (!confirmDemolish) {
+                    setConfirmDemolish(true);
+                    return;
+                  }
+                  setConfirmDemolish(false);
+                  demolish(tile.id);
+                }}
+                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border transition ${
+                  confirmDemolish
+                    ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
+                    : 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+                }`}
               >
                 <Trash2 className="w-4 h-4 mb-0.5" />
-                <span>Retirer</span>
+                <span>{confirmDemolish ? 'Confirmer' : 'Retirer'}</span>
               </button>
             </div>
           </div>

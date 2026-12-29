@@ -169,9 +169,8 @@ export class SceneManager {
 
   public render(): void {
     if (this.contextLost) return;
+    // Mode Éco : contourne réellement EffectComposer/Bloom pour économiser la batterie iPhone
     if (this.composer && this.quality === 'quality') {
-      this.composer.render();
-    } else if (this.composer && this.bloomMode === 'hdr') {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -500,8 +499,23 @@ export class SceneManager {
   public dispose(): void {
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
+
+    this.scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
+        if (obj.parent === this.planetGroup) return;
+        obj.geometry.dispose();
+        const m = obj.material;
+        if (Array.isArray(m)) m.forEach((mat) => mat.dispose());
+        else m.dispose();
+      }
+    });
+
     this.envMapTex?.dispose();
-    this.composer?.dispose();
+    if (this.composer) {
+      this.composer.renderTarget1?.dispose();
+      this.composer.renderTarget2?.dispose();
+      this.composer.dispose();
+    }
     this.renderer.dispose();
   }
 }
