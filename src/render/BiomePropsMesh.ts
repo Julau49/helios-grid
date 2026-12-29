@@ -141,14 +141,18 @@ export class BiomePropsMesh {
     ]);
     const crystalMat = makePropShaderMaterial(0.45, 36.0, 0.34, [0.68, 0.92, 1.0], this.sunUniform);
 
-    // 2. stratosphere_peak : mini-montagnes lavande arrondies + calotte rose-crème
+    // 2. stratosphere_peak : duo asymétrique de mini-montagnes arrondies lavande + chapeau neige mate dès ~60 %
     const peakGeo = mergeParts([
-      tintPart(new THREE.CylinderGeometry(0.085, 0.185, 0.18, 9).translate(-0.02, 0.08, 0.0), '#8996C8'),
-      tintPart(new THREE.SphereGeometry(0.086, 10, 8).scale(1.0, 0.65, 1.0).translate(-0.02, 0.17, 0.0), '#F7ECE9'),
-      tintPart(new THREE.CylinderGeometry(0.058, 0.13, 0.13, 8).translate(0.13, 0.055, 0.07), '#9CA8D6'),
-      tintPart(new THREE.SphereGeometry(0.059, 9, 7).scale(1.0, 0.62, 1.0).translate(0.13, 0.12, 0.07), '#F7ECE9'),
+      // Montagne principale : base large violet-ardoise + calotte lisse crème-rosé
+      tintPart(new THREE.CylinderGeometry(0.102, 0.215, 0.145, 12).translate(-0.03, 0.068, 0.0), '#6E7BA9'),
+      tintPart(new THREE.CylinderGeometry(0.056, 0.104, 0.072, 12).translate(-0.03, 0.175, 0.0), '#F2EAE8'),
+      tintPart(new THREE.SphereGeometry(0.057, 12, 8).scale(1.0, 0.56, 1.0).translate(-0.03, 0.208, 0.0), '#F2EAE8'),
+      // Épaule secondaire douce sans pointe isolée
+      tintPart(new THREE.CylinderGeometry(0.072, 0.145, 0.105, 10).translate(0.135, 0.048, 0.065), '#7C89BA'),
+      tintPart(new THREE.CylinderGeometry(0.040, 0.073, 0.046, 10).translate(0.135, 0.122, 0.065), '#F2EAE8'),
+      tintPart(new THREE.SphereGeometry(0.041, 10, 7).scale(1.0, 0.54, 1.0).translate(0.135, 0.142, 0.065), '#F2EAE8'),
     ]);
-    const peakMat = makePropShaderMaterial(0.10, 16.0, 0.24, [0.88, 0.84, 1.0], this.sunUniform);
+    const peakMat = makePropShaderMaterial(0.06, 12.0, 0.20, [0.86, 0.84, 0.98], this.sunUniform);
 
     // 3. cryo_pole : petits monticules de neige doux + iceberg turquoise pastel (pas de bonhomme-de-neige)
     const iceGeo = mergeParts([
@@ -273,7 +277,7 @@ export class BiomePropsMesh {
 
       if (t.biome === 'silicon_crater' && r1 > 0.55) {
         this.crystalMesh.setMatrixAt(ci++, _m);
-      } else if (t.biome === 'stratosphere_peak' && r1 > 0.45) {
+      } else if (t.biome === 'stratosphere_peak' && r1 > 0.49) {
         this.peakMesh.setMatrixAt(pi++, _m);
       } else if (t.biome === 'cryo_pole' && r1 > 0.62) {
         this.iceMesh.setMatrixAt(ii++, _m);

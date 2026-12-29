@@ -234,17 +234,16 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       shininess = 12.0;
       rimColor = vec3(0.68, 0.94, 0.78);
     } else {
-      // 6. Crêtes Lavande & Cimes Rosées (#7C8BC2 -> #A8B3DC -> #F7ECE9)
-      float ridge = fbm3(pDir * 8.8);
-      vec3 lavBase = vec3(0.49, 0.55, 0.76);
-      vec3 lavLight = vec3(0.66, 0.70, 0.86);
-      vec3 peakRose = vec3(0.97, 0.93, 0.91);
-      albedo = mix(lavBase, lavLight, smoothstep(0.30, 0.72, ridge));
-      float summitMask = 1.0 - smoothstep(0.18, 0.52, vEdgeFactor + (ridge - 0.5) * 0.25);
-      albedo = mix(albedo, peakRose, summitMask * 0.85);
-      specStrength = 0.14;
-      shininess = 22.0;
-      rimColor = vec3(0.86, 0.82, 0.98);
+      // 6. Crêtes Lavande-Pervenche calmes & strates minérales (zéro disque blanc central !)
+      float strataNoise = fbm3(pDir * 8.0);
+      float strataBands = 0.5 + 0.5 * sin(pDir.y * 28.0 + strataNoise * 3.8);
+      vec3 lavDeep = vec3(0.49, 0.54, 0.73);   // #7C89BA
+      vec3 lavLight = vec3(0.60, 0.65, 0.82);  // #9AA6D1
+      albedo = mix(lavDeep, lavLight, smoothstep(0.28, 0.76, strataNoise * 0.65 + strataBands * 0.35));
+      albedo = mix(albedo, vec3(0.68, 0.72, 0.86), smoothstep(0.68, 0.96, vEdgeFactor) * 0.22);
+      specStrength = 0.08;
+      shininess = 16.0;
+      rimColor = vec3(0.84, 0.82, 0.96);
     }
 
     float ao = mix(0.68, 1.0, vAo) * (1.0 - smoothstep(0.84, 1.0, vEdgeFactor) * 0.14);
