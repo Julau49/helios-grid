@@ -32,6 +32,7 @@ import { generatePlanet } from './planet_generator';
 import { SeededRNG } from './prng';
 import { solvePowerGrid, getSunDirection, type PowerSolverRuntime } from './power_grid';
 import { allocateTokamakFuel, stepProduction } from './production_engine';
+import { getRelicModifiers } from './relic_engine';
 import {
   computeModifiers,
   getBuildingCost,
@@ -57,6 +58,52 @@ export interface OfflineReport {
   creditsDelta: number;
   scienceDelta: number;
   resourcesDelta: Record<ResourceId, number>;
+}
+
+export interface BuildingLiveStats {
+  isHQ: boolean;
+  typeId: string;
+  level: number;
+  powerProdMW: number;
+  powerProdNominalMW: number;
+  powerDemandMW: number;
+  transmissionEffPct: number;
+  lineLossMW: number;
+  storage: {
+    storedMWh: number;
+    capMWh: number;
+    state: 'charge' | 'discharge' | 'idle';
+  } | null;
+  outputsPerMin: Array<{
+    resourceId: ResourceId;
+    name: string;
+    symbol: string;
+    current: number;
+    nominal: number;
+  }>;
+  inputsPerMin: Array<{
+    resourceId: ResourceId;
+    name: string;
+    symbol: string;
+    rate: number;
+    stock: number;
+    starving: boolean;
+  }>;
+  sciencePerMin: {
+    current: number;
+    nominal: number;
+    degraded: boolean;
+  } | null;
+  specialEffects: string[];
+  multipliers: Array<{
+    label: string;
+    value: string;
+    positive: boolean;
+  }>;
+  nextLevelPreview: {
+    level: number;
+    gainLabel: string;
+  } | null;
 }
 
 export interface SimulationStepOutput {
@@ -743,35 +790,422 @@ export class HeliosSimulation {
     const tile = this.tiles[tileId];
     if (!def || !tile) return { mw: 0, heat: 0, prodText: '—' };
     const mods = computeModifiers(this.state);
+    const relicMods = getRelicModifiers(this.state);
+    const planetMod = ECONOMY_CONFIG.prestige.modifiers[this.state.planetModifier];
     const biomeBonus =
       def.preferredBiomes?.includes(tile.biome) && def.preferredBiomeBonus
         ? def.preferredBiomeBonus
         : 1;
     let mw = -def.powerDemandMW * mods.powerDemandMult;
     if (def.powerProdMW > 0) {
-      mw = def.powerProdMW * biomeBonus * (def.powerType === 'solar' ? mods.solarProdMult : 1) * mods.energyProdBonus;
+      const typeMult =
+        def.powerType === 'solar'
+          ? mods.solarProdMult * planetMod.solarMult * relicMods.solarMult
+          : def.powerType === 'geothermal' || def.powerType === 'fusion'
+            ? mods.fusionGeoMult
+            : 1;
+      mw = def.powerProdMW * biomeBonus * typeMult * mods.energyProdBonus;
     }
     const heat = def.coolingOutput
-      ? -def.coolingOutput * (tile.biome === 'cryo_pole' ? ECONOMY_CONFIG.thermal.polarCoolingBonus * mods.polarHeatpipeMult : 1)
-      : def.heatOutput * mods.heatOutputMult;
+      ? -def.coolingOutput * (tile.biome === 'cryo_pole' ? ECONOMY_CONFIG.thermal.polarCoolingBonus * mods.polarHeatpipeMult : 1) * mods.coolingMult
+      : def.heatOutput * mods.heatOutputMult * planetMod.heatMult * relicMods.heatMult;
 
     let prodText = 'Support réseau';
     if (def.outputs) {
       const entries = Object.entries(def.outputs).map(([k, v]) => {
-        const val = (v ?? 0) * biomeBonus * 60;
-        return `+${val.toFixed(1)} ${ECONOMY_CONFIG.resources[k as ResourceId].symbol}/cycle`;
+        const r = k as ResourceId;
+        const isT1 = r === 'fe' || r === 'si' || r === 'h2o';
+        const tierMult = isT1 ? mods.t1ProdMult : mods.industryProdMult;
+        const he3Mult = r === 'he3' ? mods.he3ProdMult : 1;
+        const val = (v ?? 0) * biomeBonus * tierMult * he3Mult * planetMod.prodMult * 60;
+        return `+${val.toFixed(1)} ${ECONOMY_CONFIG.resources[r].symbol}/min`;
       });
       prodText = entries.join(', ');
     } else if (def.sciencePerTick) {
-      prodText = `+${(def.sciencePerTick * biomeBonus * mods.scienceMult * 60).toFixed(0)} Ω/cycle`;
+      const coolBonus = this.state.globalHeat < 50 ? mods.coolBonusCredits : 1;
+      prodText = `+${(def.sciencePerTick * biomeBonus * mods.scienceMult * coolBonus * 60).toFixed(1)} Ω/min`;
     } else if (def.storageMWh) {
-      prodText = `${Math.round(def.storageMWh * mods.batteryCapMult)} MWh stock`;
+      prodText = `${Math.round(def.storageMWh * mods.batteryCapMult * relicMods.batteryNightMult)} MWh stock`;
     } else if (def.powerProdMW > 0) {
       prodText = `+${mw.toFixed(0)} MW crête`;
     } else if (def.coolingOutput) {
       prodText = `${heat.toFixed(0)} °C dissipation`;
     }
     return { mw: Math.round(mw * 10) / 10, heat: Math.round(heat * 10) / 10, prodText };
+  }
+
+  public getBuildingLiveStats(tileId: number): BuildingLiveStats | null {
+    const tile = this.tiles[tileId];
+    if (!tile) return null;
+
+    const relicMods = getRelicModifiers(this.state);
+    const mods = computeModifiers(this.state);
+    const planetMod = ECONOMY_CONFIG.prestige.modifiers[this.state.planetModifier];
+    const b = this.state.buildings[tileId];
+
+    // Cas spécial : Noyau Q.G. de Colonie (sans bâtiment superposé)
+    if (!b) {
+      if (this.state.hqTileId === undefined || tileId !== this.state.hqTileId) return null;
+      const capMWh = Math.round(10 * relicMods.batteryNightMult * 10) / 10;
+      const storedMWh = Math.round(Math.min(capMWh, this.state.hqStoredMWh ?? 0) * 10) / 10;
+      let st: 'charge' | 'discharge' | 'idle' = 'idle';
+      for (const link of this.lastPower.activeLinks) {
+        if (link.to === tileId && link.flowKind === 'charge') { st = 'charge'; break; }
+        if (link.from === tileId && link.flowKind === 'discharge') { st = 'discharge'; break; }
+      }
+      const multipliers: BuildingLiveStats['multipliers'] = [];
+      if (Math.abs(relicMods.batteryNightMult - 1) > 0.005) {
+        multipliers.push({
+          label: 'Relique Batterie',
+          value: `×${relicMods.batteryNightMult.toFixed(2)}`,
+          positive: relicMods.batteryNightMult >= 1,
+        });
+      }
+      return {
+        isHQ: true,
+        typeId: 'hq_core',
+        level: 1,
+        powerProdMW: 15,
+        powerProdNominalMW: 15,
+        powerDemandMW: 0,
+        transmissionEffPct: 100,
+        lineLossMW: 0,
+        storage: { storedMWh, capMWh, state: st },
+        outputsPerMin: [],
+        inputsPerMin: [],
+        sciencePerMin: null,
+        specialEffects: [
+          'Ancre électrique & relais principal',
+          'Générateur de secours continu (+15 MW)',
+          'Structure indestructible',
+        ],
+        multipliers,
+        nextLevelPreview: null,
+      };
+    }
+
+    const def = BUILDING_MAP[b.typeId];
+    if (!def) return null;
+
+    const lvlOut = def.levelOutputMult[b.level - 1];
+    const lvlPow = def.levelPowerMult[b.level - 1];
+    const integMult =
+      b.integrity <= 0
+        ? 0
+        : b.integrity < ECONOMY_CONFIG.maintenance.lowIntegrityThreshold
+          ? ECONOMY_CONFIG.maintenance.lowIntegrityEffMult
+          : 1;
+    const heatMult =
+      b.localHeat > ECONOMY_CONFIG.thermal.localOverheatTemp
+        ? ECONOMY_CONFIG.thermal.overheatEffMult
+        : 1;
+    const biomeBonus =
+      def.preferredBiomes?.includes(tile.biome) && def.preferredBiomeBonus
+        ? def.preferredBiomeBonus
+        : 1;
+    const isActive = b.enabled && b.integrity > 0 && b.buildProgress >= 1;
+    const pRatio = isActive ? (this.lastPower.tilePowerRatio[tileId] ?? 0) : 0;
+    const transEff = isActive ? (this.lastPower.tileTransmissionEff[tileId] ?? 0) : 0;
+    const transmissionEffPct = Math.round(Math.max(0, Math.min(1, transEff)) * 100);
+    const liveEff = isActive ? Math.max(0, b.lastEfficiency) : 0;
+
+    // 1. Production & demande électrique exactes (alignées sur solvePowerGrid)
+    let powerProdMW = 0;
+    let powerProdNominalMW = 0;
+    const fusionAlloc =
+      def.powerType === 'fusion'
+        ? allocateTokamakFuel(this.state, this.lastPower.blackoutRemainingSec > 0)
+        : null;
+
+    if (def.powerProdMW > 0) {
+      if (def.powerType === 'solar') {
+        const sunDir = getSunDirection(this.state.sunAngle, this.state.planetModifier);
+        const sunDot =
+          tile.normal[0] * sunDir[0] + tile.normal[1] * sunDir[1] + tile.normal[2] * sunDir[2];
+        const insolation = sunDot > 0 ? Math.pow(sunDot, ECONOMY_CONFIG.powerGrid.solarExponent) : 0;
+        const eclipseActive = (this.state.eclipseRemainingTicks ?? 0) > 0;
+        const eclipseSolarMult = eclipseActive ? Math.min(1, 0.1 + relicMods.eclipseSolarBonus) : 1;
+        powerProdNominalMW =
+          def.powerProdMW *
+          lvlOut *
+          mods.solarProdMult *
+          mods.energyProdBonus *
+          planetMod.solarMult *
+          biomeBonus *
+          relicMods.solarMult;
+        powerProdMW = isActive
+          ? powerProdNominalMW *
+            insolation *
+            this.lastEvents.solarMult *
+            eclipseSolarMult *
+            integMult *
+            heatMult
+          : 0;
+      } else if (def.powerType === 'geothermal') {
+        powerProdNominalMW =
+          def.powerProdMW * lvlOut * mods.fusionGeoMult * mods.energyProdBonus * biomeBonus;
+        powerProdMW = isActive ? powerProdNominalMW * integMult * heatMult : 0;
+      } else if (def.powerType === 'fusion') {
+        powerProdNominalMW =
+          def.powerProdMW * lvlOut * mods.fusionGeoMult * mods.energyProdBonus * biomeBonus;
+        const grant = fusionAlloc?.grants.get(tileId) ?? 0;
+        powerProdMW = isActive ? powerProdNominalMW * integMult * heatMult * grant : 0;
+      } else if (def.powerType === 'storm') {
+        powerProdNominalMW = def.powerProdMW * lvlOut * mods.energyProdBonus;
+        powerProdMW = isActive
+          ? (def.powerProdMW + this.lastEvents.stormBonusMW * biomeBonus) *
+            lvlOut *
+            mods.energyProdBonus *
+            integMult
+          : 0;
+      }
+    }
+
+    let demandFactor = 1;
+    if (isActive && def.powerDemandMW > 0 && def.inputs && (def.outputs || def.sciencePerTick)) {
+      const inputMult =
+        def.id === 'alloy_foundry' || def.id === 'micro_fab' || def.id === 'deuterium_refinery'
+          ? mods.t2InputMult
+          : 1;
+      let inputRatio = 1;
+      for (const [res, amt] of Object.entries(def.inputs)) {
+        if (!amt) continue;
+        const need = amt * lvlOut * inputMult;
+        const avail = this.state.resources[res as ResourceId];
+        if (avail < need) {
+          inputRatio = Math.min(inputRatio, avail / Math.max(1e-6, need));
+        }
+      }
+      const floor = b.typeId === 'telemetry_lab' ? 0.25 : 0.2;
+      demandFactor = Math.max(floor, inputRatio);
+    }
+    const powerDemandMW = isActive ? def.powerDemandMW * lvlPow * mods.powerDemandMult * demandFactor : 0;
+    const lineLossMW =
+      powerDemandMW > 0 && transEff > 0.001 && transEff < 1
+        ? Math.round(powerDemandMW * (1 - transEff) * 10) / 10
+        : 0;
+
+    // 2. Stockage batterie
+    let storage: BuildingLiveStats['storage'] = null;
+    if (def.storageMWh && def.storageMWh > 0) {
+      const capMWh = Math.round(def.storageMWh * lvlOut * mods.batteryCapMult * relicMods.batteryNightMult * 10) / 10;
+      const storedMWh = Math.round(Math.min(capMWh, b.storedMWh ?? 0) * 10) / 10;
+      let st: 'charge' | 'discharge' | 'idle' = 'idle';
+      for (const link of this.lastPower.activeLinks) {
+        if (link.to === tileId && link.flowKind === 'charge') { st = 'charge'; break; }
+        if (link.from === tileId && link.flowKind === 'discharge') { st = 'discharge'; break; }
+      }
+      storage = { storedMWh, capMWh, state: st };
+    }
+
+    // 3. Productions & intrants en /min (ticksPerCycle = 180, 1 tick = 1 s -> * 60 = /min)
+    const outputsPerMin: BuildingLiveStats['outputsPerMin'] = [];
+    if (def.outputs) {
+      for (const [k, v] of Object.entries(def.outputs)) {
+        if (!v) continue;
+        const r = k as ResourceId;
+        const cfg = ECONOMY_CONFIG.resources[r];
+        const isT1 = r === 'fe' || r === 'si' || r === 'h2o';
+        const tierMult = isT1 ? mods.t1ProdMult : mods.industryProdMult;
+        const he3Mult = r === 'he3' ? mods.he3ProdMult : 1;
+        const stormBoost =
+          b.typeId === 'storm_condenser' && r === 'he3' && this.lastEvents.isStormActive ? 4.0 : 1;
+        const nominal = v * lvlOut * biomeBonus * tierMult * he3Mult * planetMod.prodMult * 60;
+        const current = nominal * stormBoost * liveEff;
+        outputsPerMin.push({
+          resourceId: r,
+          name: cfg.name,
+          symbol: cfg.symbol,
+          current: Math.round(current * 100) / 100,
+          nominal: Math.round(nominal * 100) / 100,
+        });
+      }
+    }
+
+    const inputsPerMin: BuildingLiveStats['inputsPerMin'] = [];
+    if (def.powerType === 'fusion' && fusionAlloc) {
+      const hasHe3Tech = this.state.unlockedTechs.includes('doc_cryo_he3_fusion');
+      const usedFuel = fusionAlloc.fuelType.get(tileId);
+      const activeFuel: ResourceId = usedFuel ?? (hasHe3Tech ? 'he3' : 'd2');
+      const perTick =
+        fusionAlloc.fuelCost.get(tileId) ??
+        (def.inputs?.d2 ?? 0.08) * lvlOut * (activeFuel === 'he3' ? 0.14 : 1);
+      const cfg = ECONOMY_CONFIG.resources[activeFuel];
+      const stock = this.state.resources[activeFuel];
+      inputsPerMin.push({
+        resourceId: activeFuel,
+        name: cfg.name,
+        symbol: cfg.symbol,
+        rate: Math.round(perTick * 60 * 100) / 100,
+        stock: Math.round(stock * 10) / 10,
+        starving: (fusionAlloc.grants.get(tileId) ?? 0) <= 0,
+      });
+    } else if (def.inputs) {
+      const inputMult =
+        def.id === 'alloy_foundry' || def.id === 'micro_fab' || def.id === 'deuterium_refinery'
+          ? mods.t2InputMult
+          : 1;
+      for (const [k, v] of Object.entries(def.inputs)) {
+        if (!v) continue;
+        const r = k as ResourceId;
+        const cfg = ECONOMY_CONFIG.resources[r];
+        const perTick = v * lvlOut * inputMult;
+        const stock = this.state.resources[r];
+        inputsPerMin.push({
+          resourceId: r,
+          name: cfg.name,
+          symbol: cfg.symbol,
+          rate: Math.round(perTick * 60 * 100) / 100,
+          stock: Math.round(stock * 10) / 10,
+          starving: stock < perTick,
+        });
+      }
+    }
+
+    // 4. Science Ω/min (inclut mode dégradé 25 % du telemetry_lab)
+    let sciencePerMin: BuildingLiveStats['sciencePerMin'] = null;
+    if (def.sciencePerTick && def.sciencePerTick > 0) {
+      const coolBonus = this.state.globalHeat < 50 ? mods.coolBonusCredits : 1;
+      const nominal = def.sciencePerTick * lvlOut * biomeBonus * mods.scienceMult * coolBonus * 60;
+      const microNeed = (def.inputs?.micro ?? 0.015) * lvlOut;
+      const degraded = b.typeId === 'telemetry_lab' && this.state.resources.micro < microNeed;
+      sciencePerMin = {
+        current: Math.round(nominal * liveEff * 100) / 100,
+        nominal: Math.round(nominal * 100) / 100,
+        degraded,
+      };
+    }
+
+    // 5. Effets spéciaux lisibles
+    const specialEffects: string[] = [];
+    if (def.coolingOutput && def.coolingOutput > 0) {
+      const polarBonus =
+        tile.biome === 'cryo_pole' ? ECONOMY_CONFIG.thermal.polarCoolingBonus * mods.polarHeatpipeMult : 1;
+      const coolVal = Math.round(def.coolingOutput * lvlOut * polarBonus * mods.coolingMult * pRatio);
+      const rad = def.coolingRadius ?? 0;
+      specialEffects.push(
+        `Refroidit -${coolVal} °C (rayon ${rad}${tile.biome === 'cryo_pole' ? ', bonus polaire' : ''})`
+      );
+    }
+    if (def.droneRadius && def.droneRepairPerTick) {
+      const repairPerMin = def.droneRepairPerTick * lvlOut * mods.droneSpeedMult * integMult * heatMult * pRatio * 60;
+      const rad = def.droneRadius + mods.droneRadiusBonus;
+      specialEffects.push(`Répare +${repairPerMin.toFixed(1)} %/min (rayon ${rad})`);
+    }
+    if (def.shieldRadius) {
+      const pct = Math.round(ECONOMY_CONFIG.maintenance.shieldWearReduction * 100);
+      specialEffects.push(`Bouclier : -${pct} % usure (rayon ${def.shieldRadius})`);
+    }
+    if (def.defenseRadius) {
+      specialEffects.push(`Interception météorites (rayon ${def.defenseRadius})`);
+    }
+    if (def.isLaserRelay) {
+      specialEffects.push(
+        b.linkedTileId !== undefined
+          ? `Relais optique sans perte → #${b.linkedTileId}`
+          : 'Relais optique sans perte (non lié)'
+      );
+    }
+    if (def.transmissionLossOverride !== undefined) {
+      const lossPct = ((def.id === 'hv_pylon' && mods.htCabling ? 0.015 : def.transmissionLossOverride) * 100).toFixed(1);
+      specialEffects.push(`Pertes ligne réduites : ${lossPct} %/arête`);
+    }
+    if (def.isLaunchPad) {
+      specialEffects.push('Réduit la taxe de lancement orbital');
+    }
+    if (def.isSpaceElevator) {
+      specialEffects.push('Lancements gratuits vers l\'orbite');
+    }
+    if (b.typeId === 'storm_condenser') {
+      specialEffects.push(
+        this.lastEvents.isStormActive ? 'Tempête active : ×4 Hélium-3 !' : '×4 Hélium-3 pendant les tempêtes'
+      );
+    }
+    if (b.typeId === 'tokamak_fusion') {
+      const hasHe3Tech = this.state.unlockedTechs.includes('doc_cryo_he3_fusion');
+      specialEffects.push(
+        hasHe3Tech ? 'Fusion He³ prioritaire (D₂ en secours)' : 'Carburant : D₂ (He³ en secours)'
+      );
+    }
+
+    // 6. Multiplicateurs actifs (!== 1 uniquement)
+    const multipliers: BuildingLiveStats['multipliers'] = [];
+    const pushMult = (label: string, val: number) => {
+      if (Math.abs(val - 1) > 0.005) {
+        const pct = Math.round((val - 1) * 100);
+        multipliers.push({
+          label,
+          value: pct > 0 ? `+${pct} %` : `${pct} %`,
+          positive: val > 1,
+        });
+      }
+    };
+    pushMult('Biome', biomeBonus);
+    pushMult(`NV.${b.level}`, lvlOut);
+    if (def.powerType === 'solar') {
+      pushMult('Tech Solaire', mods.solarProdMult * mods.energyProdBonus);
+      pushMult('Relique Solaire', relicMods.solarMult);
+      pushMult('Monde', planetMod.solarMult);
+    } else if (def.powerType === 'geothermal' || def.powerType === 'fusion') {
+      pushMult('Tech Centrale', mods.fusionGeoMult * mods.energyProdBonus);
+    } else if (def.powerType === 'storm') {
+      pushMult('Tech Énergie', mods.energyProdBonus);
+    }
+    if (def.outputs) {
+      const hasT1 = Object.keys(def.outputs).some((k) => k === 'fe' || k === 'si' || k === 'h2o');
+      const hasT23 = Object.keys(def.outputs).some((k) => k !== 'fe' && k !== 'si' && k !== 'h2o');
+      if (hasT1) pushMult('Tech T1', mods.t1ProdMult);
+      if (hasT23) pushMult('Tech Raffinage', mods.industryProdMult);
+      if (def.outputs.he3) pushMult('Tech He³', mods.he3ProdMult);
+      pushMult('Monde', planetMod.prodMult);
+    }
+    if (def.sciencePerTick) {
+      const coolBonus = this.state.globalHeat < 50 ? mods.coolBonusCredits : 1;
+      pushMult('Tech Science', mods.scienceMult);
+      pushMult('Bonus Froid', coolBonus);
+    }
+    if (def.storageMWh) {
+      pushMult('Tech Batterie', mods.batteryCapMult);
+      pushMult('Relique Batterie', relicMods.batteryNightMult);
+    }
+    if (def.coolingOutput) {
+      pushMult('Tech Cryo', mods.coolingMult);
+    }
+    if (integMult < 1) pushMult('Usure', integMult);
+    if (heatMult < 1) pushMult('Surchauffe', heatMult);
+
+    // 7. Aperçu niveau suivant
+    let nextLevelPreview: BuildingLiveStats['nextLevelPreview'] = null;
+    if (b.level < 3) {
+      const nextLvl = b.level + 1;
+      const gainPct = Math.round((def.levelOutputMult[nextLvl - 1] / lvlOut - 1) * 100);
+      const gainLabel = def.storageMWh
+        ? `+${gainPct} % capacité`
+        : def.coolingOutput
+          ? `+${gainPct} % froid`
+          : def.powerProdMW > 0
+            ? `+${gainPct} % MW`
+            : `+${gainPct} % rendement`;
+      nextLevelPreview = { level: nextLvl, gainLabel };
+    }
+
+    return {
+      isHQ: false,
+      typeId: b.typeId,
+      level: b.level,
+      powerProdMW: Math.round(powerProdMW * 10) / 10,
+      powerProdNominalMW: Math.round(powerProdNominalMW * 10) / 10,
+      powerDemandMW: Math.round(powerDemandMW * 10) / 10,
+      transmissionEffPct,
+      lineLossMW,
+      storage,
+      outputsPerMin,
+      inputsPerMin,
+      sciencePerMin,
+      specialEffects,
+      multipliers,
+      nextLevelPreview,
+    };
   }
 }
 
