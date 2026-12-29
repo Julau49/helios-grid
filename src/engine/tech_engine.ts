@@ -1,4 +1,5 @@
 import { BUILDING_MAP, ECONOMY_CONFIG, TECH_MAP } from './data_registry';
+import { getRelicModifiers } from './relic_engine';
 import type { BuildingDef, GameState, ResourceId } from './types';
 
 export interface TechModifiers {
@@ -236,15 +237,21 @@ export function getBuildingCost(
 
 export function getUpgradeCost(
   def: BuildingDef,
-  currentLevel: 1 | 2 | 3
+  currentLevel: 1 | 2 | 3,
+  state?: GameState,
+  mods?: TechModifiers
 ): { credits: number; resources: Partial<Record<ResourceId, number>> } | null {
   if (currentLevel >= 3) return null;
-  const mult = def.upgradeCostMult[currentLevel - 1];
-  const credits = Math.round(def.costCredits * mult);
+  const m = mods ?? (state ? computeModifiers(state) : undefined);
+  const rawMult = def.upgradeCostMult[currentLevel - 1];
+  const mult = m ? 1 + (rawMult - 1) * (1 - m.inflationDiscount) : rawMult;
+  const foundryMult =
+    m && (def.id === 'alloy_foundry' || def.id === 'micro_fab') ? m.foundryCostMult : 1;
+  const credits = Math.round(def.costCredits * mult * foundryMult);
   const resources: Partial<Record<ResourceId, number>> = {};
   for (const [res, amt] of Object.entries(def.costResources)) {
     if (amt !== undefined && amt > 0) {
-      resources[res as ResourceId] = Math.round(amt * mult);
+      resources[res as ResourceId] = Math.round(amt * mult * foundryMult);
     }
   }
   return { credits, resources };
@@ -265,9 +272,11 @@ export function getRepairCost(
   mods?: TechModifiers
 ): { credits: number; tic: number } {
   const m = mods ?? computeModifiers(state);
+  const relicMods = getRelicModifiers(state);
+  const totalMult = m.repairCostMult * relicMods.repairMult;
   const missing = Math.max(0, 100 - integrity);
   return {
-    credits: Math.ceil(missing * ECONOMY_CONFIG.maintenance.repairCostCreditsPerIntegrity * m.repairCostMult),
-    tic: Math.ceil(missing * ECONOMY_CONFIG.maintenance.repairCostTicPerIntegrity * m.repairCostMult),
+    credits: Math.ceil(missing * ECONOMY_CONFIG.maintenance.repairCostCreditsPerIntegrity * totalMult),
+    tic: Math.ceil(missing * ECONOMY_CONFIG.maintenance.repairCostTicPerIntegrity * totalMult),
   };
 }

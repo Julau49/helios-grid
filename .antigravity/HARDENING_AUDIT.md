@@ -6,10 +6,10 @@
 | BUG-02 | H1.1 | FIXED | `src/engine/power_grid.ts:189-374` | Partition BFS en vraies composantes connexes isolées (Dijkstra, batteries, cogen, charge/décharge) | `tests/hardening_v4.test.ts` (BUG-02) |
 | BUG-03 | H1.1 | FIXED | `src/engine/power_grid.ts:11,303-321,419-443` | `smartLoadShed` déclenche blackout uniquement si Tier 1 en défaut ; `TICK_HOUR_SCALE = 1/30` unifié | `tests/hardening_v4.test.ts` (BUG-03) |
 | BUG-04 | H1.1 | FIXED | `src/engine/power_grid.ts:335-338,383-408` | `compIsCharging`/`compIsDischarging` calculés avant mutation + Q.G. inclus dans `isBatFlag`/`flowKind` | `tests/hardening_v4.test.ts` (BUG-04) |
-| BUG-05 | H1.2 | TODO | - | Réservation carburant Tokamak (`d2` / `he3`) partagée + facteur niveau cohérent | - |
-| BUG-06 | H1.2 | TODO | - | Anti-softlock Science `telemetry_lab` en mode dégradé 25 % quand `micro = 0` | - |
-| BUG-07 | H1.2 | TODO | - | Relique RL-09 `repairMult` dans `getRepairCost` + modificateurs `getUpgradeCost` | - |
-| BUG-08 | H1.2 | TODO | - | Usure, drones (`integMult`, `heatMult`, coût ₡/HP), demande intrants proportionnelle, ordre déterministe | - |
+| BUG-05 | H1.2 | FIXED | `src/engine/production_engine.ts:22-71,182-194`, `src/engine/simulation.ts:154-174` | `allocateTokamakFuel` partagé D₂/He³, facteur `levelOutputMult` | `tests/hardening_v4.test.ts` (BUG-05) |
+| BUG-06 | H1.2 | FIXED | `src/engine/production_engine.ts:195-218`, `src/engine/simulation.ts:670-677` | `telemetry_lab` dégradé à 25 % sans `micro` + message `diagnoseBuilding` | `tests/hardening_v4.test.ts` (BUG-06) |
+| BUG-07 | H1.2 | FIXED | `src/engine/tech_engine.ts:2,237-285` | `getRepairCost` inclut `rel_alloy_stamp`, `getUpgradeCost` accepte `state`/`mods` | `tests/hardening_v4.test.ts` (BUG-07) |
+| BUG-08 | H1.2 | PARTIAL (H1.2b) | `src/engine/production_engine.ts:73-145,253-279` | Tri déterministe catégorie, drones (`integMult`/`heatMult`/coût ₡), Tokamak à sec 0.2x usure | `tests/hardening_v4.test.ts` (BUG-08) |
 | BUG-09 | H1.3 | TODO | - | Relique RL-06 `heatMult`, suppression froid gratuit Tour Cryo à 0 MW, division sur tuiles bâties, calibration thermique | - |
 | BUG-10 | H1.3 | TODO | - | `ticksPerCycle = 180`, `reqCyclesSurvived`, `storm_condenser` `he3`, `hv_pylon` vs `hv_cabling`, revenu passif modéré | - |
 | BUG-11 | H2.1 | TODO | - | Taxe `d2` réelle, proportionnelle dès `qty >= 10`, RL-07 dans `sellResource`, `satPenalty` lissé | - |

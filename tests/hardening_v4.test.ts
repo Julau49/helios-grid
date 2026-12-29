@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDING_MAP, ECONOMY_CONFIG } from '../src/engine/data_registry';
 import { solvePowerGrid } from '../src/engine/power_grid';
+import { allocateTokamakFuel, stepProduction } from '../src/engine/production_engine';
 import { HeliosSimulation } from '../src/engine/simulation';
-import { computeModifiers } from '../src/engine/tech_engine';
+import { computeModifiers, getRepairCost, getUpgradeCost } from '../src/engine/tech_engine';
 
 function findDisconnectedTile(sim: HeliosSimulation, used: Set<number>): number {
   for (const t of sim.tiles) {
@@ -166,5 +167,111 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     expect(linkChg!.flowKind).toBe('charge');
     expect(linkChg!.from).toBe(hq);
     expect(linkChg!.to).toBe(n0);
+  });
+
+  it('BUG-05 : réservation carburant Tokamak partagée (k < N), facteur NV.3 et mode He³', () => {
+    const sim = new HeliosSimulation(undefined, 505);
+    sim.state.buildings = {};
+    sim.state.hqTileId = 10;
+    const n0 = sim.tiles[10].neighbors[0];
+    const n1 = sim.tiles[10].neighbors[1];
+    const def = BUILDING_MAP['tokamak_fusion'];
+    // Stock suffisant pour exactement 1 Tokamak NV.1 (0.08 D2), pas 2
+    sim.state.resources.d2 = 0.08;
+    sim.state.resources.he3 = 0;
+    sim.state.buildings[n0] = {
+      uid: 'tk1', typeId: 'tokamak_fusion', tileId: n0, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 10,
+    };
+    sim.state.buildings[n1] = {
+      uid: 'tk2', typeId: 'tokamak_fusion', tileId: n1, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 10,
+    };
+    const alloc = allocateTokamakFuel(sim.state, false);
+    expect(alloc.grants.get(n0)).toBe(1);
+    expect(alloc.grants.get(n1)).toBe(0);
+
+    const mods = computeModifiers(sim.state);
+    const snap = solvePowerGrid(sim.state, sim.tiles, mods, { brownoutTimerSec: 0, blackoutRemainingSec: 0 }, 1, 0, 0, false, alloc.grants);
+    // 15 (HQ) + 340 (1 Tokamak) — jamais 15 + 680 !
+    expect(snap.totalProductionMW).toBeCloseTo(15 + def.powerProdMW, 1);
+
+    // NV.3 consomme levelOutputMult (3.3x) D2
+    sim.state.buildings[n0].level = 3;
+    sim.state.resources.d2 = 0.08 * 3.3;
+    const allocL3 = allocateTokamakFuel(sim.state, false);
+    expect(allocL3.grants.get(n0)).toBe(1);
+    expect(allocL3.fuelCost.get(n0)).toBeCloseTo(0.08 * 3.3, 4);
+
+    // Mode He³ alternatif si D2 épuisé
+    sim.state.unlockedTechs.push('doc_cryo_he3_fusion');
+    sim.state.resources.d2 = 0;
+    sim.state.resources.he3 = 0.5;
+    const allocHe3 = allocateTokamakFuel(sim.state, false);
+    expect(allocHe3.fuelType.get(n0)).toBe('he3');
+    expect(allocHe3.grants.get(n0)).toBe(1);
+  });
+
+  it('BUG-06 : telemetry_lab fonctionne à 25 % quand les Micro-Circuits sont épuisés', () => {
+    const sim = new HeliosSimulation(undefined, 606);
+    sim.state.buildings = {};
+    sim.state.hqTileId = 10;
+    const n0 = sim.tiles[10].neighbors[0];
+    sim.state.resources.micro = 0;
+    sim.state.science = 0;
+    sim.state.buildings[n0] = {
+      uid: 'lab', typeId: 'telemetry_lab', tileId: n0, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 5,
+    };
+    const mods = computeModifiers(sim.state);
+    const snap = solvePowerGrid(sim.state, sim.tiles, mods, { brownoutTimerSec: 0, blackoutRemainingSec: 0 }, 1, 0, 0, false);
+    sim.lastPower = snap;
+    const rep = stepProduction(sim.state, sim.tiles, mods, snap, 1, false);
+    expect(sim.state.buildings[n0].lastEfficiency).toBeCloseTo(0.25, 3);
+    expect(rep.sciencePerTick).toBeCloseTo(0.34 * 0.25, 3);
+    expect(sim.diagnoseBuilding(n0).message).toContain('25 %');
+  });
+
+  it('BUG-07 : relique RL-09 réduit getRepairCost et getUpgradeCost applique mods', () => {
+    const sim = new HeliosSimulation(undefined, 707);
+    const baseRep = getRepairCost(sim.state, 50);
+    sim.state.relicsUnlocked = ['rel_alloy_stamp']; // -15 %
+    const discRep = getRepairCost(sim.state, 50);
+    expect(discRep.credits).toBeLessThan(baseRep.credits);
+    expect(discRep.tic).toBeLessThanOrEqual(baseRep.tic);
+
+    const foundry = BUILDING_MAP['alloy_foundry'];
+    const baseUp = getUpgradeCost(foundry, 1)!;
+    sim.state.unlockedTechs.push('nanoforges'); // inflationDiscount 0.3
+    const discUp = getUpgradeCost(foundry, 1, sim.state)!;
+    expect(discUp.credits).toBeLessThan(baseUp.credits);
+  });
+
+  it('BUG-08 : usure réduite Tokamak à sec, coût crédits drones et ordre déterministe', () => {
+    const sim = new HeliosSimulation(undefined, 808);
+    sim.state.buildings = {};
+    sim.state.hqTileId = 10;
+    const n0 = sim.tiles[10].neighbors[0];
+    const n1 = sim.tiles[10].neighbors[1];
+    sim.state.resources.d2 = 0;
+    sim.state.resources.he3 = 0;
+    sim.state.credits = 100;
+    sim.state.buildings[n0] = {
+      uid: 'tk_dry', typeId: 'tokamak_fusion', tileId: n0, level: 1, integrity: 80,
+      enabled: true, buildProgress: 1, lastEfficiency: 0, localHeat: 10,
+    };
+    sim.state.buildings[n1] = {
+      uid: 'dh', typeId: 'drone_hub', tileId: n1, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 1, localHeat: 5,
+    };
+    const mods = computeModifiers(sim.state);
+    const snap = solvePowerGrid(sim.state, sim.tiles, mods, { brownoutTimerSec: 0, blackoutRemainingSec: 0 }, 1, 0, 0, false);
+    const credsBefore = sim.state.credits;
+    stepProduction(sim.state, sim.tiles, mods, snap, 1, false, allocateTokamakFuel(sim.state, false));
+    // Tokamak à sec -> réparé par drones, mais à coût > 0 ₡ (plus gratuit !)
+    expect(sim.state.buildings[n0].integrity).toBeGreaterThan(80);
+    // Vérifier qu'on ne gagne pas 100% gratuitement : le coût drone est bien déduit de totalCreditsSpent
+    expect(sim.state.stats.totalCreditsSpent).toBeGreaterThan(0);
+    expect(sim.state.credits).toBeLessThan(credsBefore + 2);
   });
 });

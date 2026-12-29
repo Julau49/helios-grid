@@ -31,7 +31,7 @@ import type { EndingId, PreviousColonyEcho } from './narrative_types';
 import { generatePlanet } from './planet_generator';
 import { SeededRNG } from './prng';
 import { solvePowerGrid, getSunDirection, type PowerSolverRuntime } from './power_grid';
-import { stepProduction } from './production_engine';
+import { allocateTokamakFuel, stepProduction } from './production_engine';
 import { getRelicModifiers } from './relic_engine';
 import {
   computeModifiers,
@@ -151,7 +151,8 @@ export class HeliosSimulation {
     this.lastEvents = events;
     maybeTriggerDilemma(s, this.rng, this.nextDilemmaCountdown);
 
-    // 2. Solveur électrique exact Dijkstra multi-sources
+    // 2. Réservation carburant Tokamak partagée (BUG-05) + Solveur électrique exact
+    const fusionAlloc = allocateTokamakFuel(s, this.powerRuntime.blackoutRemainingSec > 0);
     const power = solvePowerGrid(
       s,
       this.tiles,
@@ -160,7 +161,8 @@ export class HeliosSimulation {
       events.solarMult,
       events.stormBonusMW,
       this.lastDissipatedHeat,
-      true
+      true,
+      fusionAlloc.grants
     );
     this.lastPower = power;
     s.brownoutTimerSec = this.powerRuntime.brownoutTimerSec;
@@ -171,7 +173,7 @@ export class HeliosSimulation {
     this.lastDissipatedHeat = thermal.dissipatedHeatTotal;
 
     // 4. Production, Science, Usure & Drones
-    stepProduction(s, this.tiles, mods, power, events.wearMult, events.isStormActive);
+    stepProduction(s, this.tiles, mods, power, events.wearMult, events.isStormActive, fusionAlloc);
 
     // 5. Marché & Auto-vente (fin de cycle)
     if (isNewCycle) {
@@ -673,6 +675,12 @@ export class HeliosSimulation {
       return { status: 'warn', message: 'Intégrité < 50 % : rendement divisé par 2. Réparez la structure.' };
     }
     if (def.inputs) {
+      if (b.typeId === 'telemetry_lab' && this.state.resources.micro < (def.inputs.micro ?? 0.015) * def.levelOutputMult[b.level - 1]) {
+        return {
+          status: 'warn',
+          message: 'Ralenti (25 %) : Micro-Circuits épuisés — construisez une Fabrique µC.',
+        };
+      }
       for (const [res, amt] of Object.entries(def.inputs)) {
         if (amt && this.state.resources[res as ResourceId] < amt * 1.5) {
           return {
