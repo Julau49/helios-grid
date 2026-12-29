@@ -457,7 +457,7 @@ const inv4 = medDysonH !== null && medDysonH >= 5.0 && medDysonH <= 26.0;
 const inv5 = avgAbsorption >= 0.65 && avgAbsorption <= 0.85;
 const inv6 = globalBuildings.size === 22 && globalResources.size === 8;
 
-const report = `# BALANCE_REPORT.md — Audit Monte-Carlo Haute Fidélité (v5.0)
+const report = `# BALANCE_REPORT.md — Audit Monte-Carlo Haute Fidélité (v5.1)
 
 Exécuté en **simulation 100 % réelle** (\`sim.tick()\` seconde par seconde, campagne **Le Protocole Silence** \`BAL-01..03\` active, zéro raccourci/projection) sur **${allResults.length} runs complets** (${RUNS_PER_PROFILE} Prudent / ${RUNS_PER_PROFILE} Agressif / ${RUNS_PER_PROFILE} Optimal, horizon ${MAX_VIRTUAL_HOURS} h virtuelles, cadence IA ${DECISION_EVERY_TICKS} s) en **${elapsedSec} s**.
 
