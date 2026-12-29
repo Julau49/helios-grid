@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PowerGridSnapshot, TileData } from '../engine/types';
 
+const _nodeNominalColor = new THREE.Color(0x38bdf8);
+const _nodeBrownoutColor = new THREE.Color(0xff4d29);
+
 /**
  * Conduits d'énergie volumétriques ORIENTÉS EXACTEMENT selon le flux réel Dijkstra
  * (source/batterie décharge → consommateurs / batterie en charge).
@@ -141,7 +144,16 @@ export class PowerConduitSystem {
 
       const pStart = a.clone().multiplyScalar(baseR);
       const pEnd = b.clone().multiplyScalar(baseR);
-      mid.copy(a).lerp(b, 0.5).normalize().multiplyScalar(baseR + arch);
+      mid.copy(a).add(b);
+      if (mid.lengthSq() < 0.0225) {
+        // BUG-25 : lien quasi antipodal (norme a+b < 0.15) -> arche orthogonale stable hors du noyau
+        const refX = Math.abs(a.y) < 0.85 ? 0 : 1;
+        const refY = Math.abs(a.y) < 0.85 ? 1 : 0;
+        mid.set(refX, refY, 0).cross(a).normalize();
+      } else {
+        mid.normalize();
+      }
+      mid.multiplyScalar(baseR + arch);
 
       const curve = new THREE.QuadraticBezierCurve3(pStart, mid, pEnd);
       const tubeRadius = link.isLaser ? 0.036 : 0.023;
@@ -196,6 +208,7 @@ export class PowerConduitSystem {
   public update(timeSec: number, brownoutLevel = 0): void {
     this.material.uniforms.uTime.value = timeSec;
     this.material.uniforms.uBrownout.value = brownoutLevel;
+    this.nodeMat.color.copy(_nodeNominalColor).lerp(_nodeBrownoutColor, Math.max(0, Math.min(1, brownoutLevel)));
   }
 
   public dispose(): void {
@@ -203,5 +216,6 @@ export class PowerConduitSystem {
     this.material.dispose();
     this.nodeGeo.dispose();
     this.nodeMat.dispose();
+    this.nodeMesh.dispose();
   }
 }

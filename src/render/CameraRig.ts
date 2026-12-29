@@ -52,12 +52,14 @@ export class CameraRig {
   private freeOrbitActive = false;
   private shakeIntensity = 0;
   private viewOffsetMode: 'none' | 'bottom' | 'right' = 'none';
+  private offsetRatioY = 0.14;
   private curOffsetX = 0;
   private curOffsetY = 0;
 
-  private pointers = new Map<number, { x: number; y: number }>();
+  private pointers = new Map<number, { x: number; y: number; t: number }>();
   private pointerDownPos = { x: 0, y: 0, t: 0 };
   private isDragging = false;
+  private justPinched = false;
   private lastPinchDist = 0;
   private firstInteracted = false;
 
@@ -143,8 +145,9 @@ export class CameraRig {
   }
 
   /** Décalage progressif amorti du cadre de vue pour garder la tuile sélectionnée hors des panneaux */
-  public setViewOffsetMode(mode: 'none' | 'bottom' | 'right'): void {
+  public setViewOffsetMode(mode: 'none' | 'bottom' | 'right', offsetRatioY = 0.14): void {
     this.viewOffsetMode = mode;
+    this.offsetRatioY = offsetRatioY;
   }
 
   public update(dt: number): void {
@@ -184,7 +187,7 @@ export class CameraRig {
     const w = this.dom.clientWidth || 1;
     const h = this.dom.clientHeight || 1;
     const targetX = this.viewOffsetMode === 'right' ? 135 : 0;
-    const targetY = this.viewOffsetMode === 'bottom' ? Math.round(h * 0.14) : 0;
+    const targetY = this.viewOffsetMode === 'bottom' ? Math.round(h * this.offsetRatioY) : 0;
     const k = Math.min(1, dt * 8);
     this.curOffsetX += (targetX - this.curOffsetX) * k;
     this.curOffsetY += (targetY - this.curOffsetY) * k;
@@ -258,18 +261,23 @@ export class CameraRig {
       this.callbacks.onFirstInteract?.();
     }
     this.dom.setPointerCapture?.(e.pointerId);
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const now = performance.now();
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now });
     this.slerpActive = false;
     this.orbitTourTimer = 0;
 
     if (this.pointers.size === 1) {
-      this.pointerDownPos = { x: e.clientX, y: e.clientY, t: performance.now() };
+      this.pointerDownPos = { x: e.clientX, y: e.clientY, t: now };
       this.isDragging = true;
+      this.justPinched = false;
       this.velTheta = 0;
       this.velPhi = 0;
     } else if (this.pointers.size === 2) {
       const pts = Array.from(this.pointers.values());
       this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      this.justPinched = true;
+      this.velTheta = 0;
+      this.velPhi = 0;
     }
   };
 
@@ -281,16 +289,19 @@ export class CameraRig {
       return;
     }
     const prev = this.pointers.get(e.pointerId)!;
+    const now = performance.now();
     const dx = e.clientX - prev.x;
     const dy = e.clientY - prev.y;
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const dtMove = Math.max(0.008, Math.min(0.1, (now - prev.t) / 1000));
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now });
 
     if (this.pointers.size === 1) {
+      if (this.justPinched) return; // éviter le saut brutal lors du passage 2 doigts -> 1 doigt
       const sens = 0.0052 * (this.radius / 14);
       this.theta -= dx * sens;
       this.phi = Math.max(0.16, Math.min(Math.PI - 0.16, this.phi - dy * sens));
-      this.velTheta = -dx * sens * 26;
-      this.velPhi = -dy * sens * 26;
+      this.velTheta = Math.max(-8, Math.min(8, (-dx * sens) / dtMove));
+      this.velPhi = Math.max(-8, Math.min(8, (-dy * sens) / dtMove));
     } else if (this.pointers.size === 2) {
       const pts = Array.from(this.pointers.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -305,8 +316,11 @@ export class CameraRig {
   private onPointerUp = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size === 0) {
+      const wasPinch = this.justPinched;
+      this.justPinched = false;
       this.isDragging = false;
       this.lastPinchDist = 0;
+      if (wasPinch) return; // aucun faux tap en fin de pinch
       const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
       const elapsed = performance.now() - this.pointerDownPos.t;
       if (dist < 8 && elapsed < 280) {
@@ -331,6 +345,7 @@ export class CameraRig {
   }
 
   public dispose(): void {
+    this.camera.clearViewOffset();
     this.dom.removeEventListener('pointerdown', this.onPointerDown);
     this.dom.removeEventListener('pointermove', this.onPointerMove);
     this.dom.removeEventListener('pointerup', this.onPointerUp);

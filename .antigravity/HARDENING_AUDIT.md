@@ -26,8 +26,8 @@
 | BUG-22 | H4.1 | FIXED | `src/render/BuildingFactory.ts:398-445,477-527`, `src/render/buildings/IndustryModels.ts:168`, `src/render/buildings/EnergyModels.ts:9` | `lvlHeight` sur `animMesh`/`elevY`, base locale `(east,normal,north)`, `spinDrum`, `plumeMesh` 15 Hz, `.dispose()` complet | `tests/shader_safety.test.ts` + build |
 | BUG-23 | H4.2 | FIXED | `src/render/AtmosphereMesh.ts:15,51-69,165-193` | Halo Rayleigh en cloche (`outerFade * innerFade`), `dt` exponentiel `1-exp(-k*dt)` (60/120 Hz) | `tests/shader_safety.test.ts` + build |
 | BUG-24 | H4.2 | FIXED | `src/render/SceneManager.ts:102-128`, `src/render/PlanetMesh.ts:118-125` | Halo solaire additif OLED sans bloom sur iOS (`bloomMode==='direct'`), `vCenterNormal.y` anti-couture polaire | `tests/shader_safety.test.ts` + build |
-| BUG-25 | H4.3 | TODO | - | Arcs laser antipodaux stables, teinte `nodeMat` brownout, `nodeMesh.dispose()` | - |
-| BUG-26 | H4.3 | TODO | - | Vélocité flick par vrai `dt`, flag `justPinched`, `offsetRatioY` dynamique, `clearViewOffset()` | - |
+| BUG-25 | H4.3 | FIXED | `src/render/PowerConduitSystem.ts:5-6,133-143,189-203` | Arche orthogonale stable si `norme(a+b)<0.15`, teinte `nodeMat` brownout, `nodeMesh.dispose()` | `tests/shader_safety.test.ts` + build |
+| BUG-26 | H4.3 | FIXED | `src/render/CameraRig.ts:54-62,143-147,183-186,254-325` | Vélocité flick par vrai `dt` clampé, flag `justPinched` (no jump/tap), `offsetRatioY`, `clearViewOffset()` | `tests/shader_safety.test.ts` + build |
 | BUG-27 | H5.1 | TODO | - | Variables CSS `--hg-*` dans `index.css` et `TopTelemetryBar.tsx` (4 thèmes actifs) | - |
 | BUG-28 | H5.1 | TODO | - | Boutons tactiles confortables, KPI compacts sans coupure, `useRollingNumber` via `ref` (0 re-render React) | - |
 | BUG-29 | H5.2 | TODO | - | `useEffect` `[selectedTileId]` seul, thèmes CSS, `°C`, boutons `>= 40px`, prérequis `Extraction Profonde`, `offsetRatioY` | - |
