@@ -43,6 +43,7 @@ class ProceduralSoundEngine {
   private unlocked = false;
   private currentEra = 1;
   private inCrisis = false;
+  private inEclipse = false;
   private cameraDist = 14;
 
   public unlock(): void {
@@ -260,9 +261,10 @@ class ProceduralSoundEngine {
     this.applyAtmosphere();
   }
 
-  public updateMood(era: number, inCrisis: boolean): void {
+  public updateMood(era: number, inCrisis: boolean, inEclipse = false): void {
     this.currentEra = era;
     this.inCrisis = inCrisis;
+    this.inEclipse = inEclipse;
     this.applyAtmosphere();
   }
 
@@ -270,10 +272,10 @@ class ProceduralSoundEngine {
     if (!this.padFilter || !this.subGain || !this.ctx) return;
     const t = Math.max(0, Math.min(1, (this.cameraDist - 8) / 16));
     const eraBoost = (this.currentEra - 1) * 45;
-    const targetCutoff = this.inCrisis ? 195 : 360 + eraBoost - t * 120;
+    const targetCutoff = this.inEclipse ? 145 : this.inCrisis ? 195 : 360 + eraBoost - t * 120;
     this.padFilter.frequency.setTargetAtTime(targetCutoff, this.ctx.currentTime, 0.45);
     this.subGain.gain.setTargetAtTime(
-      this.inCrisis ? 0.24 : this.currentEra >= 3 ? 0.16 : 0.025,
+      this.inEclipse ? 0.30 : this.inCrisis ? 0.24 : this.currentEra >= 3 ? 0.16 : 0.025,
       this.ctx.currentTime,
       0.5
     );
@@ -373,6 +375,40 @@ class ProceduralSoundEngine {
   public playAlert(): void {
     this.playTone(510, 390, 0.16, 'triangle', 0.12, true, 1200);
     setTimeout(() => this.playTone(480, 360, 0.18, 'triangle', 0.11, true, 1200), 190);
+  }
+
+  /** Signature spectrale cristalline d'I.R.I.S. (accord bref + micro-glitch filtré) */
+  public playIrisSignature(): void {
+    if (!this.ctx || !this.sfxGain || !this.whiteBuffer || this.muted || this.ctx.state !== 'running') return;
+    this.playTone(880, 876, 0.65, 'sine', 0.075, true);
+    setTimeout(() => this.playTone(1318.5, 1322, 0.55, 'sine', 0.055, true), 55);
+    setTimeout(() => this.playRadioSquelch(), 120);
+  }
+
+  /** Sonar orbital double impulsion pour anomalies et scans drones */
+  public playAnomalySonar(): void {
+    this.playTone(320, 318, 0.36, 'sine', 0.12, true);
+    setTimeout(() => this.playTone(960, 956, 0.48, 'sine', 0.07, true), 180);
+  }
+
+  /** Carillon chaleureux de mission de campagne validée */
+  public playMissionComplete(): void {
+    const chord = [293.66, 440.0, 659.25, 739.99];
+    chord.forEach((f, i) => {
+      setTimeout(() => this.playTone(f, f * 1.002, 0.72, 'triangle', 0.085, true), i * 88);
+    });
+  }
+
+  /** Thème de fin subtil selon le choix final (A beacon / B vault / C equation) */
+  public playEndingTheme(endingId: 'beacon' | 'vault' | 'equation'): void {
+    const chords: Record<'beacon' | 'vault' | 'equation', number[]> = {
+      beacon: [293.66, 369.99, 440.0, 587.33, 880.0],
+      vault: [146.83, 220.0, 261.63, 329.63],
+      equation: [220.0, 329.63, 440.0, 554.37, 659.25, 880.0],
+    };
+    chords[endingId].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, f * 1.003, 1.8, 'sine', 0.08, true), i * 180);
+    });
   }
 
   private playTone(

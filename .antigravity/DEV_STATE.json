@@ -4,18 +4,10 @@
   "github_repo": "Julau49/helios-grid",
   "pages_url": "https://julau49.github.io/helios-grid/",
   "current_phase": 3,
-  "current_step": "pass-4",
-  "last_verified_commit": "36ff22a",
+  "current_step": "pass-5",
+  "last_verified_commit": "3108379",
   "last_build_status": "PASS",
-  "completed_steps": ["v1.0-release", "v2.0-soul-overhaul", "hud-ux-fixes", "campaign-pass-0", "campaign-pass-1", "campaign-pass-2", "campaign-pass-3"],
-  "next_step_instructions": "Ajouter signatures audio narratives (I.R.I.S., sonar, mission, éclipse, fins) dans SoundEngine.ts.",
-  "verified_files": [
-    "src/render/AnomalyMarkers.ts",
-    "src/render/OrbitalTrafficSystem.ts",
-    "src/render/EquatorialRingVFX.ts",
-    "src/render/EclipseVFX.ts",
-    "src/render/AtmosphereMesh.ts",
-    "src/render/SceneManager.ts",
-    "src/render/CameraRig.ts"
-  ]
+  "completed_steps": ["v1.0-release", "v2.0-soul-overhaul", "hud-ux-fixes", "campaign-pass-0", "campaign-pass-1", "campaign-pass-2", "campaign-pass-3", "campaign-pass-4"],
+  "next_step_instructions": "Créer l'UI campagne/anomalies/journal/fins/horloge/thèmes et brancher dans store + App.tsx.",
+  "verified_files": ["src/audio/SoundEngine.ts"]
 }

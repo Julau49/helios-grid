@@ -27,3 +27,4 @@
 - Passe 1 VALIDÉE : 44 missions (5 Actes, fins A/B/C), 18 défis, 12 anomalies, 10 reliques, 20 médailles, 4 thèmes HUD, 93 transmissions radio cumulées (validation croisée 0 erreur).
 - Passe 2 VALIDÉE : 6 moteurs headless + migration douce v4→v5 + 7/7 suites / 27/27 tests PASS + build 3,85 s.
 - Passe 3 VALIDÉE : `AnomalyMarkers`, `OrbitalTrafficSystem`, `EquatorialRingVFX`, `EclipseVFX`, aurores I.R.I.S. (`AtmosphereMesh`), gradateur éclipse (`SceneManager`), mode Orbite Libre (`CameraRig`). Tests 27/27 PASS.
+- Passe 4 VALIDÉE : signatures audio narratives dans `SoundEngine.ts` (I.R.I.S., sonar anomalie, carillon mission, grondement éclipse, 3 thèmes de fin). Tests 27/27 PASS.
