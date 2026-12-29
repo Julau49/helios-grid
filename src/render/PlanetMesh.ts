@@ -172,39 +172,38 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       rimStrength = 0.34;
       rimColor = vec3(0.60, 0.90, 1.0);
     } else if (vBiomeId < 2.5) {
-      // 3. Calderas Magmatiques Calmes (croûte prune veloutée + bassin de lave domain-warpé)
-      float nEdge = fbm3(pDir * 12.0);
-      float r = length(vUv - vec2(0.5)) * 2.0 + (nEdge - 0.5) * 0.24;
+      // 3. Rivières magmatiques continues 3D (domain-warped sur vLocalDir, zéro plaque par case !)
+      vec3 lp = pDir * 6.2;
+      float lq = fbm3(lp + vec3(uTime * 0.03, 0.0, -uTime * 0.025));
+      float vein = fbm3(lp * 1.45 + vec3(lq * 1.8, -lq * 1.2, uTime * 0.04));
+      float ridgeVein = 1.0 - abs(vein * 2.0 - 1.0);
+      float pocket = fbm3(lp * 0.95 + vec3(2.4, -1.7, lq * 0.9));
+      float flowField = max(ridgeVein, pocket * 0.86);
 
-      vec3 crustOuter = vec3(0.26, 0.21, 0.32);
-      vec3 crustInner = vec3(0.36, 0.29, 0.43);
-      float crustGrad = smoothstep(0.96, 0.52, r);
-      vec3 crustCol = mix(crustOuter, crustInner, crustGrad);
-      float bounceGlow = smoothstep(0.84, 0.50, r);
-      crustCol += vec3(0.52, 0.24, 0.18) * bounceGlow * 0.36;
+      vec3 crustDark = vec3(0.35, 0.28, 0.41);  // #584868 prune-ardoise veloutée (jamais noire)
+      vec3 crustWarm = vec3(0.43, 0.35, 0.48);  // #6D587A
+      vec3 crustCol = mix(crustDark, crustWarm, smoothstep(0.28, 0.74, lq));
+      // Subtil halo chaud diffusé sur la roche voisine
+      float rockWarm = smoothstep(0.44, 0.74, flowField);
+      crustCol += vec3(0.46, 0.20, 0.16) * rockWarm * 0.32;
 
-      vec3 lFlow1 = pDir * 8.5 + vec3(uTime * 0.055, -uTime * 0.032, uTime * 0.04);
-      vec3 lFlow2 = pDir * 13.5 + vec3(-uTime * 0.04, uTime * 0.05, -uTime * 0.025);
-      float swirl = fbm3Warped(lFlow1, 1.35) * 0.62 + fbm3(lFlow2) * 0.38;
-      float ripple = 0.5 + 0.5 * sin(r * 16.0 - uTime * 0.9 + swirl * 3.0);
-      float heatCore = clamp(1.0 - r * 1.45 + (swirl - 0.45) * 0.72 + ripple * 0.08, 0.0, 1.0);
+      float riverMask = smoothstep(0.62, 0.78, flowField);
+      float heatCore = smoothstep(0.62, 0.96, flowField);
 
-      vec3 lavaEdge = vec3(0.42, 0.13, 0.24);
-      vec3 lavaCoral = vec3(0.90, 0.33, 0.20);
-      vec3 lavaApricot = vec3(1.00, 0.58, 0.24);
-      vec3 lavaHoney = vec3(1.00, 0.88, 0.54);
+      vec3 lavaBurgundy = vec3(0.49, 0.17, 0.27); // #7E2C45 bordeaux velours
+      vec3 lavaCoral = vec3(0.89, 0.35, 0.21);    // #E35A36 corail-terracotta
+      vec3 lavaMandarin = vec3(1.00, 0.58, 0.28); // #FF9447 mandarine douce
+      vec3 lavaHoney = vec3(1.00, 0.85, 0.51);    // #FFD982 miel
 
-      vec3 lavaCol = mix(lavaEdge, lavaCoral, smoothstep(0.08, 0.40, heatCore));
-      lavaCol = mix(lavaCol, lavaApricot, smoothstep(0.38, 0.72, heatCore));
-      lavaCol = mix(lavaCol, lavaHoney, smoothstep(0.70, 0.96, heatCore));
+      vec3 lavaCol = mix(lavaBurgundy, lavaCoral, smoothstep(0.05, 0.36, heatCore));
+      lavaCol = mix(lavaCol, lavaMandarin, smoothstep(0.34, 0.68, heatCore));
+      lavaCol = mix(lavaCol, lavaHoney, smoothstep(0.68, 0.98, heatCore));
 
-      float poolMask = 1.0 - smoothstep(0.44, 0.55, r);
-      float rimLip = smoothstep(0.47, 0.52, r) * (1.0 - smoothstep(0.52, 0.59, r));
-      albedo = mix(crustCol, lavaCol * 0.58, poolMask);
-      emissiveAdd = clamp(lavaCol * poolMask * 0.72 + vec3(0.92, 0.52, 0.28) * rimLip * 0.26, vec3(0.0), vec3(1.15));
+      albedo = mix(crustCol, lavaCol * 0.62, riverMask);
+      emissiveAdd = clamp(lavaCol * riverMask * 0.70, vec3(0.0), vec3(1.12));
 
-      specStrength = mix(0.10, 0.28, poolMask);
-      shininess = 22.0;
+      specStrength = mix(0.08, 0.24, riverMask);
+      shininess = 20.0;
       rimColor = vec3(1.0, 0.70, 0.56);
     } else if (vBiomeId < 3.5) {
       // 4. Neige Nacrée & Glace Ciel (#F4FAFF <-> #B4DDF8 + bords #8AD2F4)
