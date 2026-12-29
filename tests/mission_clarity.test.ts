@@ -14,6 +14,7 @@ const VALID_UI_TARGETS = new Set([
   'doctrine',
   'dyson',
   'anomaly',
+  'mission_choice',
 ]);
 
 describe('Clarté pédagogique des missions & espace mobile (v3.1)', () => {

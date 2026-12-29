@@ -62,7 +62,7 @@ export interface MissionHintContext {
   biomeIds?: BiomeId[];
   techId?: string;
   resourceId?: ResourceId;
-  uiTarget?: 'tile' | 'tech' | 'market' | 'contracts' | 'doctrine' | 'dyson' | 'anomaly';
+  uiTarget?: 'tile' | 'tech' | 'market' | 'contracts' | 'doctrine' | 'dyson' | 'anomaly' | 'mission_choice';
 }
 
 export interface CampaignMissionDef {

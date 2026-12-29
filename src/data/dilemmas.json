@@ -1,4 +1,4 @@
-[
+﻿[
   {
     "id": "dil_01_dust_cargo",
     "title": "Convoi Ensablé en Approche",
@@ -26,8 +26,8 @@
     "description": "Un forage révèle une nappe de glace pure sous pression à proximité de l'équateur.",
     "minEra": 1,
     "choices": [
-      { "id": "harvest", "label": "Siphonner pour les stocks", "effectSummary": "+95 H₂O, -3 °K chaleur", "effects": { "resources": { "h2o": 95 }, "heatDelta": -3 } },
-      { "id": "vent", "label": "Ouvrir en purge thermique globale", "effectSummary": "-10 °K chaleur globale", "effects": { "heatDelta": -10 } }
+      { "id": "harvest", "label": "Siphonner pour les stocks", "effectSummary": "+95 H₂O, -3 % chaleur", "effects": { "resources": { "h2o": 95 }, "heatDelta": -3 } },
+      { "id": "vent", "label": "Ouvrir en purge thermique globale", "effectSummary": "-10 % chaleur globale", "effects": { "heatDelta": -10 } }
     ]
   },
   {
@@ -57,9 +57,9 @@
     "description": "Les sismographes enregistrent un dégazage rapide sous l'une des failles exploitées.",
     "minEra": 2,
     "choices": [
-      { "id": "throttle", "label": "Purger et stabiliser le manteau", "effectSummary": "-8 °K chaleur, -300 ₡", "effects": { "heatDelta": -8, "credits": -300 } },
-      { "id": "exploit", "label": "Surpressuriser les turbines", "effectSummary": "+60 TiC, +8 °K chaleur", "effects": { "resources": { "tic": 60 }, "heatDelta": 8 } },
-      { "id": "cryo_cap", "label": "Injecter du fluide cryo (Cryo-Actif)", "effectSummary": "-12 °K chaleur, +45 TiC", "requiredTechId": "cryo_active_cooling", "effects": { "heatDelta": -12, "resources": { "tic": 45 } } }
+      { "id": "throttle", "label": "Purger et stabiliser le manteau", "effectSummary": "-8 % chaleur, -300 ₡", "effects": { "heatDelta": -8, "credits": -300 } },
+      { "id": "exploit", "label": "Surpressuriser les turbines", "effectSummary": "+60 TiC, +8 % chaleur", "effects": { "resources": { "tic": 60 }, "heatDelta": 8 } },
+      { "id": "cryo_cap", "label": "Injecter du fluide cryo (Cryo-Actif)", "effectSummary": "-12 % chaleur, +45 TiC", "requiredTechId": "cryo_active_cooling", "effects": { "heatDelta": -12, "resources": { "tic": 45 } } }
     ]
   },
   {
@@ -88,7 +88,7 @@
     "description": "Une salle blanche a produit une série de µC hors tolérances mais 30 % plus rapides.",
     "minEra": 2,
     "choices": [
-      { "id": "deploy", "label": "Intégrer à vos laboratoires", "effectSummary": "+120 Ω Science, +4 °K chaleur", "effects": { "science": 120, "heatDelta": 4 } },
+      { "id": "deploy", "label": "Intégrer à vos laboratoires", "effectSummary": "+120 Ω Science, +4 % chaleur", "effects": { "science": 120, "heatDelta": 4 } },
       { "id": "export", "label": "Revendre sur le marché gris", "effectSummary": "+1 450 ₡, +7 rép. Vespera", "effects": { "credits": 1450, "reputation": { "vespera": 7 } } }
     ]
   },
@@ -119,7 +119,7 @@
     "minEra": 2,
     "choices": [
       { "id": "repair", "label": "Envoyer l'équipe de soudure", "effectSummary": "-450 ₡, +12 % intégrité", "effects": { "credits": -450, "repairAll": 12 } },
-      { "id": "vent_safe", "label": "Laisser purger la vapeur", "effectSummary": "-10 °K chaleur, -50 H₂O", "effects": { "heatDelta": -10, "resources": { "h2o": -50 } } }
+      { "id": "vent_safe", "label": "Laisser purger la vapeur", "effectSummary": "-10 % chaleur, -50 H₂O", "effects": { "heatDelta": -10, "resources": { "h2o": -50 } } }
     ]
   },
   {
@@ -129,8 +129,8 @@
     "minEra": 3,
     "choices": [
       { "id": "stabilize", "label": "Injecter du D₂ de stabilisation", "effectSummary": "-40 D₂, +240 Ω Science", "effects": { "resources": { "d2": -40 }, "science": 240 } },
-      { "id": "push", "label": "Forcer la puissance de crête", "effectSummary": "+3 200 ₡, +10 °K chaleur", "effects": { "credits": 3200, "heatDelta": 10 } },
-      { "id": "shield_sync", "label": "Synchroniser les boucliers magnétiques", "effectSummary": "+310 Ω, -6 °K chaleur", "requiredTechId": "magnetic_shields", "effects": { "science": 310, "heatDelta": -6 } }
+      { "id": "push", "label": "Forcer la puissance de crête", "effectSummary": "+3 200 ₡, +10 % chaleur", "effects": { "credits": 3200, "heatDelta": 10 } },
+      { "id": "shield_sync", "label": "Synchroniser les boucliers magnétiques", "effectSummary": "+310 Ω, -6 % chaleur", "requiredTechId": "magnetic_shields", "effects": { "science": 310, "heatDelta": -6 } }
     ]
   },
   {
@@ -159,7 +159,7 @@
     "description": "Les observatoires externes relèvent votre signature infrarouge et exigent une baisse d'activité.",
     "minEra": 3,
     "choices": [
-      { "id": "comply_cool", "label": "Purger les radiateurs d'urgence", "effectSummary": "-14 °K chaleur, +12 rép. Aegis", "effects": { "heatDelta": -14, "reputation": { "aegis": 12 } } },
+      { "id": "comply_cool", "label": "Purger les radiateurs d'urgence", "effectSummary": "-14 % chaleur, +12 rép. Aegis", "effects": { "heatDelta": -14, "reputation": { "aegis": 12 } } },
       { "id": "ignore", "label": "Ignorer et maintenir la cadence", "effectSummary": "+2 800 ₡, -12 rép. Aegis", "effects": { "credits": 2800, "reputation": { "aegis": -12 } } }
     ]
   },
@@ -190,7 +190,7 @@
     "minEra": 4,
     "choices": [
       { "id": "damp", "label": "Installer des amortisseurs actifs", "effectSummary": "-2 400 ₡, +20 % intégrité, +10 rép. Hélios", "effects": { "credits": -2400, "repairAll": 20, "reputation": { "helios": 10 } } },
-      { "id": "throttle_lift", "label": "Ralentir le trafic temporairement", "effectSummary": "-6 °K chaleur, +180 Ω", "effects": { "heatDelta": -6, "science": 180 } }
+      { "id": "throttle_lift", "label": "Ralentir le trafic temporairement", "effectSummary": "-6 % chaleur, +180 Ω", "effects": { "heatDelta": -6, "science": 180 } }
     ]
   },
   {
@@ -219,8 +219,8 @@
     "description": "Une fenêtre gravitationnelle rare permet de réduire l'effort de mise en orbite des segments.",
     "minEra": 5,
     "choices": [
-      { "id": "launch_surge", "label": "Lancer un tir groupé massif", "effectSummary": "+18 000 ₡ économisés en subventions, +6 °K", "effects": { "credits": 18000, "heatDelta": 6 } },
-      { "id": "scientific_pass", "label": "Mesurer l'effet marée stellaire", "effectSummary": "+620 Ω Science, -8 °K chaleur", "effects": { "science": 620, "heatDelta": -8 } }
+      { "id": "launch_surge", "label": "Lancer un tir groupé massif", "effectSummary": "+18 000 ₡ économisés en subventions, +6 %", "effects": { "credits": 18000, "heatDelta": 6 } },
+      { "id": "scientific_pass", "label": "Mesurer l'effet marée stellaire", "effectSummary": "+620 Ω Science, -8 % chaleur", "effects": { "science": 620, "heatDelta": -8 } }
     ]
   },
   {
@@ -230,7 +230,7 @@
     "minEra": 5,
     "choices": [
       { "id": "harvest_echo", "label": "Capter la surtension en He³", "effectSummary": "+32 He³, +24 QC", "effects": { "resources": { "he3": 32, "qcore": 24 } } },
-      { "id": "radiate", "label": "Rediriger vers le refroidissement global", "effectSummary": "-16 °K chaleur, +25 % intégrité", "effects": { "heatDelta": -16, "repairAll": 25 } }
+      { "id": "radiate", "label": "Rediriger vers le refroidissement global", "effectSummary": "-16 % chaleur, +25 % intégrité", "effects": { "heatDelta": -16, "repairAll": 25 } }
     ]
   },
   {

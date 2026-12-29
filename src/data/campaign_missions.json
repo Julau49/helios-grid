@@ -759,7 +759,7 @@
     ],
     "whyItMatters": "Clôt l'arc d'Helios-Zero et grave ta colonie dans la mémoire des runs suivants (Prestige).",
     "triggerIrisAurora": true,
-    "hintContext": { "uiTarget": "dyson" },
+    "hintContext": { "uiTarget": "mission_choice" },
     "objectives": [{ "kind": "dyson_stage", "target": 5, "label": "Arbitrage final ouvert" }],
     "rewards": { "credits": 0, "science": 0 },
     "choices": [
