@@ -30,6 +30,8 @@ export class BiomePropsMesh {
   private iceMesh: THREE.InstancedMesh;
   private ventMesh: THREE.InstancedMesh;
   private rockMesh: THREE.InstancedMesh;
+  private ventSteamMesh: THREE.InstancedMesh;
+  private ventSteamTiles: number[] = [];
 
   private mats: THREE.Material[] = [];
   private geos: THREE.BufferGeometry[] = [];
@@ -105,8 +107,20 @@ export class BiomePropsMesh {
       metalness: 0.08,
     });
 
-    this.geos.push(crystalGeo, peakGeo, iceGeo, ventGeo, rockGeo);
-    this.mats.push(crystalMat, peakMat, iceMat, ventMat, rockMat);
+    // 6. Volutes légères de vapeur sur les cheminées géothermiques vides (vie naturelle de la planète)
+    const steamGeo = new THREE.ConeGeometry(0.08, 0.42, 6, 1, true);
+    steamGeo.translate(0, 0.28, 0);
+    const steamMat = new THREE.MeshBasicMaterial({
+      color: 0xf2a65a,
+      transparent: true,
+      opacity: 0.14,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    this.geos.push(crystalGeo, peakGeo, iceGeo, ventGeo, rockGeo, steamGeo);
+    this.mats.push(crystalMat, peakMat, iceMat, ventMat, rockMat, steamMat);
 
     const max = tiles.length;
     this.crystalMesh = new THREE.InstancedMesh(crystalGeo, crystalMat, max);
@@ -114,8 +128,9 @@ export class BiomePropsMesh {
     this.iceMesh = new THREE.InstancedMesh(iceGeo, iceMat, max);
     this.ventMesh = new THREE.InstancedMesh(ventGeo, ventMat, max);
     this.rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, max);
+    this.ventSteamMesh = new THREE.InstancedMesh(steamGeo, steamMat, max);
 
-    for (const m of [this.crystalMesh, this.peakMesh, this.iceMesh, this.ventMesh, this.rockMesh]) {
+    for (const m of [this.crystalMesh, this.peakMesh, this.iceMesh, this.ventMesh, this.rockMesh, this.ventSteamMesh]) {
       m.count = 0;
       m.frustumCulled = false;
       this.group.add(m);
@@ -130,6 +145,7 @@ export class BiomePropsMesh {
     let ii = 0;
     let vi = 0;
     let ri = 0;
+    this.ventSteamTiles.length = 0;
 
     for (const t of this.tiles) {
       if (buildings[t.id]) continue;
@@ -155,6 +171,7 @@ export class BiomePropsMesh {
         this.iceMesh.setMatrixAt(ii++, _m);
       } else if (t.biome === 'geothermal_rift' && r1 > 0.2) {
         this.ventMesh.setMatrixAt(vi++, _m);
+        this.ventSteamTiles.push(t.id);
       } else if ((t.biome === 'regolith' || t.biome === 'basalt_plateau') && r1 > 0.48) {
         this.rockMesh.setMatrixAt(ri++, _m);
       }
@@ -165,10 +182,31 @@ export class BiomePropsMesh {
     this.iceMesh.count = ii;
     this.ventMesh.count = vi;
     this.rockMesh.count = ri;
+    this.ventSteamMesh.count = this.ventSteamTiles.length;
 
     for (const m of [this.crystalMesh, this.peakMesh, this.iceMesh, this.ventMesh, this.rockMesh]) {
       m.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  public update(timeSec: number): void {
+    const count = this.ventSteamTiles.length;
+    if (count === 0) return;
+    for (let i = 0; i < count; i++) {
+      const tid = this.ventSteamTiles[i];
+      const t = this.tiles[tid];
+      if (!t) continue;
+      _n.set(t.normal[0], t.normal[1], t.normal[2]).normalize();
+      const wave = 0.5 + 0.5 * Math.sin(timeSec * 1.4 + tid * 1.9);
+      const lift = this.planetRadius + t.altitude + 0.04 + wave * 0.14;
+      _p.copy(_n).multiplyScalar(lift);
+      _q.setFromUnitVectors(_up, _n);
+      const wScale = 0.8 + wave * 0.45;
+      _s.set(wScale, 0.75 + wave * 0.85, wScale);
+      _m.compose(_p, _q, _s);
+      this.ventSteamMesh.setMatrixAt(i, _m);
+    }
+    this.ventSteamMesh.instanceMatrix.needsUpdate = true;
   }
 
   public dispose(): void {

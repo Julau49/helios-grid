@@ -63,11 +63,11 @@ export class SceneManager {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.94;
-    this.renderer.setClearColor(0x05070c, 1);
+    this.renderer.toneMappingExposure = 0.96;
+    this.renderer.setClearColor(0x090c10, 1);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x05070c);
+    this.scene.background = new THREE.Color(0x090c10);
 
     // Environment Map HDR procédurale
     this.envMapTex = buildProceduralEnvMap(this.renderer);
@@ -79,16 +79,16 @@ export class SceneManager {
     this.planetGroup = new THREE.Group();
     this.scene.add(this.planetGroup);
 
-    // Éclairage 3 points orbital calibré cinéma
-    this.sunLight = new THREE.DirectionalLight(0xffead0, 2.2);
+    // Éclairage 3 points orbital façon photographie ISS (nuit bleu-ardoise lisible, terminateur chaud)
+    this.sunLight = new THREE.DirectionalLight(0xfff0d4, 2.28);
     this.sunLight.position.set(24, 8, 18);
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x2897d4, 0.58);
+    this.rimLight = new THREE.DirectionalLight(0x3b8ec4, 0.68);
     this.rimLight.position.set(-22, 12, -20);
     this.scene.add(this.rimLight);
 
-    this.ambientLight = new THREE.HemisphereLight(0x4a7aa8, 0x070b14, 0.42);
+    this.ambientLight = new THREE.HemisphereLight(0x4c78a6, 0x101d2e, 0.56);
     this.scene.add(this.ambientLight);
 
     const sunBuilt = this.createSunAssembly();

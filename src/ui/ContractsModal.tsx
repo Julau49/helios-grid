@@ -1,8 +1,8 @@
-import { X, CheckCircle2 } from 'lucide-react';
 import { ECONOMY_CONFIG, FACTIONS_CONFIG } from '../engine/data_registry';
 import { canDeliverContract } from '../engine/contract_engine';
 import type { ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
+import { CheckIcon, CloseIcon } from './Icons';
 
 function formatTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -19,86 +19,90 @@ export function ContractsModal() {
   const deliverContract = useGameStore((s) => s.deliverContract);
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#05070C]/96 flex flex-col safe-top safe-bottom">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-cyan-500/20">
+    <div className="fixed inset-0 z-40 bg-[#090C10] flex flex-col safe-top safe-bottom">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[#F2A65A]/22 bg-[#10161E] shrink-0">
         <div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-cyan-200">Contrats Orbitaux</h2>
-          <p className="text-[11px] font-mono text-slate-400">
-            Série : {hud.contractStreak} · Actifs : {hud.activeContracts.length}/3
-          </p>
+          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[#F2A65A]">
+            Mandats Inter-Systèmes // Actifs {hud.activeContracts.length}/3
+          </div>
+          <h2 className="text-sm font-bold tracking-wider uppercase text-[#EAE4D3]">Contrats Orbitaux</h2>
+          <p className="text-[10px] font-telemetry text-[#8C96A4]">Série validée : {hud.contractStreak}</p>
         </div>
         <button
           type="button"
           onClick={() => openModal(null)}
-          className="w-9 h-9 rounded-xl glass-tactical flex items-center justify-center text-slate-200"
+          className="w-9 h-9 aero-btn bg-[#090C10] border border-[#F2A65A]/35 flex items-center justify-center text-[#EAE4D3]"
           aria-label="Fermer"
         >
-          <X className="w-4 h-4" />
+          <CloseIcon className="w-4 h-4" />
         </button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
-        {/* Réputation des 3 factions */}
         <div className="grid grid-cols-3 gap-2">
           {(['helios', 'aegis', 'vespera'] as const).map((fid) => {
             const f = FACTIONS_CONFIG.factions[fid];
             const rep = Math.round(hud.factionReputation[fid]);
             return (
-              <div key={fid} className="glass-tactical rounded-xl p-2 text-center">
-                <div className="text-[10px] font-bold" style={{ color: f.color }}>
+              <div key={fid} className="aero-card p-2 text-center">
+                <div className="text-[10px] font-telemetry uppercase font-bold" style={{ color: f.color }}>
                   {f.name.split(' ')[1]}
                 </div>
-                <div className="text-xs font-mono text-slate-100 mt-0.5">{rep} / 100</div>
+                <div className="text-xs font-telemetry text-[#EAE4D3] mt-0.5">{rep}/100</div>
+                <div className="w-full h-1 seg-track mt-1">
+                  <div className="h-full" style={{ width: `${Math.min(100, rep)}%`, backgroundColor: f.color }} />
+                </div>
               </div>
             );
           })}
         </div>
 
-        {/* Contrats actifs */}
         {hud.activeContracts.length > 0 && (
           <div className="space-y-2">
-            <h3 className="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">En cours</h3>
+            <h3 className="text-[10px] font-telemetry uppercase tracking-[0.2em] text-[#F2A65A] font-bold">
+              Mandats en cours
+            </h3>
             {hud.activeContracts.map((c) => {
               const f = FACTIONS_CONFIG.factions[c.faction];
               const check = canDeliverContract(sim.state, c, sim.lastPower);
               return (
-                <div key={c.id} className="glass-tactical rounded-2xl p-3 border-amber-400/40 space-y-2">
+                <div key={c.id} className="aero-card aero-card-amber p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-[10px] font-bold" style={{ color: f.color }}>
-                        {f.name} · Tier {c.tier}
+                      <span className="text-[9.5px] font-telemetry uppercase font-bold" style={{ color: f.color }}>
+                        {f.name} // T{c.tier}
                       </span>
-                      <div className="text-xs font-semibold text-slate-100">{c.title}</div>
+                      <div className="text-xs font-bold uppercase tracking-wide text-[#EAE4D3]">{c.title}</div>
                     </div>
-                    <span className="text-[10px] font-mono tabular-nums text-slate-400">
+                    <span className="text-[10.5px] font-telemetry text-[#F2A65A] shrink-0">
                       {formatTime(c.expiresAtTick - hud.tick)}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-2 text-[10px] font-mono">
+                  <div className="flex flex-wrap gap-2 text-[10px] font-telemetry">
                     {Object.entries(c.requirements).map(([res, amt]) => (
                       <span
                         key={res}
-                        className={hud.resources[res as ResourceId] >= (amt ?? 0) ? 'text-emerald-300' : 'text-rose-300'}
+                        className={hud.resources[res as ResourceId] >= (amt ?? 0) ? 'text-[#34D399]' : 'text-[#FF3B30]'}
                       >
-                        {ECONOMY_CONFIG.resources[res as ResourceId].symbol}: {Math.floor(hud.resources[res as ResourceId])}/{amt}
+                        {ECONOMY_CONFIG.resources[res as ResourceId].symbol} {Math.floor(hud.resources[res as ResourceId])}/{amt}
                       </span>
                     ))}
                     {c.maxHeatConstraint !== undefined && (
-                      <span className="text-sky-300">Max {c.maxHeatConstraint}°K</span>
+                      <span className="text-[#9AD1E8]">≤{c.maxHeatConstraint}°K</span>
                     )}
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono text-amber-300">
+                    <span className="text-[11px] font-telemetry text-[#F2A65A]">
                       +{c.rewardCredits} ₡ · +{c.rewardScience} Ω
                     </span>
                     <button
                       type="button"
                       disabled={!check.ok}
                       onClick={() => deliverContract(c.id)}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs flex items-center gap-1 disabled:opacity-35"
+                      className="px-3 py-1.5 aero-btn bg-[#34D399] text-[#090C10] font-telemetry uppercase font-bold text-[10.5px] flex items-center gap-1 disabled:opacity-30"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Livrer
+                      <CheckIcon className="w-3.5 h-3.5" />
+                      Expédier
                     </button>
                   </div>
                 </div>
@@ -107,40 +111,41 @@ export function ContractsModal() {
           </div>
         )}
 
-        {/* Offres disponibles */}
         <div className="space-y-2">
-          <h3 className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Offres disponibles</h3>
+          <h3 className="text-[10px] font-telemetry uppercase tracking-[0.2em] text-[#8C96A4] font-bold">
+            Appels d’offres disponibles
+          </h3>
           {hud.availableContracts.map((c) => {
             const f = FACTIONS_CONFIG.factions[c.faction];
             return (
-              <div key={c.id} className="glass-tactical rounded-2xl p-3 space-y-2">
-                <div className="flex items-center justify-between">
+              <div key={c.id} className="aero-card p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[10px] font-bold" style={{ color: f.color }}>
-                      {f.name} · Tier {c.tier}
+                    <span className="text-[9.5px] font-telemetry uppercase font-bold" style={{ color: f.color }}>
+                      {f.name} // T{c.tier}
                     </span>
-                    <div className="text-xs font-semibold text-slate-100">{c.title}</div>
+                    <div className="text-xs font-bold uppercase tracking-wide text-[#EAE4D3]">{c.title}</div>
                   </div>
                   <button
                     type="button"
                     disabled={hud.activeContracts.length >= 3}
                     onClick={() => acceptContract(c.id)}
-                    className="px-3 py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-semibold text-xs disabled:opacity-35"
+                    className="px-3 py-1.5 aero-btn bg-[#F2A65A]/16 border border-[#F2A65A]/50 text-[#F2A65A] font-telemetry uppercase font-bold text-[10.5px] disabled:opacity-30"
                   >
                     Signer
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-2 text-[10px] font-mono text-slate-300">
+                <div className="flex flex-wrap gap-2 text-[10px] font-telemetry text-[#EAE4D3]/80">
                   {Object.entries(c.requirements).map(([res, amt]) => (
                     <span key={res}>
                       {amt} {ECONOMY_CONFIG.resources[res as ResourceId].symbol}
                     </span>
                   ))}
-                  {c.maxHeatConstraint !== undefined && <span className="text-sky-300">≤ {c.maxHeatConstraint}°K</span>}
-                  {c.minSurplusMW !== undefined && <span className="text-cyan-300">≥ {c.minSurplusMW} MW surplus</span>}
+                  {c.maxHeatConstraint !== undefined && <span className="text-[#9AD1E8]">≤{c.maxHeatConstraint}°K</span>}
+                  {c.minSurplusMW !== undefined && <span className="text-[#2CE6FF]">≥{c.minSurplusMW} MW</span>}
                 </div>
-                <div className="text-[11px] font-mono text-amber-300">
-                  Prime : +{c.rewardCredits} ₡ · +{c.rewardScience} Ω · +{c.rewardReputation} rép.
+                <div className="text-[10.5px] font-telemetry text-[#F2A65A]">
+                  PRIME +{c.rewardCredits} ₡ · +{c.rewardScience} Ω · +{c.rewardReputation} RÉP.
                 </div>
               </div>
             );

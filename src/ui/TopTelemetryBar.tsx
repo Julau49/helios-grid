@@ -1,7 +1,22 @@
 import { useState } from 'react';
-import { Flame, Pause, Play, FastForward, Volume2, VolumeX, Zap, Coins, FlaskConical, ChevronDown, ChevronUp, Settings, HelpCircle } from 'lucide-react';
 import { ALL_RESOURCES, ECONOMY_CONFIG } from '../engine/data_registry';
+import { getPlanetIdentity } from '../engine/toponymy';
 import { useGameStore } from '../store/useGameStore';
+import {
+  BoltIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CreditIcon,
+  HeatIcon,
+  HelpIcon,
+  PauseIcon,
+  PlayIcon,
+  ScienceIcon,
+  SettingsIcon,
+  SoundOffIcon,
+  SoundOnIcon,
+  SpeedIcon,
+} from './Icons';
 import { QuickHelpModal } from './QuickHelpModal';
 
 function fmt(n: number): string {
@@ -13,6 +28,7 @@ function fmt(n: number): string {
 
 export function TopTelemetryBar() {
   const hud = useGameStore((s) => s.hud);
+  const sim = useGameStore((s) => s.sim);
   const speed = useGameStore((s) => s.speed);
   const muted = useGameStore((s) => s.muted);
   const setSpeed = useGameStore((s) => s.setSpeed);
@@ -21,116 +37,123 @@ export function TopTelemetryBar() {
   const [expanded, setExpanded] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
+  const planetId = getPlanetIdentity(sim.state.seed);
   const batteryPct = hud.maxStorageMWh > 0 ? Math.min(100, Math.round((hud.storedMWh / hud.maxStorageMWh) * 100)) : 0;
-  const mwColor = hud.blackoutSec > 0 ? 'text-rose-400' : hud.netFlowMW < -2 ? 'text-amber-400' : 'text-cyan-300';
-  const heatColor = hud.globalHeat > 75 ? 'text-rose-400' : hud.globalHeat > 50 ? 'text-amber-400' : 'text-emerald-300';
-
+  const mwColor =
+    hud.blackoutSec > 0 ? 'text-[#FF3B30]' : hud.netFlowMW < -2 ? 'text-[#F2A65A]' : 'text-[#2CE6FF]';
+  const heatColor =
+    hud.globalHeat > 75 ? 'text-[#FF3B30]' : hud.globalHeat > 50 ? 'text-[#F2A65A]' : 'text-[#34D399]';
   const mwMax = Math.max(20, ...hud.mwHistory.map((v) => Math.abs(v)));
 
   return (
     <>
       <div className="w-full max-w-3xl mx-auto pointer-events-auto">
-        <div className="hud-bar-crisp rounded-2xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs tabular-nums">
-          {/* 4 KPIs cliquables */}
+        <div className="hud-bar-crisp px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-telemetry">
+          {/* 4 KPIs cliquables style instrumentation NASA */}
           <button
             type="button"
             onClick={() => setExpanded((e) => !e)}
             className="flex items-center gap-2.5 sm:gap-4 min-w-0 flex-1 text-left"
-            aria-label="Afficher le détail des stocks et courbes"
+            aria-label="Afficher la télémétrie détaillée"
           >
-            <div className="flex items-center gap-1 min-w-0">
-              <Zap className={`w-3.5 h-3.5 shrink-0 ${mwColor}`} />
-              <div className="leading-tight">
-                <div className={`font-mono font-semibold ${mwColor}`}>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <BoltIcon className={`w-3.5 h-3.5 shrink-0 ${mwColor}`} />
+              <div className="leading-none">
+                <div className={`font-semibold tracking-tight ${mwColor}`}>
                   {hud.netFlowMW >= 0 ? `+${Math.round(hud.netFlowMW)}` : Math.round(hud.netFlowMW)}
-                  <span className="text-[9px] text-slate-400 ml-0.5">MW</span>
+                  <span className="text-[9px] text-[#8C96A4] ml-0.5">MW</span>
                 </div>
-                <div className="w-10 h-1 bg-slate-800 rounded-full overflow-hidden">
+                <div className="w-11 h-1.5 seg-track mt-0.5">
                   <div
-                    className="h-full bg-cyan-400 transition-all duration-300"
+                    className="h-full bg-[#2CE6FF] transition-all duration-300"
                     style={{ width: `${batteryPct}%` }}
                   />
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1 font-mono font-semibold text-amber-300">
-              <Coins className="w-3.5 h-3.5 shrink-0" />
+            <div className="flex items-center gap-1 font-semibold text-[#F2A65A]">
+              <CreditIcon className="w-3.5 h-3.5 shrink-0" />
               <span>{fmt(hud.credits)}</span>
             </div>
 
-            <div className="flex items-center gap-1 font-mono font-semibold text-sky-300">
-              <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+            <div className="flex items-center gap-1 font-semibold text-[#EAE4D3]">
+              <ScienceIcon className="w-3.5 h-3.5 shrink-0 text-[#EAE4D3]/80" />
               <span>{fmt(hud.science)}</span>
             </div>
 
-            <div className={`flex items-center gap-1 font-mono font-semibold ${heatColor}`}>
-              <Flame className="w-3.5 h-3.5 shrink-0" />
+            <div className={`flex items-center gap-1 font-semibold ${heatColor}`}>
+              <HeatIcon className="w-3.5 h-3.5 shrink-0" />
               <span>{Math.round(hud.globalHeat)}%</span>
             </div>
 
-            <span className="text-slate-400 hidden sm:inline">
-              {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            <span className="text-[#8C96A4] hidden sm:inline">
+              {expanded ? <ChevronUpIcon className="w-3.5 h-3.5" /> : <ChevronDownIcon className="w-3.5 h-3.5" />}
             </span>
           </button>
 
-          {/* Vitesse + Mute + Paramètres */}
-          <div className="flex items-center gap-0.5 shrink-0">
+          {/* Commandes de quart */}
+          <div className="flex items-center gap-0.5 shrink-0 pl-1 border-l border-[#EAE4D3]/10">
             <button
               type="button"
               onClick={() => setSpeed(speed === 0 ? 1 : 0)}
-              className={`w-7 h-7 rounded-lg flex items-center justify-center transition ${
-                speed === 0 ? 'bg-amber-500/25 text-amber-300' : 'text-slate-300 hover:bg-white/10'
+              className={`w-7 h-7 aero-btn flex items-center justify-center transition ${
+                speed === 0 ? 'bg-[#F2A65A]/22 text-[#F2A65A]' : 'text-[#EAE4D3]/80 hover:bg-white/5'
               }`}
               aria-label="Pause"
             >
-              {speed === 0 ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+              {speed === 0 ? <PlayIcon className="w-3.5 h-3.5" /> : <PauseIcon className="w-3.5 h-3.5" />}
             </button>
             <button
               type="button"
               onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}
-              className={`h-7 px-1.5 rounded-lg flex items-center gap-0.5 font-mono text-[10px] font-bold transition ${
-                speed > 1 ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40' : 'text-slate-300 hover:bg-white/10'
+              className={`h-7 px-1.5 aero-btn flex items-center gap-0.5 text-[10px] font-bold transition ${
+                speed > 1
+                  ? 'bg-[#F2A65A]/22 text-[#F2A65A] border border-[#F2A65A]/45'
+                  : 'text-[#EAE4D3]/80 hover:bg-white/5'
               }`}
               aria-label="Vitesse simulation"
             >
-              <FastForward className="w-3 h-3" />
+              <SpeedIcon className="w-2.5 h-2.5" />
               x{speed === 0 ? 1 : speed}
             </button>
             <button
               type="button"
               onClick={toggleMute}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10"
+              className="w-7 h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
               aria-label="Audio"
             >
-              {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+              {muted ? <SoundOffIcon className="w-3.5 h-3.5 text-[#FF3B30]" /> : <SoundOnIcon className="w-3.5 h-3.5" />}
             </button>
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-cyan-300/90 hover:bg-white/10"
+              className="w-7 h-7 aero-btn flex items-center justify-center text-[#F2A65A]/90 hover:bg-white/5"
               aria-label="Guide rapide"
             >
-              <HelpCircle className="w-3.5 h-3.5" />
+              <HelpIcon className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => openModal('settings')}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10"
+              className="w-7 h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
               aria-label="Paramètres"
             >
-              <Settings className="w-3.5 h-3.5" />
+              <SettingsIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Panneau dépliable : 8 ressources + courbe MW */}
+        {/* Panneau télémétrie dépliable */}
         {expanded && (
-          <div className="hud-bar-crisp rounded-2xl mt-1.5 p-3 space-y-2.5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] uppercase tracking-wider text-slate-400">
-              <span>Ère {hud.era} · Cycle {hud.cycle}</span>
-              <span className="tabular-nums">
-                Prod {Math.round(hud.powerProdMW)} MW · Dem {Math.round(hud.powerDemandMW)} MW · Pertes {hud.powerLossMW.toFixed(1)} MW
+          <div className="hud-bar-crisp mt-1.5 p-3 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] font-telemetry uppercase tracking-widest text-[#8C96A4]">
+              <span className="flex items-center gap-1.5 text-[#F2A65A]">
+                <span className="led-dot led-amber" />
+                {planetId.fullDesignation} · E{hud.era} · C{String(hud.cycle).padStart(2, '0')}
+              </span>
+              <span className="text-[#EAE4D3]/80">
+                P {Math.round(hud.powerProdMW)} · D {Math.round(hud.powerDemandMW)} · ΔL {hud.powerLossMW.toFixed(1)} MW
               </span>
             </div>
 
@@ -140,34 +163,36 @@ export function TopTelemetryBar() {
                 const qty = hud.resources[rid];
                 const pct = Math.min(100, (qty / Math.max(1, hud.storageCap)) * 100);
                 return (
-                  <div key={rid} className="bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50">
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span style={{ color: cfg.color }} className="font-bold">
+                  <div key={rid} className="aero-card px-2 py-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-telemetry">
+                      <span style={{ color: cfg.color }} className="font-bold tracking-wider">
                         {cfg.symbol}
                       </span>
-                      <span className="font-mono text-slate-200">{fmt(qty)}</span>
+                      <span className="text-[#EAE4D3]">{fmt(qty)}</span>
                     </div>
-                    <div className="w-full h-1 bg-slate-800 rounded-full mt-1 overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: cfg.color }} />
+                    <div className="w-full h-1.5 seg-track mt-1">
+                      <div className="h-full" style={{ width: `${pct}%`, backgroundColor: cfg.color }} />
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Sparkline flux MW net */}
-            <div className="bg-slate-950/60 rounded-lg p-2 border border-slate-800">
-              <div className="flex justify-between text-[10px] text-slate-400 mb-1">
-                <span>Flux énergétique net (historique)</span>
-                <span className="font-mono text-cyan-300">Batterie {Math.round(hud.storedMWh)} / {Math.round(hud.maxStorageMWh)} MWh</span>
+            {/* Oscillographe flux MW net */}
+            <div className="bg-[#090C10] border border-[#EAE4D3]/14 p-2">
+              <div className="flex justify-between text-[10px] font-telemetry text-[#8C96A4] mb-1 uppercase tracking-wider">
+                <span>Flux Réseau (MW Net)</span>
+                <span className="text-[#2CE6FF]">
+                  ACC {Math.round(hud.storedMWh)}/{Math.round(hud.maxStorageMWh)} MWh
+                </span>
               </div>
               <svg viewBox="0 0 280 34" className="w-full h-8 overflow-visible">
-                <line x1="0" y1="17" x2="280" y2="17" stroke="rgba(148,163,184,0.28)" strokeDasharray="3 3" />
+                <line x1="0" y1="17" x2="280" y2="17" stroke="rgba(234,228,211,0.2)" strokeDasharray="3 4" />
                 {hud.mwHistory.length > 1 && (
                   <polyline
                     fill="none"
-                    stroke="#00E5FF"
-                    strokeWidth="2"
+                    stroke="#2CE6FF"
+                    strokeWidth="1.8"
                     points={hud.mwHistory
                       .map((v, i) => {
                         const x = (i / (hud.mwHistory.length - 1)) * 280;
@@ -182,7 +207,7 @@ export function TopTelemetryBar() {
           </div>
         )}
       </div>
-    <QuickHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <QuickHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
     </>
   );
 }

@@ -189,13 +189,15 @@ export class PlanetMesh {
           float spec = pow(max(0.0001, dot(N, H)), specPow) * (1.0 - roughness * 0.82);
           float fresnel = pow(max(0.0001, 1.0 - ndv), 4.0);
 
-          vec3 skyAmbient = vec3(0.045, 0.072, 0.125) * ao;
-          vec3 sunDiffuse = baseColor * ndl * (0.14 + 0.88 * dayFactor) * ao;
-          vec3 sunWarmRim = vec3(0.95, 0.40, 0.12) * twilight * (0.28 + 0.42 * ndl) * ao;
-          vec3 spaceRim = vec3(0.11, 0.38, 0.62) * fresnel * (0.16 + 0.32 * dayFactor);
+          // Nuit lisible façon ISS : remplissage stellaire bleu-ardoise #101D2E + rim crépusculaire chaud
+          vec3 skyAmbient = vec3(0.062, 0.114, 0.180) * ao;
+          vec3 sunDiffuse = baseColor * ndl * (0.15 + 0.88 * dayFactor) * ao;
+          vec3 sunWarmRim = vec3(0.98, 0.44, 0.14) * twilight * (0.36 + 0.48 * ndl) * ao;
+          vec3 spaceRim = vec3(0.14, 0.34, 0.56) * fresnel * (0.24 + 0.34 * dayFactor);
+          vec3 warmHorizon = vec3(0.95, 0.65, 0.35) * fresnel * twilight * 0.45;
 
-          vec3 color = baseColor * skyAmbient * 1.9 + sunDiffuse + sunWarmRim + spaceRim;
-          color += vec3(0.96, 0.89, 0.78) * spec * 0.28 * dayFactor;
+          vec3 color = baseColor * skyAmbient * 2.15 + sunDiffuse + sunWarmRim + spaceRim + warmHorizon;
+          color += vec3(0.98, 0.90, 0.78) * spec * 0.30 * dayFactor;
 
           // Sub-surface scattering glacé contenu (cryo_pole)
           if (vBiomeId > 2.5 && vBiomeId < 3.5) {
@@ -219,12 +221,12 @@ export class PlanetMesh {
             color += lavaCol * crack * pulse * (1.0 - smoothstep(0.78, 1.0, vEdgeFactor) * 0.5);
           }
 
-          // Activité nocturne industrielle subtile sur les tuiles bâties
-          float nightFactor = smoothstep(0.16, -0.18, sunDotCenter);
+          // Activité nocturne industrielle (halo tungstène chaud + trace plasma sur tuiles bâties)
+          float nightFactor = smoothstep(0.18, -0.18, sunDotCenter);
           if (builtFlag > 0.5) {
             float padGlow = smoothstep(0.45, 0.05, vEdgeFactor) * nightFactor;
-            color += vec3(0.0, 0.58, 0.78) * padGlow * 0.22;
-            color += vec3(0.95, 0.62, 0.14) * smoothstep(0.72, 0.9, vEdgeFactor) * (0.16 + 0.22 * nightFactor);
+            color += vec3(0.12, 0.68, 0.88) * padGlow * 0.16;
+            color += vec3(0.95, 0.62, 0.24) * smoothstep(0.68, 0.9, vEdgeFactor) * (0.18 + 0.34 * nightFactor);
           }
 
           // Lueur de surchauffe locale en mode standard

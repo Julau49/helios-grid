@@ -1,9 +1,9 @@
-import { X, Orbit, Sparkles } from 'lucide-react';
 import { ECONOMY_CONFIG } from '../engine/data_registry';
 import { getDysonStageCost } from '../engine/dyson_engine';
 import { computeModifiers } from '../engine/tech_engine';
 import type { GameState, ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
+import { CloseIcon, OrbitIcon } from './Icons';
 
 export function DysonModal() {
   const hud = useGameStore((s) => s.hud);
@@ -16,24 +16,27 @@ export function DysonModal() {
   const nextCost = getDysonStageCost(sim.state, mods);
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#05070C]/96 flex flex-col safe-top safe-bottom">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-amber-400/25">
+    <div className="fixed inset-0 z-40 bg-[#090C10] flex flex-col safe-top safe-bottom">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[#F2A65A]/25 bg-[#10161E] shrink-0">
         <div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-amber-300 flex items-center gap-1.5">
-            <Orbit className="w-4 h-4" />
-            Projet Anneau de Dyson ({hud.dysonStage}/5)
+          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[#F2A65A]">
+            Mégastructure Orbitale // Prog. {hud.dysonStage}/5
+          </div>
+          <h2 className="text-sm font-bold tracking-wider uppercase text-[#EAE4D3] flex items-center gap-1.5">
+            <OrbitIcon className="w-4 h-4 text-[#F2A65A]" />
+            Projet Anneau de Dyson
           </h2>
-          <p className="text-[11px] text-slate-400">
-            Plans Ancestraux : Niv. {hud.prestigeLevel} (+{hud.prestigeLevel * 10} % rendement global)
+          <p className="text-[10px] font-telemetry text-[#8C96A4]">
+            Plans Ancestraux NV.{hud.prestigeLevel} (+{hud.prestigeLevel * 10}% rendement global)
           </p>
         </div>
         <button
           type="button"
           onClick={() => openModal(null)}
-          className="w-9 h-9 rounded-xl glass-tactical flex items-center justify-center text-slate-200"
+          className="w-9 h-9 aero-btn bg-[#090C10] border border-[#F2A65A]/35 flex items-center justify-center text-[#EAE4D3]"
           aria-label="Fermer"
         >
-          <X className="w-4 h-4" />
+          <CloseIcon className="w-4 h-4" />
         </button>
       </div>
 
@@ -44,43 +47,43 @@ export function DysonModal() {
           return (
             <div
               key={st.stage}
-              className={`glass-tactical rounded-2xl p-3 space-y-1.5 ${
-                done ? 'border-emerald-400/60 bg-emerald-950/25' : isNext ? 'border-amber-400/60' : 'opacity-60'
+              className={`aero-card p-3 space-y-1.5 ${
+                done ? 'border-[#34D399]/60' : isNext ? 'aero-card-amber' : 'opacity-55'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-100">
-                  {st.stage}. {st.name}
+                <span className="text-xs font-bold uppercase tracking-wide text-[#EAE4D3]">
+                  0{st.stage}. {st.name}
                 </span>
-                <span className={`text-[10px] font-mono ${done ? 'text-emerald-300' : 'text-amber-300'}`}>
-                  {done ? 'ACHEVÉ' : isNext ? 'EN COURS' : 'VERROUILLÉ'}
+                <span className={`text-[9.5px] font-telemetry uppercase ${done ? 'text-[#34D399]' : 'text-[#F2A65A]'}`}>
+                  {done ? 'ACHEVÉ' : isNext ? 'ACTIF' : 'VERROUILLÉ'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300">{st.description}</p>
+              <p className="text-[11px] text-[#EAE4D3]/75">{st.description}</p>
               {isNext && nextCost && (
                 <div className="pt-1 space-y-2">
-                  <div className="flex flex-wrap gap-2 text-[10px] font-mono">
-                    <span className={hud.credits >= nextCost.credits ? 'text-emerald-300' : 'text-rose-400'}>
+                  <div className="flex flex-wrap gap-2 text-[10px] font-telemetry">
+                    <span className={hud.credits >= nextCost.credits ? 'text-[#34D399]' : 'text-[#FF3B30]'}>
                       {nextCost.credits.toLocaleString('fr-FR')} ₡
                     </span>
                     {Object.entries(nextCost.resources).map(([res, amt]) => (
                       <span
                         key={res}
-                        className={hud.resources[res as ResourceId] >= (amt ?? 0) ? 'text-emerald-300' : 'text-rose-400'}
+                        className={hud.resources[res as ResourceId] >= (amt ?? 0) ? 'text-[#34D399]' : 'text-[#FF3B30]'}
                       >
                         {amt} {ECONOMY_CONFIG.resources[res as ResourceId].symbol}
                       </span>
                     ))}
                   </div>
-                  <div className="text-[10px] font-mono text-cyan-300 flex justify-between">
-                    <span>Stabilisation orbitale</span>
+                  <div className="text-[10px] font-telemetry text-[#2CE6FF] flex justify-between">
+                    <span>STABILISATION</span>
                     <span>
-                      {Math.min(st.sustainedTicksReq, Math.floor(hud.dysonSustainedTicks))}/{st.sustainedTicksReq}s · Surplus ≥ {Math.round(st.minSurplusMW * 0.5)} MW
+                      {Math.min(st.sustainedTicksReq, Math.floor(hud.dysonSustainedTicks))}/{st.sustainedTicksReq}s · ≥{Math.round(st.minSurplusMW * 0.5)} MW
                     </span>
                   </div>
-                  <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="w-full h-2 seg-track">
                     <div
-                      className="h-full bg-amber-400 transition-all duration-300"
+                      className="h-full bg-[#F2A65A] transition-all duration-300"
                       style={{
                         width: `${Math.min(100, (hud.dysonSustainedTicks / Math.max(1, st.sustainedTicksReq)) * 100)}%`,
                       }}
@@ -89,9 +92,9 @@ export function DysonModal() {
                   <button
                     type="button"
                     onClick={advanceDyson}
-                    className="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs"
+                    className="w-full py-2.5 aero-btn bg-[#F2A65A] text-[#090C10] font-telemetry uppercase tracking-widest font-bold text-xs"
                   >
-                    Lancer le Stade {st.stage}
+                    Engager le Stade {st.stage}
                   </button>
                 </div>
               )}
@@ -100,13 +103,12 @@ export function DysonModal() {
         })}
 
         {hud.dysonStage >= 5 && (
-          <div className="glass-tactical rounded-2xl p-4 border-emerald-400/60 space-y-3">
-            <div className="flex items-center gap-2 text-emerald-300 font-bold text-sm">
-              <Sparkles className="w-4 h-4" />
-              <span>Cœur Hélios Activé — Prestige Disponible</span>
+          <div className="aero-card border-[#34D399]/65 p-4 space-y-3">
+            <div className="text-[#34D399] font-telemetry uppercase tracking-[0.18em] font-bold text-xs">
+              Cœur Hélios Actif — Transit Prestige Ouvert
             </div>
-            <p className="text-xs text-slate-300">
-              Poursuivez en mode infini ou colonisez une exoplanète extrême pour gagner +10 % de rendement cumulatif.
+            <p className="text-xs text-[#EAE4D3]/80">
+              Restez en orbite infinie ou engagez une nouvelle exoplanète extrême (+10 % rendement cumulatif).
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(['tidally_locked', 'volcanic', 'cryo_desert'] as GameState['planetModifier'][]).map((mod) => {
@@ -116,10 +118,10 @@ export function DysonModal() {
                     key={mod}
                     type="button"
                     onClick={() => startPrestige(mod)}
-                    className="rounded-xl p-2.5 bg-slate-900/80 border border-cyan-400/40 text-left"
+                    className="aero-btn p-2.5 bg-[#090C10] border border-[#F2A65A]/40 text-left hover:border-[#F2A65A]"
                   >
-                    <div className="text-xs font-semibold text-cyan-200">{m.name}</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5">{m.description}</div>
+                    <div className="text-xs font-bold uppercase text-[#F2A65A]">{m.name}</div>
+                    <div className="text-[10px] text-[#8C96A4] mt-0.5">{m.description}</div>
                   </button>
                 );
               })}

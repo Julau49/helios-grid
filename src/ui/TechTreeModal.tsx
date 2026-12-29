@@ -1,26 +1,26 @@
 import { useRef, useState } from 'react';
-import { X, Check, Lock, ZoomIn, ZoomOut, RotateCcw, Shield } from 'lucide-react';
 import { TECH_MAP, TECH_TREE } from '../engine/data_registry';
 import { canUnlockTech } from '../engine/tech_engine';
 import type { TechNodeDef } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
+import { CheckIcon, CloseIcon, LockIcon, ResetIcon, ShieldIcon, ZoomInIcon, ZoomOutIcon } from './Icons';
 
 const BRANCHES: Array<{ id: TechNodeDef['branch']; label: string; color: string }> = [
-  { id: 'energy', label: 'Énergie', color: '#FFB703' },
-  { id: 'industry', label: 'Industrie', color: '#00FF9D' },
-  { id: 'thermal', label: 'Thermo', color: '#FF4D00' },
-  { id: 'logistics', label: 'Logistique', color: '#7FD8FF' },
-  { id: 'economy', label: 'Économie', color: '#38BDF8' },
-  { id: 'doctrine', label: 'Doctrine', color: '#C084FC' },
+  { id: 'energy', label: 'Énergie', color: '#F2A65A' },
+  { id: 'industry', label: 'Industrie', color: '#34D399' },
+  { id: 'thermal', label: 'Thermo', color: '#FF6B3D' },
+  { id: 'logistics', label: 'Logistique', color: '#EAE4D3' },
+  { id: 'economy', label: 'Économie', color: '#E5B567' },
+  { id: 'doctrine', label: 'Doctrine', color: '#2CE6FF' },
 ];
 
 const BRANCH_COLOR: Record<TechNodeDef['branch'], string> = {
-  energy: '#FFB703',
-  industry: '#00FF9D',
-  thermal: '#FF4D00',
-  logistics: '#7FD8FF',
-  economy: '#38BDF8',
-  doctrine: '#C084FC',
+  energy: '#F2A65A',
+  industry: '#34D399',
+  thermal: '#FF6B3D',
+  logistics: '#EAE4D3',
+  economy: '#E5B567',
+  doctrine: '#2CE6FF',
 };
 
 const CANVAS_W = 1480;
@@ -79,7 +79,7 @@ export function TechTreeModal() {
     setPan(clampPan(16, vh * 0.5 - cy * zoom, zoom));
   };
 
-  // Tactile fiable : fonctionne même en posant le doigt DIRECTEMENT sur un nœud (<button>) !
+  // Tactile fiable : fonctionne même en posant le doigt DIRECTEMENT sur un nœud (<button>)
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -135,7 +135,6 @@ export function TechTreeModal() {
     if (pointersRef.current.size === 0) {
       dragStartRef.current = null;
       pinchStartRef.current = null;
-      // Réinitialiser suppressClick au tick suivant pour permettre le onClick courant d'être filtré
       setTimeout(() => {
         suppressClickRef.current = false;
       }, 30);
@@ -153,14 +152,16 @@ export function TechTreeModal() {
   const isLockedDoctrineNode = selected?.branch === 'doctrine' && hud.doctrine === 'none';
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#05070C] flex flex-col safe-top safe-bottom">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-cyan-500/20 bg-[#080d16] shrink-0">
+    <div className="fixed inset-0 z-40 bg-[#090C10] flex flex-col safe-top safe-bottom">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#F2A65A]/22 bg-[#10161E] shrink-0">
         <div>
-          <h2 className="text-sm font-bold tracking-wider uppercase text-cyan-200">
-            Arbre Technologique ({hud.unlockedTechs.length}/54)
+          <div className="text-[9px] font-telemetry uppercase tracking-[0.2em] text-[#F2A65A]">
+            Bureau d’Études // {hud.unlockedTechs.length}/54 Validés
+          </div>
+          <h2 className="text-sm font-bold tracking-wider uppercase text-[#EAE4D3]">
+            Arbre Technologique
           </h2>
-          <p className="text-[11px] font-mono tabular-nums text-slate-400">
+          <p className="text-[10.5px] font-telemetry text-[#8C96A4]">
             {Math.round(hud.science)} Ω · {Math.round(hud.credits).toLocaleString('fr-FR')} ₡
           </p>
         </div>
@@ -172,10 +173,10 @@ export function TechTreeModal() {
               setZoom(nz);
               setPan((p) => clampPan(p.x, p.y, nz));
             }}
-            className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-200"
+            className="w-8 h-8 aero-btn bg-[#090C10] border border-[#EAE4D3]/20 flex items-center justify-center text-[#EAE4D3]"
             aria-label="Dézoomer"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOutIcon className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
@@ -184,34 +185,33 @@ export function TechTreeModal() {
               setZoom(nz);
               setPan((p) => clampPan(p.x, p.y, nz));
             }}
-            className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-200"
+            className="w-8 h-8 aero-btn bg-[#090C10] border border-[#EAE4D3]/20 flex items-center justify-center text-[#EAE4D3]"
             aria-label="Zoomer"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomInIcon className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
             onClick={() => { setZoom(0.86); setPan({ x: 16, y: 12 }); }}
-            className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-200"
+            className="w-8 h-8 aero-btn bg-[#090C10] border border-[#EAE4D3]/20 flex items-center justify-center text-[#EAE4D3]"
             aria-label="Recentrer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <ResetIcon className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
             onClick={() => openModal(null)}
-            className="w-8 h-8 rounded-lg bg-slate-900 border border-cyan-500/40 flex items-center justify-center text-slate-100"
+            className="w-8 h-8 aero-btn bg-[#090C10] border border-[#F2A65A]/45 flex items-center justify-center text-[#EAE4D3]"
             aria-label="Fermer"
           >
-            <X className="w-4 h-4" />
+            <CloseIcon className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Canevas interactif tactile pan + pinch-zoom (fonctionne aussi en posant le doigt sur un nœud) */}
       <div
         ref={viewportRef}
-        className="flex-1 min-h-0 relative overflow-hidden cursor-grab active:cursor-grabbing bg-[radial-gradient(circle_at_25%_20%,rgba(14,116,144,0.12),transparent_48%)]"
+        className="flex-1 min-h-0 relative overflow-hidden cursor-grab active:cursor-grabbing bg-[radial-gradient(circle_at_25%_20%,rgba(242,166,90,0.06),transparent_50%)]"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -228,7 +228,6 @@ export function TechTreeModal() {
           }}
           className="relative select-none will-change-transform"
         >
-          {/* Liens SVG entre prérequis */}
           <svg width={CANVAS_W} height={CANVAS_H} className="absolute inset-0 pointer-events-none">
             {visibleNodes.map((n) => {
               const dst = nodePos(n);
@@ -241,26 +240,25 @@ export function TechTreeModal() {
                 const cross = parent.branch !== n.branch;
                 const midX = (src.cx + dst.cx) * 0.5;
                 const stroke = dstUnlocked
-                  ? '#00FF9D'
+                  ? '#34D399'
                   : srcUnlocked
                     ? BRANCH_COLOR[n.branch]
-                    : 'rgba(100,116,139,0.42)';
+                    : 'rgba(140,150,164,0.34)';
                 return (
                   <path
                     key={`${pid}->${n.id}`}
                     d={`M ${src.cx} ${src.cy} C ${midX} ${src.cy}, ${midX} ${dst.cy}, ${dst.cx} ${dst.cy}`}
                     fill="none"
                     stroke={stroke}
-                    strokeWidth={dstUnlocked ? 2.6 : cross ? 2.2 : 1.7}
+                    strokeWidth={dstUnlocked ? 2.4 : cross ? 2 : 1.5}
                     strokeDasharray={cross && !dstUnlocked ? '6 4' : undefined}
-                    opacity={dstUnlocked ? 0.95 : srcUnlocked ? 0.85 : 0.5}
+                    opacity={dstUnlocked ? 0.95 : srcUnlocked ? 0.85 : 0.45}
                   />
                 );
               });
             })}
           </svg>
 
-          {/* Nœuds interactifs */}
           {visibleNodes.map((n) => {
             const { cx, cy } = nodePos(n);
             const isUnlocked = hud.unlockedTechs.includes(n.id);
@@ -280,32 +278,32 @@ export function TechTreeModal() {
                 style={{
                   left: cx - 64,
                   top: cy - 28,
-                  borderColor: isSel ? '#00E5FF' : isUnlocked ? '#00FF9D' : canBuy ? '#FFB703' : undefined,
+                  borderColor: isSel ? '#F2A65A' : isUnlocked ? '#34D399' : canBuy ? '#E5B567' : undefined,
                 }}
-                className={`absolute w-[128px] h-[56px] rounded-xl border px-2 py-1 text-left transition flex flex-col justify-between ${
+                className={`absolute w-[128px] h-[56px] aero-btn border px-2 py-1 text-left transition flex flex-col justify-between ${
                   isSel
-                    ? 'bg-cyan-950/95 shadow-[0_0_16px_rgba(0,229,255,0.45)]'
+                    ? 'bg-[#231B12] shadow-[0_0_16px_rgba(242,166,90,0.35)]'
                     : isUnlocked
-                      ? 'bg-emerald-950/85'
+                      ? 'bg-[#0E241C]'
                       : canBuy
-                        ? 'bg-slate-900/95'
-                        : 'bg-slate-950/90 border-slate-700/70'
+                        ? 'bg-[#171E28]'
+                        : 'bg-[#0D1218] border-[#EAE4D3]/15'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className="text-[9px] font-mono font-bold"
+                    className="text-[9px] font-telemetry font-bold"
                     style={{ color: BRANCH_COLOR[n.branch] }}
                   >
-                    #{n.num} {n.isKeystone ? '★' : ''}
+                    #{String(n.num).padStart(2, '0')} {n.isKeystone ? '// K' : ''}
                   </span>
                   {isUnlocked ? (
-                    <Check className="w-3 h-3 text-emerald-300" />
+                    <CheckIcon className="w-3 h-3 text-[#34D399]" />
                   ) : lockedDoc ? (
-                    <Lock className="w-3 h-3 text-slate-500" />
+                    <LockIcon className="w-3 h-3 text-[#8C96A4]" />
                   ) : null}
                 </div>
-                <div className="text-[10px] leading-tight font-semibold text-slate-100 line-clamp-2">
+                <div className="text-[10px] leading-tight font-semibold text-[#EAE4D3] line-clamp-2">
                   {lockedDoc ? 'Nœud de Doctrine' : n.name}
                 </div>
               </button>
@@ -314,36 +312,35 @@ export function TechTreeModal() {
         </div>
       </div>
 
-      {/* Fiche de prévisualisation avant achat */}
       {selected && (
-        <div className="px-4 py-2.5 border-t border-cyan-500/20 hud-bar-crisp mx-2 rounded-2xl mb-1.5 shrink-0">
+        <div className="px-4 py-2.5 hud-bar-crisp mx-2 mb-1.5 shrink-0">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-100 truncate">
+                <span className="text-xs font-bold uppercase tracking-wide text-[#EAE4D3] truncate">
                   {isLockedDoctrineNode ? 'Branche de Doctrine (Ère 2+)' : selected.name}
                 </span>
                 {selected.isKeystone && !isLockedDoctrineNode && (
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300">
+                  <span className="text-[9px] font-telemetry font-bold px-1.5 py-0.5 bg-[#F2A65A]/20 text-[#F2A65A]">
                     KEYSTONE
                   </span>
                 )}
               </div>
-              <div className="text-[10px] text-slate-300 truncate">
+              <div className="text-[10px] text-[#EAE4D3]/75 truncate">
                 {isLockedDoctrineNode
-                  ? 'Ratifiez une Doctrine planétaire à l’Ère 2 pour débloquer ses 3 nœuds exclusifs.'
+                  ? 'Ratifiez une Doctrine planétaire à l’Ère 2 pour ouvrir ces 3 nœuds.'
                   : selected.effectSummary}
               </div>
               {!isLockedDoctrineNode && (
-                <div className="text-[10px] font-mono tabular-nums mt-0.5 flex flex-wrap gap-3">
-                  <span className={hud.science >= selected.costScience ? 'text-sky-300' : 'text-rose-400'}>
+                <div className="text-[10px] font-telemetry mt-0.5 flex flex-wrap gap-3">
+                  <span className={hud.science >= selected.costScience ? 'text-[#EAE4D3]' : 'text-[#FF3B30]'}>
                     {selected.costScience} Ω
                   </span>
-                  <span className={hud.credits >= selected.costCredits ? 'text-amber-300' : 'text-rose-400'}>
+                  <span className={hud.credits >= selected.costCredits ? 'text-[#F2A65A]' : 'text-[#FF3B30]'}>
                     {selected.costCredits.toLocaleString('fr-FR')} ₡
                   </span>
                   {!unlocked && !check.ok && check.reason && (
-                    <span className="text-amber-300 truncate">{check.reason}</span>
+                    <span className="text-[#F2A65A] truncate">{check.reason}</span>
                   )}
                 </div>
               )}
@@ -352,9 +349,9 @@ export function TechTreeModal() {
               <button
                 type="button"
                 onClick={() => openModal('doctrine')}
-                className="shrink-0 px-3 py-2.5 rounded-xl bg-purple-500/25 border border-purple-400/50 text-purple-200 font-bold text-xs flex items-center gap-1"
+                className="shrink-0 px-3 py-2.5 aero-btn bg-[#2CE6FF]/15 border border-[#2CE6FF]/50 text-[#2CE6FF] font-telemetry uppercase font-bold text-[10.5px] flex items-center gap-1"
               >
-                <Shield className="w-3.5 h-3.5" />
+                <ShieldIcon className="w-3.5 h-3.5" />
                 Doctrine
               </button>
             ) : (
@@ -362,7 +359,7 @@ export function TechTreeModal() {
                 type="button"
                 disabled={unlocked || !check.ok}
                 onClick={() => unlockTech(selected.id)}
-                className="shrink-0 px-4 py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs disabled:opacity-35 disabled:bg-slate-700 disabled:text-slate-300"
+                className="shrink-0 px-4 py-2.5 aero-btn bg-[#F2A65A] text-[#090C10] font-telemetry uppercase font-bold text-[10.5px] disabled:opacity-30 disabled:bg-[#1E2632] disabled:text-[#8C96A4]"
               >
                 {unlocked ? 'Acquis' : 'Rechercher'}
               </button>
@@ -371,17 +368,16 @@ export function TechTreeModal() {
         </div>
       )}
 
-      {/* Onglets rapides par branche */}
       <div className="px-2 pb-2 flex gap-1 overflow-x-auto no-scrollbar shrink-0">
         {BRANCHES.map((b) => (
           <button
             key={b.id}
             type="button"
             onClick={() => focusBranch(b.id)}
-            className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition ${
+            className={`shrink-0 px-3 py-1.5 aero-btn text-[10px] font-telemetry uppercase tracking-wider border transition ${
               branchTab === b.id
-                ? 'bg-slate-800 text-white border-cyan-400/60'
-                : 'bg-slate-950/60 text-slate-400 border-slate-800'
+                ? 'bg-[#171E28] text-[#EAE4D3] border-[#F2A65A]/55'
+                : 'bg-[#090C10] text-[#8C96A4] border-[#EAE4D3]/12'
             }`}
             style={{ borderBottomColor: branchTab === b.id ? b.color : undefined }}
           >

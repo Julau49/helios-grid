@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Zap, Flame, Wrench } from 'lucide-react';
+import { BoltIcon, HeatIcon, WrenchIcon } from './ui/Icons';
 import { soundEngine } from './audio/SoundEngine';
 import { ECONOMY_CONFIG, BUILDING_MAP } from './engine/data_registry';
 import { getTilesWithinRadius } from './engine/planet_generator';
@@ -46,21 +46,21 @@ function DiegeticBadgeOverlay() {
           type="button"
           onClick={() => focusAlertTile(b.tileId)}
           style={{ transform: `translate(${b.x - 14}px, ${b.y - 14}px)` }}
-          className={`pointer-events-auto absolute top-0 left-0 w-7 h-7 rounded-full flex items-center justify-center border shadow-lg ${
+          className={`pointer-events-auto absolute top-0 left-0 w-7 h-7 aero-btn flex items-center justify-center border shadow-lg ${
             b.kind === 'power'
-              ? 'bg-rose-950/85 border-rose-400 text-rose-200 animate-pulse'
+              ? 'bg-[#2A0E0C]/95 border-[#FF3B30] text-[#FFD1CE] animate-pulse'
               : b.kind === 'heat'
-                ? 'bg-orange-950/85 border-orange-400 text-orange-200'
-                : 'bg-amber-950/85 border-amber-400 text-amber-200'
+                ? 'bg-[#2A190C]/95 border-[#F2A65A] text-[#FBE0BC]'
+                : 'bg-[#1B1A12]/95 border-[#E5B567] text-[#EAE4D3]'
           }`}
           aria-label={`Alerte tuile ${b.tileId}`}
         >
           {b.kind === 'power' ? (
-            <Zap className="w-3.5 h-3.5" />
+            <BoltIcon className="w-3.5 h-3.5" />
           ) : b.kind === 'heat' ? (
-            <Flame className="w-3.5 h-3.5" />
+            <HeatIcon className="w-3.5 h-3.5" />
           ) : (
-            <Wrench className="w-3.5 h-3.5" />
+            <WrenchIcon className="w-3.5 h-3.5" />
           )}
         </button>
       ))}
@@ -290,6 +290,7 @@ export function App() {
       const sunDir = getSunDirection(visualSunAngle, sim.state.planetModifier);
       sceneMgr.updateSunDirection(sunDir, dt);
       planetMesh.update(sunDir, totalTime);
+      biomeProps.update(totalTime);
       atmosphere.update(sunDir, totalTime, sim.lastEvents.auroraActive, sim.lastEvents.isStormActive);
       buildingFactory.update(totalTime, sunDir);
       constructionVfx.update(dt);
@@ -363,18 +364,20 @@ export function App() {
   }, []);
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#05070C]">
+    <div className="relative w-full h-full overflow-hidden bg-[#090C10]">
       <canvas
         ref={canvasRef}
         className="w-full h-full block touch-none outline-none"
         style={{ touchAction: 'none' }}
       />
 
+      <div className="fixed inset-0 z-[5] grain-overlay" />
+
       <DiegeticBadgeOverlay />
 
       {/* Bande opaque solide sous la barre de statut iOS (zéro flou PWA standalone) */}
       <div
-        className="fixed top-0 left-0 right-0 z-50 bg-[#05070C] pointer-events-none"
+        className="fixed top-0 left-0 right-0 z-50 bg-[#090C10] pointer-events-none"
         style={{ height: 'env(safe-area-inset-top)' }}
       />
 
