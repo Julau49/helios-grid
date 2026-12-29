@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PowerGridSnapshot, TileData } from '../engine/types';
 
-const _nodeNominalColor = new THREE.Color(0x38bdf8);
-const _nodeBrownoutColor = new THREE.Color(0xff4d29);
+const _nodeNominalColor = new THREE.Color(0x6ce0ff);
+const _nodeBrownoutColor = new THREE.Color(0xff6b6b);
 
 /**
  * Conduits d'énergie volumétriques ORIENTÉS EXACTEMENT selon le flux réel Dijkstra
@@ -69,26 +69,26 @@ export class PowerConduitSystem {
           float tail = smoothstep(0.18, 0.95, phase) * 0.55;
           float packet = head * 1.45 + tail;
 
-          // Base couleur sémantique
-          vec3 col = mix(vec3(1.1, 0.25, 0.06), vec3(0.0, 0.85, 1.25), clamp(vLoad, 0.0, 1.0));
+          // Palette Diorama douce soyeuse (aqua, menthe, miel doré, corail en brownout)
+          vec3 col = mix(vec3(1.0, 0.45, 0.38), vec3(0.42, 0.88, 1.0), clamp(vLoad, 0.0, 1.0));
           if (vFlowKind > 0.5 && vFlowKind < 1.5) {
-            col = vec3(0.0, 1.15, 0.68); // Charge batterie : Émeraude
+            col = vec3(0.40, 0.88, 0.68); // Charge batterie : Menthe sauge
           } else if (vFlowKind > 1.5 && vFlowKind < 2.5) {
-            col = vec3(1.35, 0.78, 0.05); // Décharge batterie : Or solaire
+            col = vec3(0.98, 0.78, 0.42); // Décharge batterie : Miel laiton
           } else if (vFlowKind > 2.5) {
-            col = vec3(0.0, 1.45, 1.05); // Relais Laser : Cyan-Émeraude
+            col = vec3(0.54, 0.94, 0.86); // Relais Laser : Aqua-menthe nacré
           }
 
-          // Vacillement physique et glissement vers l'ambre/rouge en brownout
+          // Vacillement physique et glissement vers le corail en brownout
           float flicker = 1.0;
           if (uBrownout > 0.01) {
             float wave = abs(sin(uTime * 19.0 + vUv.x * 11.0) * cos(uTime * 7.3));
-            flicker = mix(1.0, 0.22 + 0.78 * wave, uBrownout);
-            col = mix(col, vec3(1.25, 0.28, 0.12), uBrownout * 0.72);
+            flicker = mix(1.0, 0.28 + 0.72 * wave, uBrownout);
+            col = mix(col, vec3(1.0, 0.42, 0.42), uBrownout * 0.68);
           }
 
-          float alpha = (0.20 + packet * 0.62) * flicker;
-          gl_FragColor = vec4(clamp(col * (0.28 + packet * 0.95) * flicker, vec3(0.0), vec3(2.0)), clamp(alpha, 0.0, 0.95));
+          float alpha = (0.24 + packet * 0.54) * flicker;
+          gl_FragColor = vec4(clamp(col * (0.36 + packet * 0.72) * flicker, vec3(0.0), vec3(1.4)), clamp(alpha, 0.0, 0.86));
         }
       `,
     });

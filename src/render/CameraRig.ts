@@ -29,10 +29,10 @@ export class CameraRig {
 
   private theta = 0.55;
   private phi = 1.25;
-  private radius = 14.5;
-  private targetRadius = 14.5;
-  private minRadius = 8.4;
-  private maxRadius = 24.0;
+  private radius = 19.5;
+  private targetRadius = 19.5;
+  private minRadius = 9.8;
+  private maxRadius = 38.0;
 
   private velTheta = 0;
   private velPhi = 0;
@@ -76,8 +76,23 @@ export class CameraRig {
     this.tiles = tiles;
     this.callbacks = callbacks;
 
+    const initialR = this.computeDefaultRadius(19.5);
+    this.radius = initialR;
+    this.targetRadius = initialR;
+
     this.applyCameraTransform();
     this.bindEvents();
+  }
+
+  private computeDefaultRadius(baseRadius: number): number {
+    const w = this.dom.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1);
+    const h = this.dom.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 1);
+    const aspect = w / Math.max(1, h);
+    if (aspect < 0.9) {
+      // Sur mobile portrait étroit, reculer davantage pour encadrer le globe + nuages + halo azur
+      return Math.min(this.maxRadius - 6, baseRadius / Math.max(0.68, aspect));
+    }
+    return baseRadius;
   }
 
   public setTiles(tiles: TileData[]): void {
@@ -92,7 +107,7 @@ export class CameraRig {
     this.shakeIntensity = Math.min(0.45, Math.max(this.shakeIntensity, amount));
   }
 
-  public focusTile(tileId: number, desiredRadius = 12.2, duration = 0.65): void {
+  public focusTile(tileId: number, desiredRadius = 15.2, duration = 0.65): void {
     const t = this.tiles[tileId];
     if (!t) return;
     const [nx, ny, nz] = t.normal;
@@ -118,17 +133,18 @@ export class CameraRig {
 
   public startOrbitalTour(durationSec = 3.0): void {
     this.orbitTourTimer = durationSec;
-    this.targetRadius = 18.5;
+    this.targetRadius = this.computeDefaultRadius(25.0);
   }
 
   public setTitleDrift(active: boolean, sunAngle = 0): void {
     this.titleDriftActive = active;
     if (active) {
-      // Cadrer le terminateur crépusculaire bas sur la planète pour l'écran titre
+      // Cadrage large et respirant sur le terminateur doux + halo azur + nuages 3D
       this.theta = Math.atan2(Math.cos(sunAngle), Math.sin(sunAngle)) + 1.05;
-      this.phi = 1.32;
-      this.radius = 12.6;
-      this.targetRadius = 12.6;
+      this.phi = 1.28;
+      const r = this.computeDefaultRadius(18.5);
+      this.radius = r;
+      this.targetRadius = r;
       this.slerpActive = false;
       this.velTheta = 0;
       this.velPhi = 0;
@@ -152,9 +168,10 @@ export class CameraRig {
 
   public update(dt: number): void {
     if (this.titleDriftActive) {
-      this.theta += dt * 0.08;
-      this.phi += (1.30 - this.phi) * Math.min(1, dt * 1.5);
-      this.radius += (12.6 - this.radius) * Math.min(1, dt * 2.0);
+      const driftR = this.computeDefaultRadius(18.5);
+      this.theta += dt * 0.075;
+      this.phi += (1.28 - this.phi) * Math.min(1, dt * 1.5);
+      this.radius += (driftR - this.radius) * Math.min(1, dt * 2.0);
     } else if (this.freeOrbitActive && !this.isDragging) {
       this.theta += dt * 0.14;
       this.phi += (1.22 - this.phi) * Math.min(1, dt * 0.8);
@@ -297,7 +314,7 @@ export class CameraRig {
 
     if (this.pointers.size === 1) {
       if (this.justPinched) return; // éviter le saut brutal lors du passage 2 doigts -> 1 doigt
-      const sens = 0.0052 * (this.radius / 14);
+      const sens = 0.0052 * (this.radius / 19.5);
       this.theta -= dx * sens;
       this.phi = Math.max(0.16, Math.min(Math.PI - 0.16, this.phi - dy * sens));
       this.velTheta = Math.max(-8, Math.min(8, (-dx * sens) / dtMove));

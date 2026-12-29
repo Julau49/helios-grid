@@ -26,8 +26,8 @@
 | BUG-22 | H4.4a | ALREADY_FIXED + TESTED | `src/render/BuildingFactory.ts` | `lvlHeight`/`elevY`, `tiltSun` base locale, `plumeMesh` doux, `spinDrum`, `.dispose()` | `tests/shader_safety.test.ts` + build 4,78 s |
 | BUG-23 | H4.2 | FIXED | `src/render/AtmosphereMesh.ts` | Halo Rayleigh doux + `dt` exponentiel `AtmosphereMesh.update` préservé | `tests/shader_safety.test.ts` + build 4,65 s |
 | BUG-24 | H4.1/H4.2 | FIXED | `src/render/SceneManager.ts`, `PlanetMesh.ts` | Halo solaire OLED iOS sans HalfFloat + `vCenterNormal.y` polaire préservés en style Diorama | `tests/shader_safety.test.ts` PASS |
-| BUG-25 | H4.5 | TODO | - | Arcs laser antipodaux stables, conduits aqua-miel doux, `nodeMat` brownout, `.dispose()` | - |
-| BUG-26 | H4.5 | TODO | - | Vélocité flick vrai `dt`, `justPinched`, `offsetRatioY`, `clearViewOffset()` | - |
+| BUG-25 | H4.5 | ALREADY_FIXED + TESTED | `src/render/PowerConduitSystem.ts` | Arcs antipodaux stables, conduits aqua-menthe-miel doux, `nodeMat` brownout/corail, `.dispose()` | `tests/shader_safety.test.ts` + build 4,92 s |
+| BUG-26 | H4.5 | ALREADY_FIXED + TESTED | `src/render/CameraRig.ts` | Vélocité flick vrai `dt`, `justPinched`, `offsetRatioY`, `clearViewOffset()` préservés | `tests/shader_safety.test.ts` + build 4,92 s |
 | BUG-27 | H5.1 | TODO | - | Thèmes CSS `--hg-*` + palette Indigo doux & Crème | - |
 | BUG-28 | H5.1 | TODO | - | Tactile `>= 36px`, KPI compacts, `useRollingTextRef` DOM ref | - |
 | BUG-29 | H5.2 | TODO | - | `TileInspectorSheet` `[selectedTileId]` seul, thèmes, `°C`, `Extr. Prof.`, `offsetRatioY` | - |
@@ -49,4 +49,4 @@
 | ART-03 | H4.2 | FIXED | `src/render/AtmosphereMesh.ts` | Halo Rayleigh azur éclatant + 22 grappes de nuages blancs cotonneux 3D (`InstancedMesh`) | `tests/shader_safety.test.ts` + build 4,65 s |
 | ART-04 | H4.3 | FIXED | `src/render/BiomePropsMesh.ts` | Décors miniatures arrondis (cristaux azur, collines lavande, neige nacrée, bassins corail fumants, bosquets émeraude, dunes dorées) + 14 planeurs/oiseaux blancs | `tests/shader_safety.test.ts` + build 4,85 s |
 | ART-05 | H4.4a/b | FIXED | `src/render/BuildingFactory.ts`, `buildings/*Models.ts` | Maquettes céramique crème / sarcelle / corail terracotta / sauge / laiton, ombres indigo, panaches doux, accents Diorama sur 22 modèles | Tests 10/10 (`56/56` PASS), build 5,07 s |
-| ART-06 | H4.5 | TODO | - | Dézoom fort caméra (défaut `19.5` adaptatif portrait, `min 9.8`, `max 38.0`, `title 18.5`, `tour 25.0`) | - |
+| ART-06 | H4.5 | FIXED | `src/render/CameraRig.ts` | Dézoom caméra large (`19.5` adaptatif portrait, `min 9.8`, `max 38.0`, `title 18.5`, `tour 25.0`, `focusTile 15.2`) | `tests/shader_safety.test.ts` + build 4,92 s |

@@ -3,16 +3,20 @@
   "spec_version": "5.0-diorama-hardening",
   "github_repo": "Julau49/helios-grid",
   "pages_url": "https://julau49.github.io/helios-grid/",
-  "current_phase": 4,
-  "current_step": "H4.1",
-  "last_verified_commit": "dca32dc",
+  "current_phase": 5,
+  "current_step": "H5.1",
+  "last_verified_commit": "9775a64",
   "last_build_status": "PASS",
-  "completed_steps": ["v4.0-release", "H1-verified", "H2.1-2.3-verified", "H2.4", "H2.5a", "H2.5b", "H2.5c", "H3.0", "H3.1"],
-  "next_step_instructions": "H4.1 : ART-01 Diorama Peint & Doux (ProceduralTextures.ts + SceneManager.ts).",
+  "completed_steps": ["v4.0-release", "H1-verified", "H2.1-2.3-verified", "H2.4", "H2.5a", "H2.5b", "H2.5c", "H3.0", "H3.1", "H4.1", "H4.2", "H4.3", "H4.4a", "H4.4b", "H4.5"],
+  "next_step_instructions": "H5.1/H5.2/H5.3 : theme HUD indigo doux & creme, verification BUG-27..31, choix de fin explicite dans DysonModal/useGameStore.",
   "verified_files": [
-    "HARDENING_V5_DIORAMA_AND_BALANCE.md",
-    "src/engine/simulation.ts",
-    "src/engine/contract_engine.ts",
-    "tests/hardening_v5.test.ts"
+    "src/render/ProceduralTextures.ts",
+    "src/render/SceneManager.ts",
+    "src/render/PlanetMesh.ts",
+    "src/render/AtmosphereMesh.ts",
+    "src/render/BiomePropsMesh.ts",
+    "src/render/BuildingFactory.ts",
+    "src/render/CameraRig.ts",
+    "src/render/PowerConduitSystem.ts"
   ]
 }
