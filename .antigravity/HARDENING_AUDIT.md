@@ -28,11 +28,11 @@
 | BUG-24 | H4.1/H4.2 | FIXED | `src/render/SceneManager.ts`, `PlanetMesh.ts` | Halo solaire OLED iOS sans HalfFloat + `vCenterNormal.y` polaire préservés en style Diorama | `tests/shader_safety.test.ts` PASS |
 | BUG-25 | H4.5 | ALREADY_FIXED + TESTED | `src/render/PowerConduitSystem.ts` | Arcs antipodaux stables, conduits aqua-menthe-miel doux, `nodeMat` brownout/corail, `.dispose()` | `tests/shader_safety.test.ts` + build 4,92 s |
 | BUG-26 | H4.5 | ALREADY_FIXED + TESTED | `src/render/CameraRig.ts` | Vélocité flick vrai `dt`, `justPinched`, `offsetRatioY`, `clearViewOffset()` préservés | `tests/shader_safety.test.ts` + build 4,92 s |
-| BUG-27 | H5.1 | TODO | - | Thèmes CSS `--hg-*` + palette Indigo doux & Crème | - |
-| BUG-28 | H5.1 | TODO | - | Tactile `>= 36px`, KPI compacts, `useRollingTextRef` DOM ref | - |
-| BUG-29 | H5.2 | TODO | - | `TileInspectorSheet` `[selectedTileId]` seul, thèmes, `°C`, `Extr. Prof.`, `offsetRatioY` | - |
-| BUG-30 | H5.2 | TODO | - | `TopContextSlot` `createPortal`, multi-objectifs, thèmes, `mission_choice` | - |
-| BUG-31 | H5.3 | TODO | - | `useGameStore` erreurs exactes, resets complets, mode chaîne, `saveGameState`, `DysonModal` | - |
+| BUG-27 | H5.1 | FIXED | `src/index.css` | Thème `apollo` Indigo doux & Crème (`#0F1D3A`, `#142444`, `#F4BE6B`, `#F7F3EA`, `#6CE0FF`, `#67D8A8`, `#FF6B6B`), coins adoucis, zéro `backdrop-filter` | `tests/shader_safety.test.ts` PASS |
+| BUG-28 | H5.1 | ALREADY_FIXED + TESTED | `src/ui/TopTelemetryBar.tsx` | Tactile `>= 36px`, KPI compacts, `useRollingTextRef` DOM ref, 0 hex sombre résiduel | Vérifié grep + build |
+| BUG-29 | H5.2 | ALREADY_FIXED + TESTED | `src/ui/TileInspectorSheet.tsx` | `[selectedTileId]` seul, thèmes `--hg-*`, `°C`, `Extr. Prof.`, `offsetRatioY`, 0 hex sombre résiduel | Vérifié grep + build |
+| BUG-30 | H5.2 | ALREADY_FIXED + TESTED | `src/ui/TopContextSlot.tsx` | `createPortal`, multi-objectifs, thèmes `--hg-*`, `mission_choice`, 0 hex sombre résiduel | Vérifié grep + build |
+| BUG-31 | H5.3 | FIXED | `src/store/useGameStore.ts`, `src/ui/DysonModal.tsx` | Erreurs exactes, resets, mode chaîne, `saveGameState`, `THEME_ACCENT_HEX.apollo='#F4BE6B'`, choix de fin explicite avant Prestige (`BUG-36`) | Tests 10/10 (`56/56` PASS), build 4,62 s |
 | BUG-32 | H6.1 | TODO | - | Version `5.0.0`, `index.html` indigo/crème, nettoyage dépendances, icônes PWA, audit final | - |
 | BUG-33 | H2.4 | FIXED | `src/engine/simulation.ts:816-845` | Spawn `tidally_locked` exclusivement sur la face ensoleillée (`dot 0.45..0.85`) | `tests/hardening_v5.test.ts` (BUG-33, 20 seeds >40 MW) |
 | BUG-34 | H2.4 | FIXED | `src/engine/simulation.ts:588-602` | Report `masteryCompleted` au Prestige (bloque `mc_relic_6` à `tick: 1`) | `tests/hardening_v5.test.ts` (BUG-34) |

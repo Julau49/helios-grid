@@ -4,7 +4,7 @@ import { soundEngine } from '../audio/SoundEngine';
 import { getAnomalyByTile } from '../engine/anomaly_engine';
 import { canDeliverContract } from '../engine/contract_engine';
 import { BUILDING_MAP, ECONOMY_CONFIG, TECH_TREE } from '../engine/data_registry';
-import type { EndingSummary, HudThemeId } from '../engine/narrative_types';
+import type { EndingId, EndingSummary, HudThemeId } from '../engine/narrative_types';
 import {
   pushCustomRadio,
   resetRadioCooldowns,
@@ -192,7 +192,7 @@ interface GameStore {
   resolveDilemma: (choiceId: string) => void;
   depositDyson: (resource?: ResourceId, maxAmount?: number) => void;
   advanceDyson: () => void;
-  startPrestige: (modifier: GameState['planetModifier']) => void;
+  startPrestige: (modifier: GameState['planetModifier'], explicitEndingId?: EndingId) => void;
   saveNow: () => void;
   exportBase64: () => string;
   importBase64: (str: string) => boolean;
@@ -204,7 +204,7 @@ const MUSIC_VOL_KEY = 'helios_music_vol_v4';
 const SFX_VOL_KEY = 'helios_sfx_vol_v4';
 const mwHistoryBuf: number[] = [];
 const THEME_ACCENT_HEX: Record<HudThemeId, string> = {
-  apollo: '#F2A65A',
+  apollo: '#F4BE6B',
   aegis: '#7CE2B9',
   vespera: '#E5B567',
   iris: '#5BF0FF',
@@ -954,12 +954,17 @@ export const useGameStore = create<GameStore>()(
         showToast(res.reason ?? 'Impossible de progresser', 'error');
       }
     },
-    startPrestige: (modifier) => {
+    startPrestige: (modifier, explicitEndingId) => {
       const { sim, refreshSnapshot, onPlanetReset, showToast } = get();
+      // BUG-36 : ne jamais purger l'état ou les timers si aucune fin n'a été explicitement choisie
+      if (!sim.startPrestige(modifier, undefined, explicitEndingId)) {
+        soundEngine.playError();
+        showToast('Choisissez d’abord votre fin de campagne (A, B ou C).', 'error');
+        return;
+      }
       clearPendingRadioTimers();
       resetRadioCooldowns();
       mwHistoryBuf.length = 0;
-      sim.startPrestige(modifier);
       saveGameState(sim.state);
       onPlanetReset?.();
       get().onFreeOrbitChange?.(false);

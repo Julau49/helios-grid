@@ -1,5 +1,8 @@
+import { useState } from 'react';
+import { canUnlockEndingC } from '../engine/campaign_engine';
 import { ECONOMY_CONFIG } from '../engine/data_registry';
 import { getDysonStageCost } from '../engine/dyson_engine';
+import type { EndingId } from '../engine/narrative_types';
 import { computeModifiers } from '../engine/tech_engine';
 import type { GameState, ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
@@ -12,9 +15,13 @@ export function DysonModal() {
   const depositDyson = useGameStore((s) => s.depositDyson);
   const advanceDyson = useGameStore((s) => s.advanceDyson);
   const startPrestige = useGameStore((s) => s.startPrestige);
+  const [selectedEnding, setSelectedEnding] = useState<EndingId | undefined>(sim.state.campaign?.chosenEnding);
 
   const mods = computeModifiers(sim.state);
   const nextCost = getDysonStageCost(sim.state, mods);
+  const endingAlreadyChosen = Boolean(sim.state.campaign?.chosenEnding);
+  const activeEnding = sim.state.campaign?.chosenEnding ?? selectedEnding;
+  const endingCUnlocked = canUnlockEndingC(sim.state);
 
   return (
     <div className="fixed inset-0 z-40 bg-[var(--hg-bg)] flex flex-col safe-top safe-bottom">
@@ -125,13 +132,43 @@ export function DysonModal() {
         })}
 
         {hud.dysonStage >= 5 && (
-          <div className="aero-card border-[#34D399]/65 p-4 space-y-3">
-            <div className="text-[#34D399] font-telemetry uppercase tracking-[0.18em] font-bold text-xs">
+          <div className="aero-card border-[var(--hg-ok)]/65 p-4 space-y-3">
+            <div className="text-[var(--hg-ok)] font-telemetry uppercase tracking-[0.18em] font-bold text-xs">
               Cœur Hélios Actif — Transit Prestige Ouvert
             </div>
             <p className="text-xs text-[var(--hg-ivory)]/80">
               Restez en orbite infinie ou engagez une nouvelle exoplanète extrême (+10 % rendement cumulatif).
             </p>
+            {!endingAlreadyChosen && (
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-telemetry uppercase tracking-wider text-[var(--hg-amber)]">
+                  Sélectionnez votre fin avant le transit :
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'beacon', label: 'Fin A — Phare d’Hélio', ok: true },
+                      { id: 'vault', label: 'Fin B — Voûte Silencieuse', ok: true },
+                      { id: 'equation', label: 'Fin C — Équation Libre', ok: endingCUnlocked },
+                    ] as Array<{ id: EndingId; label: string; ok: boolean }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={!opt.ok}
+                      onClick={() => setSelectedEnding(opt.id)}
+                      className={`aero-btn p-2 text-[10.5px] font-telemetry border text-left disabled:opacity-35 ${
+                        activeEnding === opt.id
+                          ? 'bg-[var(--hg-amber)] text-[var(--hg-bg)] border-[var(--hg-amber)] font-bold'
+                          : 'bg-[var(--hg-bg)] text-[var(--hg-ivory)] border-[var(--hg-line)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(['tidally_locked', 'volcanic', 'cryo_desert'] as GameState['planetModifier'][]).map((mod) => {
                 const m = ECONOMY_CONFIG.prestige.modifiers[mod];
@@ -139,8 +176,9 @@ export function DysonModal() {
                   <button
                     key={mod}
                     type="button"
-                    onClick={() => startPrestige(mod)}
-                    className="aero-btn p-2.5 bg-[var(--hg-bg)] border border-[var(--hg-line)] text-left hover:border-[var(--hg-amber)]"
+                    disabled={!activeEnding}
+                    onClick={() => startPrestige(mod, activeEnding)}
+                    className="aero-btn p-2.5 bg-[var(--hg-bg)] border border-[var(--hg-line)] text-left hover:border-[var(--hg-amber)] disabled:opacity-40"
                   >
                     <div className="text-xs font-bold uppercase text-[var(--hg-amber)]">{m.name}</div>
                     <div className="text-[10px] text-[var(--hg-muted)] mt-0.5">{m.description}</div>
