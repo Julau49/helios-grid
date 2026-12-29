@@ -141,18 +141,16 @@ export class BiomePropsMesh {
     ]);
     const crystalMat = makePropShaderMaterial(0.45, 36.0, 0.34, [0.68, 0.92, 1.0], this.sunUniform);
 
-    // 2. stratosphere_peak : duo asymétrique de mini-montagnes arrondies lavande + chapeau neige mate dès ~60 %
+    // 2. stratosphere_peak : montagnes coniques 8 côtés à calotte de neige mate épousant EXACTEMENT la pente (0 sphère !)
     const peakGeo = mergeParts([
-      // Montagne principale : base large violet-ardoise + calotte lisse crème-rosé
-      tintPart(new THREE.CylinderGeometry(0.102, 0.215, 0.145, 12).translate(-0.03, 0.068, 0.0), '#6E7BA9'),
-      tintPart(new THREE.CylinderGeometry(0.056, 0.104, 0.072, 12).translate(-0.03, 0.175, 0.0), '#F2EAE8'),
-      tintPart(new THREE.SphereGeometry(0.057, 12, 8).scale(1.0, 0.56, 1.0).translate(-0.03, 0.208, 0.0), '#F2EAE8'),
-      // Épaule secondaire douce sans pointe isolée
-      tintPart(new THREE.CylinderGeometry(0.072, 0.145, 0.105, 10).translate(0.135, 0.048, 0.065), '#7C89BA'),
-      tintPart(new THREE.CylinderGeometry(0.040, 0.073, 0.046, 10).translate(0.135, 0.122, 0.065), '#F2EAE8'),
-      tintPart(new THREE.SphereGeometry(0.041, 10, 7).scale(1.0, 0.54, 1.0).translate(0.135, 0.142, 0.065), '#F2EAE8'),
+      // Sommet principal (H=0.28, R=0.22, coupe nette à 62 % : rTop = 0.0836)
+      tintPart(new THREE.CylinderGeometry(0.0836, 0.22, 0.1736, 8).translate(-0.04, 0.0868, -0.02), '#6B78A6'),
+      tintPart(new THREE.ConeGeometry(0.0836, 0.1064, 8).translate(-0.04, 0.2268, -0.02), '#F0ECEB'),
+      // Épaule secondaire asymétrique (H=0.19, R=0.145, coupe nette à 62 % : rTop = 0.0551)
+      tintPart(new THREE.CylinderGeometry(0.0551, 0.145, 0.1178, 8).translate(0.125, 0.0589, 0.065), '#7885B2'),
+      tintPart(new THREE.ConeGeometry(0.0551, 0.0722, 8).translate(0.125, 0.1539, 0.065), '#F0ECEB'),
     ]);
-    const peakMat = makePropShaderMaterial(0.06, 12.0, 0.20, [0.86, 0.84, 0.98], this.sunUniform);
+    const peakMat = makePropShaderMaterial(0.05, 10.0, 0.18, [0.84, 0.82, 0.96], this.sunUniform);
 
     // 3. cryo_pole : bas dômes de neige & blocs glace turquoise arrondis (limbe doux, sans frange hérissée)
     const iceGeo = mergeParts([
@@ -276,7 +274,7 @@ export class BiomePropsMesh {
 
       if (t.biome === 'silicon_crater' && r1 > 0.64) {
         this.crystalMesh.setMatrixAt(ci++, _m);
-      } else if (t.biome === 'stratosphere_peak' && r1 > 0.49) {
+      } else if (t.biome === 'stratosphere_peak' && r1 > 0.52) {
         this.peakMesh.setMatrixAt(pi++, _m);
       } else if (t.biome === 'cryo_pole' && r1 > 0.66) {
         this.iceMesh.setMatrixAt(ii++, _m);
