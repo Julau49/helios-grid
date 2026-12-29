@@ -163,9 +163,10 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       float caustic = cellCaustic3D(cCoord1) * 0.60 + cellCaustic3D(cCoord2) * 0.40;
       albedo += vec3(0.46, 0.86, 0.96) * smoothstep(0.48, 0.92, caustic) * 0.18;
 
+      // Fin liseré d'écume pastel discret sur les rivages de tuile
       float foamWave = 0.5 + 0.5 * fbm3(pDir * 24.0 + vec3(uTime * 0.2));
-      float foam = smoothstep(0.78, 0.94, vEdgeFactor) * smoothstep(0.32, 0.78, foamWave);
-      albedo = mix(albedo, vec3(0.87, 0.97, 1.0), foam * 0.62);
+      float foam = smoothstep(0.82, 0.96, vEdgeFactor) * smoothstep(0.38, 0.80, foamWave);
+      albedo = mix(albedo, vec3(0.86, 0.96, 1.0), foam * 0.34);
 
       specStrength = 0.72;
       shininess = 48.0;
@@ -211,8 +212,8 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       vec3 snowBright = vec3(0.96, 0.98, 1.00);
       vec3 snowBlue = vec3(0.71, 0.87, 0.97);
       albedo = mix(snowBlue, snowBright, smoothstep(0.32, 0.72, drift));
-      float iceRim = smoothstep(0.70, 0.94, vEdgeFactor);
-      albedo = mix(albedo, vec3(0.54, 0.82, 0.96), iceRim * 0.42);
+      float iceRim = smoothstep(0.78, 0.96, vEdgeFactor);
+      albedo = mix(albedo, vec3(0.74, 0.90, 0.98), iceRim * 0.22);
       float sparkle = smoothstep(0.68, 0.86, fbm3(pDir * 28.0)) * dayFactor * smoothstep(0.32, 0.88, dot(N, L));
       emissiveAdd += vec3(0.86, 0.96, 1.0) * sparkle * 0.22;
       specStrength = 0.28;
@@ -245,7 +246,7 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       rimColor = vec3(0.84, 0.82, 0.96);
     }
 
-    float ao = mix(0.68, 1.0, vAo) * (1.0 - smoothstep(0.84, 1.0, vEdgeFactor) * 0.14);
+    float ao = mix(0.84, 1.0, vAo) * (1.0 - smoothstep(0.88, 1.0, vEdgeFactor) * 0.06);
     vec3 color = applyDioramaLight(
       toLinear(albedo),
       N,
@@ -291,11 +292,17 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       color = mix(toLinear(getOverlayBiomeColor(vBiomeId)) * 1.05, color, 0.26);
     }
 
-    // Arêtes biseautées très discrètes (0.06–0.11 : fin de l'effet ballon de foot)
-    float gridLine = smoothstep(0.86, 0.985, vEdgeFactor);
-    float edgeOpacity = mix(0.06, 0.11, dayFactor);
-    vec3 edgeTint = toLinear(mix(vec3(0.68, 0.84, 0.98), vec3(0.98, 0.94, 0.86), dayFactor));
-    color = mix(color, edgeTint, gridLine * edgeOpacity);
+    // Arêtes d'hexagones unifiées & très douces (zéro joint noir/brun, zéro néon cyan)
+    float gridLine = smoothstep(0.86, 0.98, vEdgeFactor);
+    bool isWaterOrIce = (vBiomeId > 0.5 && vBiomeId < 1.5) || (vBiomeId > 2.5 && vBiomeId < 3.5);
+    if (isWaterOrIce) {
+      float softEdge = smoothstep(0.82, 0.98, vEdgeFactor);
+      color = mix(color, toLinear(vec3(0.68, 0.90, 0.98)), softEdge * 0.16);
+    } else {
+      vec3 litEdge = color * 1.08 + vec3(0.03);
+      vec3 darkEdge = color * 0.90;
+      color = mix(color, mix(darkEdge, litEdge, dayFactor), gridLine * mix(0.10, 0.14, dayFactor));
+    }
 
     // Surbrillance sélection / ciblage mission / portée / hover
     if (selectState > 0.85) {
@@ -353,7 +360,7 @@ export function buildGoldbergPrismGeometry(tiles: TileData[], radius: number): T
 
   for (const tile of tiles) {
     const topR = radius + tile.altitude;
-    const bevelR = topR - 0.042;
+    const bevelR = topR - 0.038;
     const bid = BIOME_ID_MAP[tile.biome];
     const rgb = BIOME_PALETTE[tile.biome].base;
     const cn = tile.normal;
@@ -483,6 +490,10 @@ export class PlanetMesh {
       side: THREE.FrontSide,
       transparent: false,
       depthWrite: true,
+      depthTest: true,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
       uniforms: {
         uSunDir: { value: new THREE.Vector3(0.8, 0.25, 0.5).normalize() },
         uOverlayMode: { value: 0 },
