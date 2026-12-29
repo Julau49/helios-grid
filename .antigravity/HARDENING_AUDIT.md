@@ -9,7 +9,7 @@
 | BUG-05 | H1.2 | FIXED | `src/engine/production_engine.ts:22-71,182-194`, `src/engine/simulation.ts:154-174` | `allocateTokamakFuel` partagé D₂/He³, facteur `levelOutputMult` | `tests/hardening_v4.test.ts` (BUG-05) |
 | BUG-06 | H1.2 | FIXED | `src/engine/production_engine.ts:195-218`, `src/engine/simulation.ts:670-677` | `telemetry_lab` dégradé à 25 % sans `micro` + message `diagnoseBuilding` | `tests/hardening_v4.test.ts` (BUG-06) |
 | BUG-07 | H1.2 | FIXED | `src/engine/tech_engine.ts:2,237-285` | `getRepairCost` inclut `rel_alloy_stamp`, `getUpgradeCost` accepte `state`/`mods` | `tests/hardening_v4.test.ts` (BUG-07) |
-| BUG-08 | H1.2 | PARTIAL (H1.2b) | `src/engine/production_engine.ts:73-145,253-279` | Tri déterministe catégorie, drones (`integMult`/`heatMult`/coût ₡), Tokamak à sec 0.2x usure | `tests/hardening_v4.test.ts` (BUG-08) |
+| BUG-08 | H1.2 | FIXED | `src/engine/production_engine.ts:73-145,253-279`, `src/engine/power_grid.ts:173-192` | Tri déterministe, drones (`integMult`/`heatMult`/coût ₡), Tokamak à sec 0.2x usure, demande proportionnelle `max(0.2, inputRatio)` | `tests/hardening_v4.test.ts` (BUG-08) |
 | BUG-09 | H1.3 | TODO | - | Relique RL-06 `heatMult`, suppression froid gratuit Tour Cryo à 0 MW, division sur tuiles bâties, calibration thermique | - |
 | BUG-10 | H1.3 | TODO | - | `ticksPerCycle = 180`, `reqCyclesSurvived`, `storm_condenser` `he3`, `hv_pylon` vs `hv_cabling`, revenu passif modéré | - |
 | BUG-11 | H2.1 | TODO | - | Taxe `d2` réelle, proportionnelle dès `qty >= 10`, RL-07 dans `sellResource`, `satPenalty` lissé | - |

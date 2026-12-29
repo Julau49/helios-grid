@@ -170,8 +170,26 @@ export function solvePowerGrid(
     }
     prodMW[tid] = p;
 
-    // Demande
-    demandMW[tid] = def.powerDemandMW * lvlPow * mods.powerDemandMult;
+    // Demande (raffineries/labos sans intrants tirent uniquement une veille proportionnelle à max(0.2, inputRatio))
+    let demandFactor = 1;
+    if (def.powerDemandMW > 0 && def.inputs && (def.outputs || def.sciencePerTick)) {
+      const inputMult =
+        def.id === 'alloy_foundry' || def.id === 'micro_fab' || def.id === 'deuterium_refinery'
+          ? mods.t2InputMult
+          : 1;
+      let inputRatio = 1;
+      for (const [res, amt] of Object.entries(def.inputs)) {
+        if (!amt) continue;
+        const need = amt * lvlOut * inputMult;
+        const avail = state.resources[res as keyof GameState['resources']];
+        if (avail < need) {
+          inputRatio = Math.min(inputRatio, avail / Math.max(1e-6, need));
+        }
+      }
+      const floor = b.typeId === 'telemetry_lab' ? 0.25 : 0.2;
+      demandFactor = Math.max(floor, inputRatio);
+    }
+    demandMW[tid] = def.powerDemandMW * lvlPow * mods.powerDemandMult * demandFactor;
 
     // Capacité batterie
     if (def.storageMWh && def.storageMWh > 0) {

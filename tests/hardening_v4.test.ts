@@ -273,5 +273,15 @@ describe('Hardening v4.0 — Phase H1 (Physique électrique, reliques & thermody
     // Vérifier qu'on ne gagne pas 100% gratuitement : le coût drone est bien déduit de totalCreditsSpent
     expect(sim.state.stats.totalCreditsSpent).toBeGreaterThan(0);
     expect(sim.state.credits).toBeLessThan(credsBefore + 2);
+
+    // Raffinerie sans intrants tire seulement 20 % de sa demande nominale (Math.max(0.2, inputRatio))
+    sim.state.resources.fe = 0;
+    sim.state.buildings[n0] = {
+      uid: 'fnd_dry', typeId: 'alloy_foundry', tileId: n0, level: 1, integrity: 100,
+      enabled: true, buildProgress: 1, lastEfficiency: 0, localHeat: 10,
+    };
+    delete sim.state.buildings[n1];
+    const snapDry = solvePowerGrid(sim.state, sim.tiles, mods, { brownoutTimerSec: 0, blackoutRemainingSec: 0 }, 1, 0, 0, false);
+    expect(snapDry.totalDemandMW).toBeCloseTo(BUILDING_MAP['alloy_foundry'].powerDemandMW * 0.2, 2);
   });
 });
