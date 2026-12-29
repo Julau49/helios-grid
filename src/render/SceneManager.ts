@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildProceduralEnvMap } from './ProceduralEnvMap';
 import { getProceduralTextures } from './ProceduralTextures';
+import { disposeSharedStylizedResources } from './StylizedShader';
 
 export type RenderQuality = 'quality' | 'eco';
 export type BloomMode = 'hdr' | 'ldr' | 'direct';
@@ -45,6 +46,9 @@ export class SceneManager {
   private starMat: THREE.ShaderMaterial;
   private sunSurfaceMat: THREE.ShaderMaterial;
   private envMapTex: THREE.Texture | null = null;
+  private haloTex: THREE.CanvasTexture | null = null;
+  private haloMat: THREE.SpriteMaterial | null = null;
+  private haloSprite: THREE.Sprite | null = null;
   private contextLost = false;
   private timeSec = 0;
   private isIOS = isIOSDevice();
@@ -108,30 +112,31 @@ export class SceneManager {
     this.initPostProcessing();
     // Compensation OLED / sans HalfFloat bloom sur iOS Safari : exposition légère + halo additif solaire doux
     if (this.bloomMode === 'direct') {
-      this.renderer.toneMappingExposure = 1.06;
+      this.renderer.toneMappingExposure = 1.04;
       const haloCanvas = document.createElement('canvas');
       haloCanvas.width = 128;
       haloCanvas.height = 128;
       const hCtx = haloCanvas.getContext('2d');
       if (hCtx) {
         const g = hCtx.createRadialGradient(64, 64, 4, 64, 64, 64);
-        g.addColorStop(0, 'rgba(255, 224, 168, 0.55)');
-        g.addColorStop(0.35, 'rgba(255, 160, 74, 0.22)');
-        g.addColorStop(1, 'rgba(255, 110, 20, 0.0)');
+        g.addColorStop(0, 'rgba(255, 244, 214, 0.56)');
+        g.addColorStop(0.32, 'rgba(255, 204, 152, 0.24)');
+        g.addColorStop(0.7, 'rgba(255, 172, 132, 0.06)');
+        g.addColorStop(1, 'rgba(255, 160, 128, 0.0)');
         hCtx.fillStyle = g;
         hCtx.fillRect(0, 0, 128, 128);
       }
-      const haloTex = new THREE.CanvasTexture(haloCanvas);
-      const haloMat = new THREE.SpriteMaterial({
-        map: haloTex,
+      this.haloTex = new THREE.CanvasTexture(haloCanvas);
+      this.haloMat = new THREE.SpriteMaterial({
+        map: this.haloTex,
         blending: THREE.AdditiveBlending,
         transparent: true,
         depthWrite: false,
-        opacity: 0.72,
+        opacity: 0.66,
       });
-      const haloSprite = new THREE.Sprite(haloMat);
-      haloSprite.scale.set(64, 64, 1);
-      this.sunGroup.add(haloSprite);
+      this.haloSprite = new THREE.Sprite(this.haloMat);
+      this.haloSprite.scale.set(60, 60, 1);
+      this.sunGroup.add(this.haloSprite);
     }
     this.resize();
     this.bindContextEvents();
@@ -272,10 +277,10 @@ export class SceneManager {
         void main() {
           vec2 p = vUv - vec2(0.5);
           float d = length(p) * 2.0;
-          float glow = exp(-d * 4.8) * 0.85 + exp(-d * 2.1) * 0.16;
-          float streak = exp(-abs(p.y) * 64.0) * exp(-abs(p.x) * 4.2) * 0.36;
-          vec3 col = vec3(1.2, 0.72, 0.30) * glow + vec3(0.95, 0.65, 0.40) * streak;
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.8)), clamp(glow + streak, 0.0, 0.90));
+          float glow = exp(-d * 4.4) * 0.76 + exp(-d * 2.0) * 0.14;
+          float streak = exp(-abs(p.y) * 58.0) * exp(-abs(p.x) * 4.4) * 0.24;
+          vec3 col = vec3(1.18, 0.90, 0.66) * glow + vec3(1.00, 0.78, 0.64) * streak;
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.35)), clamp(glow + streak, 0.0, 0.82));
         }
       `,
     });
@@ -498,6 +503,12 @@ export class SceneManager {
     });
 
     this.envMapTex?.dispose();
+    this.haloTex?.dispose();
+    this.haloTex = null;
+    this.haloMat?.dispose();
+    this.haloMat = null;
+    this.haloSprite = null;
+    disposeSharedStylizedResources();
     if (this.composer) {
       this.composer.renderTarget1?.dispose();
       this.composer.renderTarget2?.dispose();
