@@ -50,10 +50,10 @@
 | ART-04 | H4.3 | FIXED | `src/render/BiomePropsMesh.ts` | Décors miniatures arrondis (cristaux azur, collines lavande, neige nacrée, bassins corail fumants, bosquets émeraude, dunes dorées) + 14 planeurs/oiseaux blancs | `tests/shader_safety.test.ts` + build 4,85 s |
 | ART-05 | H4.4a/b | FIXED | `src/render/BuildingFactory.ts`, `buildings/*Models.ts` | Maquettes céramique crème / sarcelle / corail terracotta / sauge / laiton, ombres indigo, panaches doux, accents Diorama sur 22 modèles | Tests 10/10 (`56/56` PASS), build 5,07 s |
 | ART-06 | H4.5 | FIXED | `src/render/CameraRig.ts` | Dézoom caméra large (`19.5` adaptatif portrait, `min 9.8`, `max 38.0`, `title 18.5`, `tour 25.0`, `focusTile 15.2`) | `tests/shader_safety.test.ts` + build 4,92 s |
-| BUG-39 | H2.6b | TODO | - | Contrats infinis : cooldowns 4 slots (`180–360` ticks), quota glissant `2`/faction/`360` ticks, purge expirés | - |
-| BUG-40 | H2.6b | TODO | - | Prêts online débit réel `actual` + `acceptContract` refuse offre expirée | - |
-| BUG-41 | H2.6b | TODO | - | `contractUidSeq` persisté, `minSurplusMW` si `power` absent, libellé FR, `eraCap = Math.min(5, era)` | - |
+| BUG-39 | H2.6b | FIXED | `src/engine/contract_engine.ts` | Cooldowns 4 slots (`180–360` ticks), quota glissant `2`/faction/`360` ticks, purge expirés, anti-doublon | Tests H2.6b + `tests/hardening_v5.test.ts` (H6-delta) |
+| BUG-40 | H2.6b | FIXED | `src/engine/contract_engine.ts` | Prêts online débit réel `actual` + `acceptContract` refuse offre expirée | Tests H2.6b + `tests/hardening_v5.test.ts` (H6-delta) |
+| BUG-41 | H2.6b | FIXED | `src/engine/contract_engine.ts` | `contractUidSeq` persisté, `minSurplusMW` refusé sans `power`, libellé FR, `eraCap = Math.min(5, era)` | Tests H2.6b + `tests/hardening_v5.test.ts` (H6-delta) |
 | BUG-42 | H5.1-bis | TODO | - | `ModalShell` portal `z-[100]` 4 safe areas + toutes modales fermables + `Dilemma`/`Ending` `z-[110]` | - |
 | BUG-43 | H2.6a | FIXED | `src/data/factions_contracts.json`, `types.ts`, `save_manager.ts` | `loan_micro` `950 ₡`, 2e template T1 `vespera`, palette factions Diorama (`#F4BE6B`/`#6CE0FF`/`#E47B5B`), migration champs contrats | Tests 10/10 (`56/56` PASS), build 4,54 s |
-| BAL-05 | H2.6a/b | TODO | - | Récompenses T1–T5 recalibrées + caps réputation Ère (`30/50/75/100`) + T1 ×0.5 en Ère 2+ | - |
-| BAL-06 | H2.6b | TODO | - | Taxe de lancement `getLaunchCost` sur contrats + streak T1 plafonné à `+20 %` | - |
+| BAL-05 | H2.6a/b | FIXED | `src/data/factions_contracts.json`, `contract_engine.ts` | Récompenses T1–T5 recalibrées, caps réputation Ère (`30/50/75/100` + Aegis `70`), T1 ×0.5 en Ère 2+ | Tests H2.6b + `tests/hardening_v5.test.ts` (H6-delta) |
+| BAL-06 | H2.6b | FIXED | `src/engine/contract_engine.ts`, `simulation.ts` | Taxe de lancement `getLaunchCost` déduite (gratuit Ascenseur) + streak T1 plafonné à `+20 %` | Tests H2.6b + `tests/hardening_v5.test.ts` (H6-delta) |

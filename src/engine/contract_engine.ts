@@ -1,9 +1,13 @@
 import { ECONOMY_CONFIG, FACTIONS_CONFIG } from './data_registry';
+import { getLaunchCost } from './market_engine';
 import type { SeededRNG } from './prng';
-import type { TechModifiers } from './tech_engine';
+import { computeModifiers, type TechModifiers } from './tech_engine';
 import type { ActiveContract, FactionId, GameState, PowerGridSnapshot, ResourceId } from './types';
 
-let contractUidSeq = 1;
+export const CONTRACT_BOARD_SLOTS = 4;
+export const CONTRACT_FACTION_WINDOW_TICKS = 360;
+export const CONTRACT_FACTION_MAX_PER_WINDOW = 2;
+export const MAX_STREAK_BONUS_T1 = 0.2;
 
 function getUnlockedResources(state: GameState): Set<ResourceId> {
   const s = new Set<ResourceId>(['fe', 'si', 'h2o']);
@@ -25,19 +29,73 @@ export function isContractAchievable(state: GameState, reqs: Partial<Record<Reso
   return true;
 }
 
-function getMaxTierForFaction(faction: FactionId, state: GameState, mods: TechModifiers): number {
-  const eraCap = state.era === 1 ? 1 : Math.min(5, state.era + (state.unlockedTechs.length >= 6 ? 1 : 0));
+export function getMaxTierForFaction(faction: FactionId, state: GameState, mods: TechModifiers): number {
+  // BUG-41 : cap strictement aligné sur l'Ère (plus de +1 anticipé via 6 techs)
+  const eraCap = Math.min(5, state.era);
   if (faction === 'helios' && !mods.heliosTierUnlock) return Math.min(2, eraCap);
   if (faction === 'aegis' && !mods.aegisTierUnlock) return Math.min(2, eraCap);
   if (faction === 'vespera' && !mods.vesperaTierUnlock) return Math.min(2, eraCap);
   return eraCap;
 }
 
+export function getReputationCap(state: GameState, faction: FactionId): number {
+  const eraCap =
+    state.era === 1 ? 30 : state.era === 2 ? 50 : state.era === 3 ? 75 : 100;
+  if (faction === 'aegis' && state.doctrine === 'heavy_industry') {
+    return Math.min(eraCap, ECONOMY_CONFIG.doctrines.heavy_industry.modifiers.aegisRepCap);
+  }
+  return eraCap;
+}
+
+export function getFactionQuotaStatus(
+  state: GameState,
+  faction: FactionId
+): { used: number; max: number; remaining: number; nextResetTick: number | null } {
+  const cutoff = state.tick - CONTRACT_FACTION_WINDOW_TICKS;
+  const recent = (state.contractDeliveryLog ?? [])
+    .filter((entry) => entry.faction === faction && entry.tick > cutoff)
+    .sort((a, b) => a.tick - b.tick);
+  const used = recent.length;
+  const remaining = Math.max(0, CONTRACT_FACTION_MAX_PER_WINDOW - used);
+  const nextResetTick =
+    used >= CONTRACT_FACTION_MAX_PER_WINDOW
+      ? recent[0].tick + CONTRACT_FACTION_WINDOW_TICKS
+      : null;
+  return { used, max: CONTRACT_FACTION_MAX_PER_WINDOW, remaining, nextResetTick };
+}
+
+export function getActiveSlotCooldowns(state: GameState): number[] {
+  return (state.contractSlotCooldowns ?? []).filter((cd) => cd > state.tick).sort((a, b) => a - b);
+}
+
+function pushSlotCooldown(state: GameState, durationTicks: number): void {
+  const active = getActiveSlotCooldowns(state);
+  if (active.length < CONTRACT_BOARD_SLOTS) {
+    active.push(state.tick + Math.max(180, Math.min(360, durationTicks)));
+  }
+  state.contractSlotCooldowns = active;
+}
+
+export function getContractLaunchCost(
+  state: GameState,
+  ctr: ActiveContract,
+  mods: TechModifiers,
+  power?: PowerGridSnapshot
+): { credits: number; d2: number; waivedByElevator: boolean; totalVolume: number } {
+  let totalVolume = 0;
+  for (const [res, req] of Object.entries(ctr.requirements)) {
+    if (!req) continue;
+    totalVolume += Math.max(0, req - (ctr.delivered[res as ResourceId] ?? 0));
+  }
+  const launch = getLaunchCost(state, totalVolume, mods, power);
+  return { ...launch, totalVolume };
+}
+
 export function generateContractBoard(
   state: GameState,
   rng: SeededRNG,
   mods: TechModifiers,
-  count = 4,
+  count = CONTRACT_BOARD_SLOTS,
   excludeKeys?: Set<string>
 ): ActiveContract[] {
   const list: ActiveContract[] = [];
@@ -67,7 +125,10 @@ export function generateContractBoard(
         const altDef = FACTIONS_CONFIG.factions[altFid];
         const altMax = getMaxTierForFaction(altFid, state, mods);
         const altPool = altDef.templates.filter(
-          (t) => t.tier <= altMax && isContractAchievable(state, t.requirements) && !usedKeys.has(`${altFid}::${t.title}`)
+          (t) =>
+            t.tier <= altMax &&
+            isContractAchievable(state, t.requirements) &&
+            !usedKeys.has(`${altFid}::${t.title}`)
         );
         if (altPool.length > 0) {
           fid = altFid;
@@ -78,7 +139,7 @@ export function generateContractBoard(
           break;
         }
       }
-      if (!foundAlt) break; // aucun contrat inédit restant : ne jamais émettre de doublon
+      if (!foundAlt) break;
     }
 
     const chosen = rng.pick(uniquePool);
@@ -91,9 +152,13 @@ export function generateContractBoard(
           ? mods.aegisRewardMult
           : mods.vesperaRewardMult;
     const repBonus = 1 + (state.factionReputation[fid] / 100) * 0.25;
-    const streakCap = mods.highStreakBonus
-      ? FACTIONS_CONFIG.maxStreakBonusTech
-      : FACTIONS_CONFIG.maxStreakBonusBase;
+    // BAL-06 : streak T1 plafonné à +20 %, +32 %/+60 % réservé aux Tiers II–V
+    const streakCap =
+      chosen.tier === 1
+        ? MAX_STREAK_BONUS_T1
+        : mods.highStreakBonus
+          ? FACTIONS_CONFIG.maxStreakBonusTech
+          : FACTIONS_CONFIG.maxStreakBonusBase;
     const streakBonus = 1 + Math.min(streakCap, state.contractStreak * FACTIONS_CONFIG.streakBonusPerContract);
 
     const rewardCredits = Math.round(
@@ -103,8 +168,11 @@ export function generateContractBoard(
       chosen.rewardScience * (fid === 'aegis' ? mods.aegisRewardMult : 1) * mods.scienceMult
     );
 
+    // BUG-41 : séquence d'ID persistée dans GameState
+    state.contractUidSeq = (state.contractUidSeq ?? 0) + 1;
+
     list.push({
-      id: `ctr_${state.tick}_${contractUidSeq++}`,
+      id: `ctr_${state.tick}_${state.contractUidSeq}`,
       faction: fid,
       tier: chosen.tier,
       title: chosen.title,
@@ -127,7 +195,14 @@ export function acceptContract(state: GameState, contractId: string): boolean {
   if (state.activeContracts.length >= 3) return false;
   const idx = state.availableContracts.findIndex((c) => c.id === contractId);
   if (idx === -1) return false;
-  const [ctr] = state.availableContracts.splice(idx, 1);
+  const ctr = state.availableContracts[idx];
+  // BUG-40 : refuser explicitement toute offre expirée
+  if (state.tick >= ctr.expiresAtTick) {
+    state.availableContracts.splice(idx, 1);
+    pushSlotCooldown(state, ECONOMY_CONFIG.ticksPerCycle);
+    return false;
+  }
+  state.availableContracts.splice(idx, 1);
   ctr.acceptedAtTick = state.tick;
   ctr.expiresAtTick = state.tick + Math.max(480, ctr.expiresAtTick - state.tick + 180);
   state.activeContracts.push(ctr);
@@ -137,20 +212,44 @@ export function acceptContract(state: GameState, contractId: string): boolean {
 export function canDeliverContract(
   state: GameState,
   ctr: ActiveContract,
-  power?: PowerGridSnapshot
+  power?: PowerGridSnapshot,
+  mods?: TechModifiers
 ): { ok: boolean; reason?: string } {
   if (ctr.maxHeatConstraint !== undefined && state.globalHeat > ctr.maxHeatConstraint) {
     return { ok: false, reason: `Chaleur globale > ${ctr.maxHeatConstraint} %` };
   }
-  if (ctr.minSurplusMW !== undefined && power && power.netFlowMW < ctr.minSurplusMW) {
-    return { ok: false, reason: `Surplus < ${ctr.minSurplusMW} MW` };
+  // BUG-41 : refuser minSurplusMW si la télémétrie MW est absente
+  if (ctr.minSurplusMW !== undefined) {
+    if (!power) {
+      return { ok: false, reason: `Télémétrie MW requise (surplus ≥ ${ctr.minSurplusMW} MW)` };
+    }
+    if (power.netFlowMW < ctr.minSurplusMW) {
+      return { ok: false, reason: `Surplus < ${ctr.minSurplusMW} MW` };
+    }
   }
+  // BUG-39 : quota glissant max 2 livraisons / faction / 360 ticks
+  const quota = getFactionQuotaStatus(state, ctr.faction);
+  if (quota.remaining <= 0) {
+    return { ok: false, reason: `Quota ${FACTIONS_CONFIG.factions[ctr.faction].name} atteint (${quota.used}/${quota.max})` };
+  }
+  // BAL-06 : taxe de lancement orbitale sur le volume total expédié
+  const effMods = mods ?? computeModifiers(state);
+  const launch = getContractLaunchCost(state, ctr, effMods, power);
+  if (state.credits < launch.credits) {
+    return { ok: false, reason: `Taxe de lancement insuffisante (${launch.credits} ₡)` };
+  }
+
   for (const [res, req] of Object.entries(ctr.requirements)) {
     if (!req) continue;
-    const rem = req - (ctr.delivered[res as ResourceId] ?? 0);
-    if (rem > 0 && state.resources[res as ResourceId] < rem) {
-      return { ok: false, reason: `Stock insuffisant (${res.toUpperCase()})` };
+    const rid = res as ResourceId;
+    const rem = req - (ctr.delivered[rid] ?? 0);
+    const extraD2 = rid === 'd2' ? launch.d2 : 0;
+    if (rem + extraD2 > 0 && state.resources[rid] < rem + extraD2) {
+      return { ok: false, reason: `Stock insuffisant (${ECONOMY_CONFIG.resources[rid].name})` };
     }
+  }
+  if (!ctr.requirements.d2 && launch.d2 > 0 && state.resources.d2 < launch.d2) {
+    return { ok: false, reason: `Deutérium insuffisant pour le lancement (${launch.d2} D₂)` };
   }
   return { ok: true };
 }
@@ -158,13 +257,25 @@ export function canDeliverContract(
 export function deliverContract(
   state: GameState,
   contractId: string,
-  power?: PowerGridSnapshot
+  power?: PowerGridSnapshot,
+  mods?: TechModifiers
 ): boolean {
   const idx = state.activeContracts.findIndex((c) => c.id === contractId);
   if (idx === -1) return false;
   const ctr = state.activeContracts[idx];
-  const check = canDeliverContract(state, ctr, power);
+  const effMods = mods ?? computeModifiers(state);
+  const check = canDeliverContract(state, ctr, power, effMods);
   if (!check.ok) return false;
+
+  const launch = getContractLaunchCost(state, ctr, effMods, power);
+  // Déduire réellement la taxe de lancement orbitale (BAL-06)
+  if (launch.credits > 0) {
+    state.credits -= launch.credits;
+    state.stats.totalCreditsSpent += launch.credits;
+  }
+  if (launch.d2 > 0) {
+    state.resources.d2 = Math.max(0, state.resources.d2 - launch.d2);
+  }
 
   for (const [res, req] of Object.entries(ctr.requirements)) {
     if (!req) continue;
@@ -179,12 +290,19 @@ export function deliverContract(
   state.stats.totalCreditsEarned += ctr.rewardCredits;
   state.stats.contractsCompleted++;
   state.contractStreak++;
-  state.factionReputation[ctr.faction] = Math.min(
-    ctr.faction === 'aegis' && state.doctrine === 'heavy_industry'
-      ? ECONOMY_CONFIG.doctrines.heavy_industry.modifiers.aegisRepCap
-      : 100,
-    state.factionReputation[ctr.faction] + ctr.rewardReputation
-  );
+
+  // BAL-05 : rendement décroissant T1 (×0.5) en Ère 2+ et plafond de réputation par Ère
+  const repGain = ctr.tier === 1 && state.era >= 2 ? Math.max(1, Math.round(ctr.rewardReputation * 0.5)) : ctr.rewardReputation;
+  const repCap = getReputationCap(state, ctr.faction);
+  state.factionReputation[ctr.faction] = Math.min(repCap, state.factionReputation[ctr.faction] + repGain);
+
+  // Journal glissant des livraisons + cooldown slot (180 à 360 ticks selon Tier)
+  const cutoff = state.tick - CONTRACT_FACTION_WINDOW_TICKS;
+  const log = (state.contractDeliveryLog ?? []).filter((e) => e.tick > cutoff);
+  log.push({ faction: ctr.faction, tick: state.tick });
+  state.contractDeliveryLog = log;
+  pushSlotCooldown(state, Math.min(360, 180 + (ctr.tier - 1) * 45));
+
   state.activeContracts.splice(idx, 1);
   return true;
 }
@@ -195,7 +313,7 @@ export function stepContractsAndLoans(
   mods: TechModifiers,
   isNewCycle: boolean
 ): void {
-  // Expiration des contrats actifs
+  // Expiration des contrats actifs -> pénalité + cooldown slot
   for (let i = state.activeContracts.length - 1; i >= 0; i--) {
     const ctr = state.activeContracts[i];
     if (state.tick >= ctr.expiresAtTick) {
@@ -210,19 +328,40 @@ export function stepContractsAndLoans(
       state.contractStreak = 0;
       state.factionReputation[ctr.faction] = Math.max(0, state.factionReputation[ctr.faction] - 6);
       state.activeContracts.splice(i, 1);
+      pushSlotCooldown(state, 240);
     }
   }
 
-  // Renouvellement du tableau d'offres chaque cycle ou si faible
-  if (isNewCycle && state.availableContracts.length < 4) {
-    const fresh = generateContractBoard(state, rng, mods, 4 - state.availableContracts.length);
-    state.availableContracts.push(...fresh);
-  }
-  if (state.availableContracts.length === 0) {
-    state.availableContracts = generateContractBoard(state, rng, mods, 4);
+  // BUG-39 : purge des offres expirées -> mise en cooldown du slot
+  for (let i = state.availableContracts.length - 1; i >= 0; i--) {
+    if (state.tick >= state.availableContracts[i].expiresAtTick) {
+      state.availableContracts.splice(i, 1);
+      pushSlotCooldown(state, ECONOMY_CONFIG.ticksPerCycle);
+    }
   }
 
-  // Remboursement automatique des prêts chaque cycle
+  // Nettoyage des cooldowns écoulés et journal glissant
+  const activeCooldowns = getActiveSlotCooldowns(state);
+  state.contractSlotCooldowns = activeCooldowns;
+  if (state.contractDeliveryLog && state.contractDeliveryLog.length > 0) {
+    const cutoff = state.tick - CONTRACT_FACTION_WINDOW_TICKS;
+    state.contractDeliveryLog = state.contractDeliveryLog.filter((e) => e.tick > cutoff);
+  }
+
+  // Remplissage STRICT uniquement des slots libérés (disponibles + actifs + cooldowns ≤ 4)
+  const openSlots = Math.max(
+    0,
+    CONTRACT_BOARD_SLOTS -
+      state.availableContracts.length -
+      state.activeContracts.length -
+      activeCooldowns.length
+  );
+  if (openSlots > 0) {
+    const fresh = generateContractBoard(state, rng, mods, openSlots);
+    state.availableContracts.push(...fresh);
+  }
+
+  // BUG-40 : remboursement des prêts uniquement à hauteur du débit réel `actual`
   if (isNewCycle && state.loans.length > 0) {
     for (let i = state.loans.length - 1; i >= 0; i--) {
       const loan = state.loans[i];
@@ -230,7 +369,7 @@ export function stepContractsAndLoans(
       const actual = Math.min(state.credits, pay);
       state.credits -= actual;
       state.stats.totalCreditsSpent += actual;
-      loan.remainingCredits -= pay;
+      loan.remainingCredits -= actual;
       if (loan.remainingCredits <= 0.5) {
         state.loans.splice(i, 1);
       }

@@ -556,7 +556,7 @@ export class HeliosSimulation {
   }
 
   public deliverOffer(contractId: string): boolean {
-    return deliverContract(this.state, contractId, this.lastPower);
+    return deliverContract(this.state, contractId, this.lastPower, computeModifiers(this.state));
   }
 
   public requestLoan(offerId: string): boolean {
