@@ -99,6 +99,10 @@ interface GameStore {
   offlineReport: OfflineReport | null;
   toast: { message: string; kind: 'info' | 'success' | 'error'; id: number } | null;
   activeRadio: ActiveRadioMessage | null;
+  radioQueue: ActiveRadioMessage[];
+  missionDetailOpen: boolean;
+  targetHighlight: { primaryTileId: number | null; hintTileIds: number[] };
+  focusTechId: string | null;
   cinematicTitle: { eyebrow: string; title: string; id: number } | null;
   chainBuildMode: boolean;
   lastBuiltTypeId: string | null;
@@ -149,6 +153,12 @@ interface GameStore {
   showToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
   triggerRadio: (trigger: string, opts?: { tileId?: number; logText?: string }) => void;
   dismissRadio: (seq?: number) => void;
+  playNextQueuedRadio: () => void;
+  openMissionDetail: () => void;
+  closeMissionDetail: () => void;
+  setTargetHighlight: (primaryTileId: number | null, hintTileIds?: number[]) => void;
+  openTechFocused: (techId: string) => void;
+  clearFocusTechId: () => void;
   showCinematicTitle: (eyebrow: string, title: string) => void;
   toggleChainBuild: () => void;
   repairAll: () => void;
@@ -347,6 +357,10 @@ export const useGameStore = create<GameStore>()(
     offlineReport: init.offlineReport,
     toast: null,
     activeRadio: null,
+    radioQueue: [],
+    missionDetailOpen: false,
+    targetHighlight: { primaryTileId: null, hintTileIds: [] },
+    focusTechId: null,
     cinematicTitle: null,
     chainBuildMode: false,
     lastBuiltTypeId: null,
@@ -426,10 +440,23 @@ export const useGameStore = create<GameStore>()(
       set({ sfxVolume: clamped });
     },
     selectTile: (tileId) => {
-      const { sim, chainBuildMode, lastBuiltTypeId } = get();
+      const { sim, chainBuildMode, lastBuiltTypeId, activeRadio, radioQueue, onIrisAurora } = get();
+      if (tileId === null) {
+        soundEngine.playClick();
+        // Si une radio était en attente et aucune n'est affichée, la diffuser à la fermeture de la fiche
+        if (!activeRadio && radioQueue.length > 0) {
+          const [next, ...rest] = radioQueue;
+          if (next.speaker === 'iris') soundEngine.playIrisSignature();
+          else soundEngine.playRadioSquelch();
+          if (next.irisAurora) onIrisAurora?.();
+          set({ selectedTileId: null, activeRadio: next, radioQueue: rest, hud: buildSnapshot(sim, null) });
+        } else {
+          set({ selectedTileId: null, hud: buildSnapshot(sim, null) });
+        }
+        return;
+      }
       // Mode construction en chaîne : un tap sur une tuile libre pose directement le dernier bâtiment
       if (
-        tileId !== null &&
         chainBuildMode &&
         lastBuiltTypeId &&
         !sim.state.buildings[tileId] &&
@@ -437,17 +464,17 @@ export const useGameStore = create<GameStore>()(
         sim.canBuildOnTile(tileId, lastBuiltTypeId).ok
       ) {
         get().build(tileId, lastBuiltTypeId);
-        set({ selectedTileId: tileId, hud: buildSnapshot(sim, tileId) });
+        set({ selectedTileId: tileId, missionDetailOpen: false, hud: buildSnapshot(sim, tileId) });
         return;
       }
-      const anom = tileId !== null ? getAnomalyByTile(sim.state, tileId) : null;
+      const anom = getAnomalyByTile(sim.state, tileId);
       if (anom && (anom.status === 'discovered' || anom.status === 'awaiting_choice' || anom.status === 'scanning')) {
         soundEngine.playAnomalySonar();
-        set({ selectedTileId: tileId, activeAnomalyId: anom.id, hud: buildSnapshot(sim, tileId) });
+        set({ selectedTileId: tileId, missionDetailOpen: false, activeAnomalyId: anom.id, hud: buildSnapshot(sim, tileId) });
         return;
       }
       soundEngine.playClick();
-      set({ selectedTileId: tileId, hud: buildSnapshot(sim, tileId) });
+      set({ selectedTileId: tileId, missionDetailOpen: false, hud: buildSnapshot(sim, tileId) });
     },
     openModal: (m) => {
       soundEngine.playClick();
@@ -464,18 +491,28 @@ export const useGameStore = create<GameStore>()(
       }, 2800);
     },
     triggerRadio: (trigger, opts) => {
-      const { sim, onIrisAurora } = get();
+      const { sim, onIrisAurora, selectedTileId, activeRadio, radioQueue } = get();
       const msg = triggerRadioTransmission(sim.state, sim.tiles, trigger, opts);
-      if (msg) {
-        if (msg.speaker === 'iris') soundEngine.playIrisSignature();
-        else soundEngine.playRadioSquelch();
-        if (msg.irisAurora) onIrisAurora?.();
-        set({ activeRadio: msg });
+      if (!msg) return;
+      // Si la fiche tuile est ouverte OU une radio est déjà affichée, mettre en file d'attente (zéro empilement !)
+      if (selectedTileId !== null || activeRadio !== null) {
+        if (!radioQueue.some((q) => q.id === msg.id)) {
+          set({ radioQueue: [...radioQueue.slice(-4), msg] });
+        }
+        return;
       }
+      if (msg.speaker === 'iris') soundEngine.playIrisSignature();
+      else soundEngine.playRadioSquelch();
+      if (msg.irisAurora) onIrisAurora?.();
+      set({ activeRadio: msg });
     },
     pushSpeech: (speaker, text) => {
-      const { sim, onIrisAurora } = get();
+      const { sim, onIrisAurora, selectedTileId, activeRadio, radioQueue } = get();
       const msg = pushCustomRadio(sim.state, speaker, text, speaker === 'iris');
+      if (selectedTileId !== null || activeRadio !== null) {
+        set({ radioQueue: [...radioQueue.slice(-4), msg] });
+        return;
+      }
       if (speaker === 'iris') {
         soundEngine.playIrisSignature();
         onIrisAurora?.();
@@ -485,10 +522,44 @@ export const useGameStore = create<GameStore>()(
       set({ activeRadio: msg });
     },
     dismissRadio: (seq) => {
-      const cur = get().activeRadio;
-      if (!cur) return;
-      if (seq === undefined || cur.seq === seq) set({ activeRadio: null });
+      const { activeRadio, radioQueue, selectedTileId, onIrisAurora } = get();
+      if (!activeRadio) return;
+      if (seq !== undefined && activeRadio.seq !== seq) return;
+      if (selectedTileId === null && radioQueue.length > 0) {
+        const [next, ...rest] = radioQueue;
+        if (next.speaker === 'iris') soundEngine.playIrisSignature();
+        else soundEngine.playRadioSquelch();
+        if (next.irisAurora) onIrisAurora?.();
+        set({ activeRadio: next, radioQueue: rest });
+      } else {
+        set({ activeRadio: null });
+      }
     },
+    playNextQueuedRadio: () => {
+      const { radioQueue, onIrisAurora } = get();
+      if (radioQueue.length === 0) return;
+      const [next, ...rest] = radioQueue;
+      if (next.speaker === 'iris') soundEngine.playIrisSignature();
+      else soundEngine.playRadioSquelch();
+      if (next.irisAurora) onIrisAurora?.();
+      set({ activeRadio: next, radioQueue: rest, selectedTileId: null, missionDetailOpen: false });
+    },
+    openMissionDetail: () => {
+      soundEngine.playClick();
+      // Fermer automatiquement TileInspectorSheet pour ne jamais cumuler deux grands panneaux
+      set({ missionDetailOpen: true, selectedTileId: null });
+    },
+    closeMissionDetail: () => {
+      set({ missionDetailOpen: false });
+    },
+    setTargetHighlight: (primaryTileId, hintTileIds = []) => {
+      set({ targetHighlight: { primaryTileId, hintTileIds } });
+    },
+    openTechFocused: (techId) => {
+      soundEngine.playClick();
+      set({ activeModal: 'tech', focusTechId: techId, missionDetailOpen: false, selectedTileId: null });
+    },
+    clearFocusTechId: () => set({ focusTechId: null }),
     showCinematicTitle: (eyebrow, title) => {
       const id = cineSeq++;
       set({ cinematicTitle: { eyebrow, title, id } });
@@ -609,7 +680,12 @@ export const useGameStore = create<GameStore>()(
         haptic(10);
         soundEngine.playBuildLaser();
         onBuildTrigger?.(tileId);
-        set({ lastBuiltTypeId: typeId });
+        const curTarget = get().targetHighlight.primaryTileId;
+        if (curTarget === tileId) {
+          set({ lastBuiltTypeId: typeId, targetHighlight: { primaryTileId: null, hintTileIds: [] } });
+        } else {
+          set({ lastBuiltTypeId: typeId });
+        }
         showToast('Construction orbitale engagée', 'success');
         if (typeId === 'tokamak_fusion') get().triggerRadio('first_tokamak', { tileId });
         else if (typeId === 'cryo_tower') get().triggerRadio('first_cryo_tower', { tileId });

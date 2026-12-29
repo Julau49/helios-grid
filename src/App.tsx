@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BoltIcon, HeatIcon, WrenchIcon } from './ui/Icons';
 import { soundEngine } from './audio/SoundEngine';
 import { ECONOMY_CONFIG, BUILDING_MAP } from './engine/data_registry';
@@ -35,11 +35,10 @@ import { EndingCinematicModal } from './ui/EndingCinematicModal';
 import { EventBanner } from './ui/EventBanner';
 import { MarketModal } from './ui/MarketModal';
 import { OfflineReportModal } from './ui/OfflineReportModal';
-import { RadioComms } from './ui/RadioComms';
 import { SettingsSaveModal } from './ui/SettingsSaveModal';
 import { TechTreeModal } from './ui/TechTreeModal';
-import { TerminatorClock } from './ui/TerminatorClock';
 import { TileInspectorSheet } from './ui/TileInspectorSheet';
+import { TopContextSlot } from './ui/TopContextSlot';
 import { TopTelemetryBar } from './ui/TopTelemetryBar';
 import { TitleOverlay } from './ui/TitleOverlay';
 
@@ -128,6 +127,19 @@ export function App() {
   const freeOrbitMode = useGameStore((s) => s.freeOrbitMode);
   const activeTheme = useGameStore((s) => s.activeTheme);
   const toggleFreeOrbit = useGameStore((s) => s.toggleFreeOrbit);
+  const [isSidePanel, setIsSidePanel] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(min-width: 1024px), (orientation: landscape) and (min-width: 640px)').matches
+      : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px), (orientation: landscape) and (min-width: 640px)');
+    const onChange = () => setIsSidePanel(mq.matches);
+    onChange();
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -299,9 +311,20 @@ export function App() {
       (s) => s.quality,
       (q) => sceneMgr.setQuality(q)
     );
+    const updateViewOffset = () => {
+      const tid = useGameStore.getState().selectedTileId;
+      if (tid === null) {
+        cameraRig.setViewOffsetMode('none');
+        return;
+      }
+      const side = window.matchMedia('(min-width: 1024px), (orientation: landscape) and (min-width: 640px)').matches;
+      cameraRig.setViewOffsetMode(side ? 'right' : 'bottom');
+    };
+
     const unsubSelect = useGameStore.subscribe(
       (s) => s.selectedTileId,
       (tid) => {
+        updateViewOffset();
         if (tid === null) {
           planetMesh.setSelectedTile(null);
           return;
@@ -320,7 +343,17 @@ export function App() {
       }
     );
 
-    const onResize = () => sceneMgr.resize();
+    const unsubTarget = useGameStore.subscribe(
+      (s) => s.targetHighlight,
+      (th) => {
+        planetMesh.setTargetHighlights(th.primaryTileId, th.hintTileIds);
+      }
+    );
+
+    const onResize = () => {
+      sceneMgr.resize();
+      updateViewOffset();
+    };
     window.addEventListener('resize', onResize);
 
     // Auto-save toutes les 30s + passage arrière-plan iOS
@@ -587,6 +620,7 @@ export function App() {
       unsubOverlay();
       unsubQuality();
       unsubSelect();
+      unsubTarget();
       cameraRig.dispose();
       planetMesh.dispose();
       biomeProps.dispose();
@@ -638,24 +672,32 @@ export function App() {
         </button>
       )}
 
-      {/* Stack haut en flux Flexbox : zéro chevauchement entre TopBar, Horloge, Radio et EventBanner */}
+      {/* Stack haut : TopTelemetryBar (1 ligne) + Slot contextuel EXCLUSIF (Mission OU Radio) + alertes critiques */}
       {!titleVisible && !freeOrbitMode && (
-        <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right px-2 flex flex-col items-center gap-1.5 pointer-events-none">
+        <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right px-2 flex flex-col items-center gap-1 pointer-events-none">
           <TopTelemetryBar />
-          <div className="w-full max-w-3xl flex flex-wrap items-start justify-between gap-1.5 pointer-events-none">
-            <TerminatorClock />
-          </div>
-          <RadioComms />
+          <TopContextSlot />
           <EventBanner />
         </div>
       )}
 
-      {/* Stack bas en flux Flexbox : TileInspectorSheet est TOUJOURS au-dessus de BottomDock */}
-      {!titleVisible && !freeOrbitMode && (
+      {/* Portrait mobile : TileInspectorSheet au-dessus de BottomDock. Paysage/tablette/desktop : panneau latéral droit */}
+      {!titleVisible && !freeOrbitMode && !isSidePanel && (
         <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right px-2 pb-1 flex flex-col items-stretch gap-1.5 pointer-events-none">
           <TileInspectorSheet />
           <BottomDock />
         </div>
+      )}
+
+      {!titleVisible && !freeOrbitMode && isSidePanel && (
+        <>
+          <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom px-2 pb-2 flex justify-center pointer-events-none">
+            <BottomDock />
+          </div>
+          <div className="fixed right-3 top-16 safe-right z-30 pointer-events-none">
+            <TileInspectorSheet />
+          </div>
+        </>
       )}
 
       {!titleVisible && !freeOrbitMode && activeModal === 'tech' && <TechTreeModal />}

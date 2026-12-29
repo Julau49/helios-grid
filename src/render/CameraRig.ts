@@ -11,7 +11,7 @@ const _rayDir = new THREE.Vector3();
 const _ndc = new THREE.Vector2();
 
 export interface CameraRigCallbacks {
-  onTileTap: (tileId: number) => void;
+  onTileTap: (tileId: number | null) => void;
   onTileHover?: (tileId: number | null) => void;
   onFirstInteract?: () => void;
 }
@@ -51,6 +51,9 @@ export class CameraRig {
   private titleDriftActive = false;
   private freeOrbitActive = false;
   private shakeIntensity = 0;
+  private viewOffsetMode: 'none' | 'bottom' | 'right' = 'none';
+  private curOffsetX = 0;
+  private curOffsetY = 0;
 
   private pointers = new Map<number, { x: number; y: number }>();
   private pointerDownPos = { x: 0, y: 0, t: 0 };
@@ -139,6 +142,11 @@ export class CameraRig {
     }
   }
 
+  /** Décalage progressif amorti du cadre de vue pour garder la tuile sélectionnée hors des panneaux */
+  public setViewOffsetMode(mode: 'none' | 'bottom' | 'right'): void {
+    this.viewOffsetMode = mode;
+  }
+
   public update(dt: number): void {
     if (this.titleDriftActive) {
       this.theta += dt * 0.08;
@@ -171,6 +179,20 @@ export class CameraRig {
     }
 
     this.applyCameraTransform();
+
+    // Interpolation fluide du viewOffset sans aucune allocation
+    const w = this.dom.clientWidth || 1;
+    const h = this.dom.clientHeight || 1;
+    const targetX = this.viewOffsetMode === 'right' ? 135 : 0;
+    const targetY = this.viewOffsetMode === 'bottom' ? Math.round(h * 0.14) : 0;
+    const k = Math.min(1, dt * 8);
+    this.curOffsetX += (targetX - this.curOffsetX) * k;
+    this.curOffsetY += (targetY - this.curOffsetY) * k;
+    if (Math.abs(this.curOffsetX) > 0.5 || Math.abs(this.curOffsetY) > 0.5) {
+      this.camera.setViewOffset(w, h, this.curOffsetX, this.curOffsetY, w, h);
+    } else if (this.camera.view) {
+      this.camera.clearViewOffset();
+    }
 
     if (this.shakeIntensity > 0.001) {
       this.camera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
@@ -289,9 +311,7 @@ export class CameraRig {
       const elapsed = performance.now() - this.pointerDownPos.t;
       if (dist < 8 && elapsed < 280) {
         const tid = this.pickTile(e.clientX, e.clientY);
-        if (tid !== null) {
-          this.callbacks.onTileTap(tid);
-        }
+        this.callbacks.onTileTap(tid);
       }
     }
   };

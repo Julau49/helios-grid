@@ -57,6 +57,14 @@ export interface CampaignRewardDef {
   unlockRelicId?: string;
 }
 
+export interface MissionHintContext {
+  buildingTypeId?: string;
+  biomeIds?: BiomeId[];
+  techId?: string;
+  resourceId?: ResourceId;
+  uiTarget?: 'tile' | 'tech' | 'market' | 'contracts' | 'doctrine' | 'dyson' | 'anomaly';
+}
+
 export interface CampaignMissionDef {
   id: string;
   act: 1 | 2 | 3 | 4 | 5;
@@ -67,6 +75,10 @@ export interface CampaignMissionDef {
   speaker: NarrativeSpeakerId;
   briefing: string;
   completionText: string;
+  actionLabel?: string;
+  howToSteps?: string[];
+  whyItMatters?: string;
+  hintContext?: MissionHintContext;
   objectives: MissionObjectiveDef[];
   targetRegionIndex?: number;
   targetAnomalyId?: string;

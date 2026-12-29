@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ALL_RESOURCES, ECONOMY_CONFIG } from '../engine/data_registry';
 import { getPlanetIdentity } from '../engine/toponymy';
 import { useGameStore } from '../store/useGameStore';
+import { ColonyLogModal } from './ColonyLogModal';
 import {
   BoltIcon,
   ChevronDownIcon,
@@ -20,8 +21,8 @@ import {
   SoundOnIcon,
   SpeedIcon,
 } from './Icons';
-import { ColonyLogModal } from './ColonyLogModal';
 import { QuickHelpModal } from './QuickHelpModal';
+import { TerminatorClock } from './TerminatorClock';
 
 function fmt(n: number): string {
   if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
@@ -30,8 +31,7 @@ function fmt(n: number): string {
   return `${Math.round(n)}`;
 }
 
-/** Interpolation fluide des compteurs (300 ms) sans impacter la boucle WebGL 60 FPS */
-function useRollingNumber(target: number, durationMs = 300): number {
+function useRollingNumber(target: number, durationMs = 280): number {
   const [display, setDisplay] = useState(target);
   const curRef = useRef(target);
 
@@ -60,6 +60,11 @@ function useRollingNumber(target: number, durationMs = 300): number {
   return display;
 }
 
+/**
+ * Barre de télémétrie compacte 1 ligne (~42-44 px hors safe-area) :
+ * 4 KPIs strictement isolés en grid-cols-4 + contrôles essentiels (Pause, Vitesse, Mute, Œil).
+ * Un tap déplie les 8 ressources, la courbe MW, l'horloge du terminateur et les raccourcis secondaires.
+ */
 export function TopTelemetryBar() {
   const hud = useGameStore((s) => s.hud);
   const sim = useGameStore((s) => s.sim);
@@ -75,8 +80,8 @@ export function TopTelemetryBar() {
   const [logOpen, setLogOpen] = useState(false);
 
   const rollMW = useRollingNumber(hud.netFlowMW, 260);
-  const rollCredits = useRollingNumber(hud.credits, 300);
-  const rollScience = useRollingNumber(hud.science, 300);
+  const rollCredits = useRollingNumber(hud.credits, 280);
+  const rollScience = useRollingNumber(hud.science, 280);
 
   const planetId = getPlanetIdentity(sim.state.seed);
   const batteryPct = hud.maxStorageMWh > 0 ? Math.min(100, Math.round((hud.storedMWh / hud.maxStorageMWh) * 100)) : 0;
@@ -89,42 +94,39 @@ export function TopTelemetryBar() {
   return (
     <>
       <div className="w-full max-w-3xl mx-auto pointer-events-auto">
-        <div className="hud-bar-crisp px-2.5 py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 text-[11px] sm:text-xs font-telemetry">
-          {/* Ligne 1 (mobile) : 4 colonnes strictes pour zéro chevauchement même en 320px */}
+        <div className="hud-bar-crisp px-2 py-1 min-h-[42px] flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs font-telemetry">
+          {/* 4 KPIs strictement isolés en 4 colonnes */}
           <button
             type="button"
             onClick={() => setExpanded((e) => !e)}
-            className="grid grid-cols-4 sm:flex sm:items-center gap-1.5 sm:gap-4 w-full sm:w-auto sm:flex-1 text-left"
-            aria-label="Afficher la télémétrie détaillée"
+            className="grid grid-cols-4 sm:flex sm:items-center gap-1 sm:gap-3.5 flex-1 min-w-0 text-left"
+            aria-label="Afficher le détail des ressources"
           >
-            <div className="flex items-center gap-1 min-w-0 overflow-hidden">
-              <BoltIcon className={`w-3.5 h-3.5 shrink-0 ${mwColor}`} />
+            <div className="flex items-center gap-0.5 sm:gap-1 min-w-0 overflow-hidden">
+              <BoltIcon className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${mwColor}`} />
               <div className="leading-none min-w-0 flex-1 sm:flex-none">
                 <div className={`font-semibold tracking-tight whitespace-nowrap ${mwColor}`}>
                   {rollMW >= 0 ? `+${Math.round(rollMW)}` : Math.round(rollMW)}
-                  <span className="text-[9px] text-[#8C96A4] ml-0.5">MW</span>
+                  <span className="hidden sm:inline text-[9px] text-[#8C96A4] ml-0.5">MW</span>
                 </div>
-                <div className="w-full max-w-[46px] sm:w-11 h-1.5 seg-track mt-0.5">
-                  <div
-                    className="h-full bg-[#2CE6FF] transition-all duration-300"
-                    style={{ width: `${batteryPct}%` }}
-                  />
+                <div className="w-full max-w-[32px] sm:w-11 h-1 seg-track mt-0.5">
+                  <div className="h-full bg-[#2CE6FF] transition-all duration-300" style={{ width: `${batteryPct}%` }} />
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-center sm:justify-start gap-1 font-semibold text-[#F2A65A] min-w-0 overflow-hidden whitespace-nowrap">
-              <CreditIcon className="w-3.5 h-3.5 shrink-0" />
+            <div className="flex items-center justify-center sm:justify-start gap-0.5 sm:gap-1 font-semibold text-[#F2A65A] min-w-0 overflow-hidden whitespace-nowrap">
+              <CreditIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
               <span>{fmt(rollCredits)}</span>
             </div>
 
-            <div className="flex items-center justify-center sm:justify-start gap-1 font-semibold text-[#EAE4D3] min-w-0 overflow-hidden whitespace-nowrap">
-              <ScienceIcon className="w-3.5 h-3.5 shrink-0 text-[#EAE4D3]/80" />
+            <div className="flex items-center justify-center sm:justify-start gap-0.5 sm:gap-1 font-semibold text-[#EAE4D3] min-w-0 overflow-hidden whitespace-nowrap">
+              <ScienceIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-[#EAE4D3]/80" />
               <span>{fmt(rollScience)}</span>
             </div>
 
-            <div className={`flex items-center justify-end sm:justify-start gap-1 font-semibold min-w-0 overflow-hidden whitespace-nowrap ${heatColor}`}>
-              <HeatIcon className="w-3.5 h-3.5 shrink-0" />
+            <div className={`flex items-center justify-end sm:justify-start gap-0.5 sm:gap-1 font-semibold min-w-0 overflow-hidden whitespace-nowrap ${heatColor}`}>
+              <HeatIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
               <span>{Math.round(hud.globalHeat)}%</span>
             </div>
 
@@ -133,108 +135,59 @@ export function TopTelemetryBar() {
             </span>
           </button>
 
-          {/* Ligne 2 (mobile) / droite (desktop) : statut secteur + 6 commandes confortables */}
-          <div className="flex items-center justify-between sm:justify-end gap-1 pt-1 sm:pt-0 border-t sm:border-t-0 sm:border-l border-[#EAE4D3]/10 sm:pl-2 shrink-0">
+          {/* Contrôles essentiels sur 1 ligne compacte */}
+          <div className="flex items-center gap-0.5 pl-1.5 border-l border-[#EAE4D3]/10 shrink-0">
             <button
               type="button"
-              onClick={() => setExpanded((e) => !e)}
-              className="sm:hidden flex items-center gap-1.5 text-[9.5px] uppercase tracking-wider text-[#8C96A4] min-w-0"
-              aria-label="Déplier les stocks"
+              onClick={() => setSpeed(speed === 0 ? 1 : 0)}
+              className={`w-6.5 h-7 aero-btn flex items-center justify-center transition ${
+                speed === 0 ? 'bg-[#F2A65A]/22 text-[#F2A65A]' : 'text-[#EAE4D3]/80 hover:bg-white/5'
+              }`}
+              aria-label="Pause"
             >
-              <span className="led-dot led-amber" />
-              <span className="text-[#F2A65A] font-semibold">E{hud.era}</span>
-              <span>C{String(hud.cycle).padStart(2, '0')}</span>
-              <span>{expanded ? <ChevronUpIcon className="w-3 h-3" /> : <ChevronDownIcon className="w-3 h-3" />}</span>
+              {speed === 0 ? <PlayIcon className="w-3.5 h-3.5" /> : <PauseIcon className="w-3.5 h-3.5" />}
             </button>
-
-            <div className="flex items-center gap-0 sm:gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setSpeed(speed === 0 ? 1 : 0)}
-                className={`w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center transition ${
-                  speed === 0 ? 'bg-[#F2A65A]/22 text-[#F2A65A]' : 'text-[#EAE4D3]/80 hover:bg-white/5'
-                }`}
-                aria-label="Pause"
-              >
-                {speed === 0 ? <PlayIcon className="w-3.5 h-3.5" /> : <PauseIcon className="w-3.5 h-3.5" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}
-                className={`h-6 sm:h-7 px-1 sm:px-1.5 aero-btn flex items-center gap-0.5 text-[10px] font-bold transition ${
-                  speed > 1
-                    ? 'bg-[#F2A65A]/22 text-[#F2A65A] border border-[#F2A65A]/45'
-                    : 'text-[#EAE4D3]/80 hover:bg-white/5'
-                }`}
-                aria-label="Vitesse simulation"
-              >
-                <SpeedIcon className="w-2.5 h-2.5" />
-                x{speed === 0 ? 1 : speed}
-              </button>
-              <button
-                type="button"
-                onClick={toggleMute}
-                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
-                aria-label="Audio"
-              >
-                {muted ? <SoundOffIcon className="w-3.5 h-3.5 text-[#FF3B30]" /> : <SoundOnIcon className="w-3.5 h-3.5" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => openJournal('missions')}
-                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#F2A65A] hover:bg-white/5"
-                aria-label="Journal de campagne"
-              >
-                <JournalIcon className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={toggleFreeOrbit}
-                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
-                aria-label="Mode orbite libre"
-                title="Masquer l'interface pour admirer la planète"
-              >
-                <EyeIcon className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setLogOpen(true)}
-                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
-                aria-label="Carnet de colonie"
-              >
-                <LogIcon className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setHelpOpen(true)}
-                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#F2A65A]/90 hover:bg-white/5"
-                aria-label="Guide rapide"
-              >
-                <HelpIcon className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => openModal('settings')}
-                className="w-6 sm:w-7 h-6 sm:h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
-                aria-label="Paramètres"
-              >
-                <SettingsIcon className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}
+              className={`h-7 px-1 aero-btn flex items-center gap-0.5 text-[9.5px] font-bold transition ${
+                speed > 1
+                  ? 'bg-[#F2A65A]/22 text-[#F2A65A] border border-[#F2A65A]/45'
+                  : 'text-[#EAE4D3]/80 hover:bg-white/5'
+              }`}
+              aria-label="Vitesse simulation"
+            >
+              <SpeedIcon className="w-2.5 h-2.5" />
+              x{speed === 0 ? 1 : speed}
+            </button>
+            <button
+              type="button"
+              onClick={toggleMute}
+              className="w-6.5 h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
+              aria-label="Audio"
+            >
+              {muted ? <SoundOffIcon className="w-3.5 h-3.5 text-[#FF3B30]" /> : <SoundOnIcon className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={toggleFreeOrbit}
+              className="w-6.5 h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
+              aria-label="Mode orbite libre"
+            >
+              <EyeIcon className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
 
-        {/* Panneau télémétrie dépliable */}
+        {/* Panneau télémétrie dépliable (ressources + courbe MW + accès Journal/Carnet/Guide/Paramètres) */}
         {expanded && (
           <div className="hud-bar-crisp mt-1.5 p-3 space-y-2.5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] font-telemetry uppercase tracking-widest text-[#8C96A4]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-telemetry uppercase tracking-wider text-[#8C96A4]">
               <span className="flex items-center gap-1.5 text-[#F2A65A]">
                 <span className="led-dot led-amber" />
                 {planetId.fullDesignation} · E{hud.era} · C{String(hud.cycle).padStart(2, '0')}
               </span>
-              <span className="text-[#EAE4D3]/80">
-                P {Math.round(hud.powerProdMW)} · D {Math.round(hud.powerDemandMW)} · ΔL {hud.powerLossMW.toFixed(1)} MW
-              </span>
+              <TerminatorClock />
             </div>
 
             <div className="grid grid-cols-4 gap-1.5">
@@ -258,16 +211,15 @@ export function TopTelemetryBar() {
               })}
             </div>
 
-            {/* Oscillographe flux MW net */}
             <div className="bg-[#090C10] border border-[#EAE4D3]/14 p-2">
               <div className="flex flex-wrap justify-between gap-x-2 text-[10px] font-telemetry text-[#8C96A4] mb-1 uppercase tracking-wider">
-                <span>Flux Réseau (MW Net)</span>
+                <span>Prod {Math.round(hud.powerProdMW)} / Dem {Math.round(hud.powerDemandMW)} MW</span>
                 <span className="text-[#2CE6FF]">
                   ACC {Math.round(hud.storedMWh)}/{Math.round(hud.maxStorageMWh)} MWh
                 </span>
               </div>
-              <svg viewBox="0 0 280 34" className="w-full h-8 overflow-visible">
-                <line x1="0" y1="17" x2="280" y2="17" stroke="rgba(234,228,211,0.2)" strokeDasharray="3 4" />
+              <svg viewBox="0 0 280 30" className="w-full h-7 overflow-visible">
+                <line x1="0" y1="15" x2="280" y2="15" stroke="rgba(234,228,211,0.2)" strokeDasharray="3 4" />
                 {hud.mwHistory.length > 1 && (
                   <polyline
                     fill="none"
@@ -276,13 +228,45 @@ export function TopTelemetryBar() {
                     points={hud.mwHistory
                       .map((v, i) => {
                         const x = (i / (hud.mwHistory.length - 1)) * 280;
-                        const y = 17 - (v / mwMax) * 14;
+                        const y = 15 - (v / mwMax) * 12;
                         return `${x.toFixed(1)},${y.toFixed(1)}`;
                       })
                       .join(' ')}
                   />
                 )}
               </svg>
+            </div>
+
+            {/* Raccourcis secondaires */}
+            <div className="grid grid-cols-4 gap-1.5 text-[10px] font-telemetry uppercase">
+              <button
+                type="button"
+                onClick={() => { setExpanded(false); openJournal('missions'); }}
+                className="aero-btn py-1.5 bg-[#F2A65A]/15 border border-[#F2A65A]/45 text-[#F2A65A] flex items-center justify-center gap-1"
+              >
+                <JournalIcon className="w-3.5 h-3.5" /> Journal
+              </button>
+              <button
+                type="button"
+                onClick={() => { setExpanded(false); setLogOpen(true); }}
+                className="aero-btn py-1.5 bg-[#10161E] border border-[#EAE4D3]/18 text-[#EAE4D3] flex items-center justify-center gap-1"
+              >
+                <LogIcon className="w-3.5 h-3.5" /> Carnet
+              </button>
+              <button
+                type="button"
+                onClick={() => { setExpanded(false); setHelpOpen(true); }}
+                className="aero-btn py-1.5 bg-[#10161E] border border-[#EAE4D3]/18 text-[#EAE4D3] flex items-center justify-center gap-1"
+              >
+                <HelpIcon className="w-3.5 h-3.5" /> Guide
+              </button>
+              <button
+                type="button"
+                onClick={() => { setExpanded(false); openModal('settings'); }}
+                className="aero-btn py-1.5 bg-[#10161E] border border-[#EAE4D3]/18 text-[#EAE4D3] flex items-center justify-center gap-1"
+              >
+                <SettingsIcon className="w-3.5 h-3.5" /> Config
+              </button>
             </div>
           </div>
         )}

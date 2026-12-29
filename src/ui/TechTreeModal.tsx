@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TECH_MAP, TECH_TREE } from '../engine/data_registry';
 import { canUnlockTech } from '../engine/tech_engine';
 import type { TechNodeDef } from '../engine/types';
@@ -31,6 +31,8 @@ export function TechTreeModal() {
   const sim = useGameStore((s) => s.sim);
   const openModal = useGameStore((s) => s.openModal);
   const unlockTech = useGameStore((s) => s.unlockTech);
+  const focusTechId = useGameStore((s) => s.focusTechId);
+  const clearFocusTechId = useGameStore((s) => s.clearFocusTechId);
 
   const [selectedId, setSelectedId] = useState<string>('helio_trackers');
   const [branchTab, setBranchTab] = useState<TechNodeDef['branch']>('energy');
@@ -150,6 +152,22 @@ export function TechTreeModal() {
   };
 
   const isLockedDoctrineNode = selected?.branch === 'doctrine' && hud.doctrine === 'none';
+
+  // Centrer automatiquement la carte sur le nœud requis quand on arrive depuis "VOIR LA TECH"
+  useEffect(() => {
+    if (!focusTechId) return;
+    const target = TECH_MAP[focusTechId];
+    if (target) {
+      setSelectedId(target.id);
+      setBranchTab(target.branch);
+      const { cx, cy } = nodePos(target);
+      const vw = viewportRef.current?.clientWidth ?? 380;
+      const vh = viewportRef.current?.clientHeight ?? 480;
+      setPan(clampPan(vw * 0.5 - cx * zoom, vh * 0.5 - cy * zoom, zoom));
+    }
+    clearFocusTechId();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusTechId]);
 
   return (
     <div className="fixed inset-0 z-40 bg-[#090C10] flex flex-col safe-top safe-bottom">

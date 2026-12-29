@@ -33,6 +33,8 @@ export class PlanetMesh {
   private planetRadius: number;
   private selectedTileId: number | null = null;
   private hoveredTileId: number | null = null;
+  private targetTileId: number | null = null;
+  private targetHintIds = new Set<number>();
   private rangeTileIds = new Set<number>();
 
   constructor(tiles: TileData[], planetRadius: number) {
@@ -254,13 +256,20 @@ export class PlanetMesh {
           float gridLine = smoothstep(0.86, 0.985, vEdgeFactor);
           color = mix(color, vec3(0.02, 0.035, 0.06), gridLine * 0.56);
 
-          // Surbrillance sélection / portée / hover
+          // Surbrillance sélection / ciblage mission / portée / hover
           if (selectState > 0.85) {
             float pulse = 0.78 + 0.22 * sin(uTime * 5.0);
             color += vec3(0.0, 1.15, 1.35) * (0.14 + gridLine * 0.82) * pulse;
+          } else if (selectState > 0.74) {
+            // Tuile cible recommandée par CIBLER (halo ambre/or pulsant)
+            float pulse = 0.65 + 0.35 * sin(uTime * 4.5);
+            color += vec3(1.18, 0.78, 0.20) * (0.20 + gridLine * 0.90) * pulse;
           } else if (selectState > 0.62) {
             // Tuiles dans le rayon d'action (Tour Cryo / Défense / Bouclier / Drones)
             color += vec3(0.0, 0.92, 0.64) * (0.10 + gridLine * 0.42);
+          } else if (selectState > 0.48) {
+            // Autres tuiles compatibles voisines (teinte d'indice douce ambre)
+            color += vec3(0.95, 0.65, 0.22) * (0.09 + gridLine * 0.36);
           } else if (selectState > 0.35) {
             color += vec3(0.0, 0.72, 0.92) * (0.06 + gridLine * 0.35);
           }
@@ -404,6 +413,14 @@ export class PlanetMesh {
     this.hoveredTileId = tileId;
   }
 
+  public setTargetHighlights(primaryId: number | null, hintIds: number[] = []): void {
+    this.targetTileId = primaryId;
+    this.targetHintIds.clear();
+    for (const id of hintIds) {
+      if (id !== primaryId) this.targetHintIds.add(id);
+    }
+  }
+
   public updateTelemetryTexture(
     tileHeat: number[],
     power: PowerGridSnapshot,
@@ -416,8 +433,10 @@ export class PlanetMesh {
       this.dataArray[o + 1] = Math.min(255, Math.max(0, Math.round((power.tilePowerRatio[i] ?? 0) * 255)));
       let sel = 0;
       if (this.selectedTileId === i) sel = 255;
-      else if (this.rangeTileIds.has(i)) sel = 185;
-      else if (this.hoveredTileId === i) sel = 128;
+      else if (this.targetTileId === i) sel = 205;
+      else if (this.rangeTileIds.has(i)) sel = 172;
+      else if (this.targetHintIds.has(i)) sel = 138;
+      else if (this.hoveredTileId === i) sel = 108;
       this.dataArray[o + 2] = sel;
       this.dataArray[o + 3] = buildings[i]?.enabled ? 255 : 0;
     }

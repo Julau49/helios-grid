@@ -30,3 +30,4 @@
 - Passe 4 VALIDÉE : signatures audio narratives dans `SoundEngine.ts` (I.R.I.S., sonar anomalie, carillon mission, grondement éclipse, 3 thèmes de fin). Tests 27/27 PASS.
 - Passe 5 VALIDÉE : `MissionTrackerHUD`, `TerminatorClock`, `CampaignJournalModal` (5 onglets), `AnomalyExpeditionModal`, `EndingCinematicModal`, `RadioComms` 4e voix I.R.I.S., mode Orbite Libre, 4 thèmes HUD CSS. Tests 27/27 PASS.
 - Passe 6 VALIDÉE : validation croisée complète des 44 missions / 12 anomalies / 10 reliques / 22 bâtiments / 54 techs, `EquatorialRingVFX` + `EclipseVFX` ajoutés aux garde-fous GLSL `highp`, `README.md` mis à jour sans spoiler.
+- UX v3.1 Passe 1 VALIDÉE : `TopTelemetryBar` 1 ligne (~42px), `TopContextSlot` exclusif (auto-rétraction micro-pilule + file d'attente radio), `TileInspectorSheet` portrait 34vh/52vh + panneau latéral paysage, `CameraRig.setViewOffsetMode` amorti, halos de ciblage `PlanetMesh`. Tests 27/27 PASS.
