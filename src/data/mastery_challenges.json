@@ -1,0 +1,146 @@
+[
+  {
+    "id": "mc_equator",
+    "code": "DF-01",
+    "title": "Anneau Équatorial",
+    "description": "Ceinturer l'équateur sur 360° par une boucle électrique continue.",
+    "objective": { "kind": "equatorial_loop", "target": 1, "label": "Boucle équatoriale continue" },
+    "rewards": { "credits": 1800, "science": 120, "unlockRelicId": "rel_meridian_seal" }
+  },
+  {
+    "id": "mc_low_loss",
+    "code": "DF-02",
+    "title": "Chirurgie de Grille",
+    "description": "Maintenir moins de 1 % de pertes en ligne avec au moins 400 MW produits.",
+    "objective": { "kind": "loss_pct_below", "target": 1, "label": "Pertes < 1 % à ≥ 400 MW" },
+    "rewards": { "credits": 2400, "science": 180 }
+  },
+  {
+    "id": "mc_clean_sky",
+    "code": "DF-03",
+    "title": "Ciel Propre",
+    "description": "Intercepter 10 météorites en vol avant impact.",
+    "objective": { "kind": "meteors_intercepted", "target": 10, "label": "10 interceptions laser" },
+    "rewards": { "credits": 1500, "science": 140 }
+  },
+  {
+    "id": "mc_cold_reactor",
+    "code": "DF-04",
+    "title": "Réacteur Froid",
+    "description": "Faire fonctionner un Tokamak tout en gardant la chaleur globale sous 35 %.",
+    "objective": { "kind": "tokamak_cold", "target": 35, "label": "Tokamak actif < 35 % chaleur" },
+    "rewards": { "credits": 2200, "science": 200, "unlockThemeId": "aegis" }
+  },
+  {
+    "id": "mc_iron_hand",
+    "code": "DF-05",
+    "title": "Main de Fer",
+    "description": "Enchaîner 8 contrats orbitaux sans rupture de série.",
+    "objective": { "kind": "contract_streak", "target": 8, "label": "Série de 8 contrats" },
+    "rewards": { "credits": 3200, "science": 150 }
+  },
+  {
+    "id": "mc_market_wolf",
+    "code": "DF-06",
+    "title": "Loup de Marché",
+    "description": "Vendre 3 chargements au-dessus de 1,45× le cours d'équilibre.",
+    "objective": { "kind": "high_market_sales", "target": 3, "label": "3 ventes ≥ 1,45× équilibre" },
+    "rewards": { "credits": 2600, "science": 90, "unlockRelicId": "rel_vespera_cipher", "unlockThemeId": "vespera" }
+  },
+  {
+    "id": "mc_grid_12",
+    "code": "DF-07",
+    "title": "Maillage Dense",
+    "description": "Déployer 12 structures actives sur la surface.",
+    "objective": { "kind": "buildings_total", "target": 12, "label": "12 bâtiments déployés" },
+    "rewards": { "credits": 600, "science": 40 }
+  },
+  {
+    "id": "mc_grid_24",
+    "code": "DF-08",
+    "title": "Bassin Industriel",
+    "description": "Déployer 24 structures sur la planète.",
+    "objective": { "kind": "buildings_total", "target": 24, "label": "24 bâtiments déployés" },
+    "rewards": { "credits": 1800, "science": 110 }
+  },
+  {
+    "id": "mc_grid_40",
+    "code": "DF-09",
+    "title": "Métropole Basalte",
+    "description": "Atteindre 40 structures installées.",
+    "objective": { "kind": "buildings_total", "target": 40, "label": "40 bâtiments déployés" },
+    "rewards": { "credits": 4200, "science": 260 }
+  },
+  {
+    "id": "mc_tech_10",
+    "code": "DF-10",
+    "title": "Première Décennie",
+    "description": "Valider 10 technologies.",
+    "objective": { "kind": "tech_count", "target": 10, "label": "10 techs débloquées" },
+    "rewards": { "credits": 900, "science": 75 }
+  },
+  {
+    "id": "mc_tech_30",
+    "code": "DF-11",
+    "title": "Ingénierie Avancée",
+    "description": "Valider 30 technologies.",
+    "objective": { "kind": "tech_count", "target": 30, "label": "30 techs débloquées" },
+    "rewards": { "credits": 3200, "science": 220 }
+  },
+  {
+    "id": "mc_tech_50",
+    "code": "DF-12",
+    "title": "Maîtrise Totale",
+    "description": "Débloquer 50 des 54 nœuds technologiques.",
+    "objective": { "kind": "tech_count", "target": 50, "label": "50 techs débloquées" },
+    "rewards": { "credits": 9000, "science": 400 }
+  },
+  {
+    "id": "mc_anom_3",
+    "code": "DF-13",
+    "title": "Archéologue Orbital",
+    "description": "Résoudre 3 expéditions sur des anomalies.",
+    "objective": { "kind": "anomalies_count", "target": 3, "label": "3 anomalies résolues" },
+    "rewards": { "credits": 1100, "science": 140 }
+  },
+  {
+    "id": "mc_anom_8",
+    "code": "DF-14",
+    "title": "Dossier Déclassifié",
+    "description": "Résoudre 8 anomalies planétaires.",
+    "objective": { "kind": "anomalies_count", "target": 8, "label": "8 anomalies résolues" },
+    "rewards": { "credits": 3800, "science": 320, "unlockThemeId": "iris" }
+  },
+  {
+    "id": "mc_relic_6",
+    "code": "DF-15",
+    "title": "Salle Scellée",
+    "description": "Rassembler 6 reliques permanentes.",
+    "objective": { "kind": "relics_count", "target": 6, "label": "6 reliques réunies" },
+    "rewards": { "credits": 4500, "science": 280 }
+  },
+  {
+    "id": "mc_zero_bo_e3",
+    "code": "DF-16",
+    "title": "Onde Stable",
+    "description": "Atteindre l'Ère 3 sans aucun blackout enregistré.",
+    "objective": { "kind": "zero_blackout_era3", "target": 3, "label": "Ère 3 avec 0 blackout" },
+    "rewards": { "credits": 2200, "science": 160 }
+  },
+  {
+    "id": "mc_crew_trust",
+    "code": "DF-17",
+    "title": "Quatre Voix, Une Fréquence",
+    "description": "Porter la confiance des 4 voix au-dessus de 65.",
+    "objective": { "kind": "trust_all_above", "target": 65, "label": "Confiance ≥ 65 partout" },
+    "rewards": { "credits": 3500, "science": 300 }
+  },
+  {
+    "id": "mc_dyson_full",
+    "code": "DF-18",
+    "title": "Couronne Complète",
+    "description": "Achever les 5 stades de l'Anneau de Dyson.",
+    "objective": { "kind": "dyson_complete", "target": 5, "label": "Anneau de Dyson 5/5" },
+    "rewards": { "credits": 25000, "science": 1000 }
+  }
+]

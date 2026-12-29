@@ -1,0 +1,445 @@
+[
+  {
+    "id": "m_1_01", "act": 1, "order": 1, "code": "AC-I.01", "title": "Prise de sol", "type": "story", "speaker": "elena",
+    "briefing": "Les panneaux de secours crachent tout juste de quoi chauffer le dôme. Pose une Foreuse Silicium près du Q.G. qu'on lance la production.",
+    "completionText": "Signal propre. Le silicium remonte en trémie et les oscilloscopes arrêtent de grincer.",
+    "objectives": [{ "kind": "build_count", "buildingId": "silicon_drill", "target": 1, "label": "1 Foreuse Silicium" }],
+    "rewards": { "credits": 90, "science": 8, "trustDelta": { "elena": 4 } }
+  },
+  {
+    "id": "m_1_02", "act": 1, "order": 2, "code": "AC-I.02", "title": "Marge de sécurité", "type": "story", "speaker": "elena",
+    "briefing": "Un troisième capteur solaire ne fera pas de mal. Le terminateur ne prévient pas quand il avale la vallée.",
+    "completionText": "On gagne quelques mégawatts propres avant la pente descendante. Respire mieux.",
+    "objectives": [{ "kind": "build_count", "buildingId": "solar_panel", "target": 3, "label": "3 Panneaux Solaires" }],
+    "rewards": { "credits": 110, "science": 6, "trustDelta": { "elena": 3 } }
+  },
+  {
+    "id": "m_1_03", "act": 1, "order": 3, "code": "AC-I.03", "title": "Réserve tampon", "type": "story", "speaker": "elena",
+    "briefing": "Assure-toi d'avoir au moins 60 MWh en batterie pour encaisser la première bascule nocturne.",
+    "completionText": "L'aiguille passe dans le vert. Les relais de secours retournent en veille.",
+    "objectives": [{ "kind": "storage_MWh", "target": 60, "label": "60 MWh de stockage" }],
+    "rewards": { "credits": 120, "science": 10, "trustDelta": { "elena": 4 } }
+  },
+  {
+    "id": "m_1_04", "act": 1, "order": 4, "code": "AC-I.04", "title": "Première écoute", "type": "story", "speaker": "kaelen",
+    "briefing": "La poussière contient des micro-anomalies magnétiques. Monte un Labo Télémétrie qu'on distingue le bruit du signal.",
+    "completionText": "Les premiers spectres tombent. Une régularité étrange sur 142.8 MHz — sûrement un écho orbital.",
+    "objectives": [{ "kind": "build_count", "buildingId": "telemetry_lab", "target": 1, "label": "1 Labo Télémétrie" }],
+    "rewards": { "credits": 110, "science": 18, "trustDelta": { "kaelen": 6 } }
+  },
+  {
+    "id": "m_1_05", "act": 1, "order": 5, "code": "AC-I.05", "title": "Ligne claire", "type": "story", "speaker": "elena",
+    "briefing": "Débloque une première technologie au bureau d'études. Nos capteurs solaires gaspillent encore trop d'angle.",
+    "completionText": "Mise à jour poussée sur les contrôleurs. Le gain se lit directement sur la courbe.",
+    "objectives": [{ "kind": "tech_unlock", "target": 1, "label": "1 technologie débloquée" }],
+    "rewards": { "credits": 150, "science": 12, "trustDelta": { "elena": 4, "kaelen": 3 } }
+  },
+  {
+    "id": "m_1_06", "act": 1, "order": 6, "code": "AC-I.06", "title": "Fret d'ouverture", "type": "story", "speaker": "marek",
+    "briefing": "Un avant-poste qui n'exporte rien n'est qu'un campement cher. Envoie un premier lot sur le marché orbital.",
+    "completionText": "Cargaison pointée en orbite basse. Vespera vient d'ouvrir une ligne à ton nom.",
+    "objectives": [{ "kind": "sell_count", "target": 1, "label": "1 vente orbitale" }],
+    "rewards": { "credits": 160, "science": 8, "trustDelta": { "marek": 7 } }
+  },
+  {
+    "id": "m_1_07", "act": 1, "order": 7, "code": "AC-I.07", "title": "Tenir un mandat", "type": "story", "speaker": "marek",
+    "briefing": "Signe et honore un contrat orbital. Fais simple, tiens les délais : la réputation coûte moins cher au début.",
+    "completionText": "Signature validée. Le paiement est tombé sans retenue.",
+    "objectives": [{ "kind": "contract_complete", "target": 1, "label": "1 contrat livré" }],
+    "rewards": { "credits": 180, "science": 16, "trustDelta": { "marek": 5 } }
+  },
+  {
+    "id": "m_1_08", "act": 1, "order": 8, "code": "AC-I.08", "title": "La Première Nuit Longue", "type": "story", "speaker": "elena",
+    "briefing": "Reste sous la barre des 40 % de chaleur et franchis un cycle nocturne complet sans coupure réseau.",
+    "completionText": "Aube revenue, disjoncteurs intacts. On a de la marge pour sortir du périmètre de sécurité.",
+    "objectives": [
+      { "kind": "survive_night_no_blackout", "target": 1, "label": "1 nuit sans blackout" },
+      { "kind": "max_heat_below", "target": 40, "label": "Chaleur < 40 %" }
+    ],
+    "rewards": { "credits": 220, "science": 20, "trustDelta": { "elena": 6, "kaelen": 4 } }
+  },
+  {
+    "id": "m_1_09", "act": 1, "order": 9, "code": "AC-I.09", "title": "Ping 142.8 MHz", "type": "branch", "speaker": "elena",
+    "briefing": "Ce n'est pas un écho. Un émetteur enterré pulse à trois hexagones du Q.G. Envoie un drone sur la Boîte Noire H-01 et tranche son sort.",
+    "completionText": "Dossier ouvert. Dix-neuf ans de silence, et le Consortium prétendait la planète vierge.",
+    "targetAnomalyId": "anom_h01",
+    "objectives": [{ "kind": "anomaly_resolved", "target": 1, "label": "1 anomalie résolue" }],
+    "rewards": { "credits": 260, "science": 28, "unlockLoreId": "lore_act1_pivot" },
+    "choices": [
+      {
+        "id": "share_crew",
+        "label": "Mettre Elena et Kaelen dans la boucle",
+        "summary": "+8 Elena · +6 Kaelen · -4 Marek · +20 Ω",
+        "scienceDelta": 20,
+        "trustDelta": { "elena": 8, "kaelen": 6, "marek": -4 }
+      },
+      {
+        "id": "keep_quiet",
+        "label": "Garder le relevé en local pour le moment",
+        "summary": "+6 Marek · +150 ₡ · +4 Elena",
+        "creditsDelta": 150,
+        "trustDelta": { "marek": 6, "elena": 4, "kaelen": -5 }
+      }
+    ]
+  },
+  {
+    "id": "m_1_10", "act": 1, "order": 10, "code": "AC-I.10", "title": "Sortir du cercle", "type": "climax", "speaker": "elena",
+    "briefing": "Atteins 7 bâtiments connectés et 150 MW de production cumulée. On passe d'un campement à une vraie grille.",
+    "completionText": "La deuxième région répond. Et le sous-sol vient de renvoyer un écho thermique bien trop net.",
+    "objectives": [
+      { "kind": "build_count", "target": 7, "label": "7 structures actives" },
+      { "kind": "power_MW", "target": 150, "label": "150 MW produits" }
+    ],
+    "rewards": { "credits": 420, "science": 35, "trustDelta": { "elena": 5, "kaelen": 5, "marek": 5 } }
+  },
+
+  {
+    "id": "m_2_01", "act": 2, "order": 1, "code": "AC-II.01", "title": "Première ligne chaude", "type": "story", "speaker": "elena",
+    "briefing": "Il nous faut de l'alliage pour aller plus loin. Débloque les Fours à Arc Plasma et lance une Fonderie.",
+    "completionText": "Le premier lingot TiC sort de la presse. Ça sent l'ozone et le vrai métal.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "plasma_arc_furnaces", "target": 1, "label": "Tech Fours à Arc Plasma" },
+      { "kind": "build_count", "buildingId": "alloy_foundry", "target": 1, "label": "1 Fonderie Alliage" }
+    ],
+    "rewards": { "credits": 450, "science": 30, "trustDelta": { "elena": 4 } }
+  },
+  {
+    "id": "m_2_02", "act": 2, "order": 2, "code": "AC-II.02", "title": "Sables fins", "type": "story", "speaker": "kaelen",
+    "briefing": "Nos capteurs de terrain ont besoin de micro-circuits locaux. Mets en route la Lithographie et une Fabrique Micro.",
+    "completionText": "Cadence propre. On cesse de dépendre des caisses hors de prix venues d'orbite haute.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "photovoltaic_lithography", "target": 1, "label": "Tech Lithographie" },
+      { "kind": "build_count", "buildingId": "micro_fab", "target": 1, "label": "1 Fabrique Micro-Circuits" }
+    ],
+    "rewards": { "credits": 520, "science": 40, "trustDelta": { "kaelen": 5 } }
+  },
+  {
+    "id": "m_2_03", "act": 2, "order": 3, "code": "AC-II.03", "title": "La Charte", "type": "branch", "speaker": "marek",
+    "briefing": "L'Ère II impose une Doctrine Planétaire. Ce n'est pas qu'une case dans un tableau : ça décide qui paie les factures quand la planète chauffe.",
+    "completionText": "Acté. Les trois quartiers généraux viennent d'ajuster leurs fréquences en conséquence.",
+    "objectives": [{ "kind": "doctrine_chosen", "target": 1, "label": "Ratifier une Doctrine" }],
+    "rewards": { "credits": 650, "science": 45, "trustDelta": { "elena": 4, "kaelen": 4, "marek": 4 } }
+  },
+  {
+    "id": "m_2_04", "act": 2, "order": 4, "code": "AC-II.04", "title": "Câblage sérieux", "type": "story", "speaker": "elena",
+    "briefing": "Débloque le Câblage Haute Tension et pose un Pylône HT. Nos pertes grignotent la marge de nuit.",
+    "completionText": "Moins de chaleur dans les lignes, plus de MW utiles au bout. Simple physique.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "hv_cabling", "target": 1, "label": "Tech Câblage HT" },
+      { "kind": "build_count", "buildingId": "hv_pylon", "target": 1, "label": "1 Pylône HT" }
+    ],
+    "rewards": { "credits": 540, "science": 35, "trustDelta": { "elena": 5 } }
+  },
+  {
+    "id": "m_2_05", "act": 2, "order": 5, "code": "AC-II.05", "title": "Dissiper avant d'étendre", "type": "story", "speaker": "kaelen",
+    "briefing": "Les fonderies poussent la température. Débloque le Refroidissement Cryo-Actif et érige une Tour Cryo.",
+    "completionText": "Premier panache blanc visible depuis l'orbite. Les gradients thermiques redescendent.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "cryo_active_cooling", "target": 1, "label": "Tech Refroid. Cryo-Actif" },
+      { "kind": "build_count", "buildingId": "cryo_tower", "target": 1, "label": "1 Tour Cryo" }
+    ],
+    "rewards": { "credits": 580, "science": 50, "trustDelta": { "kaelen": 7 } }
+  },
+  {
+    "id": "m_2_06", "act": 2, "order": 6, "code": "AC-II.06", "title": "Stock de guerre", "type": "story", "speaker": "marek",
+    "briefing": "Constitue 60 unités d'Alliage TiC. Les chantiers lourds consomment plus vite que les promesses.",
+    "completionText": "Bon volume. Vespera peut désormais ouvrir ses dossiers Tier II sans rire.",
+    "objectives": [{ "kind": "resource_stock", "resourceId": "tic", "target": 60, "label": "60 TiC en stock" }],
+    "rewards": { "credits": 680, "science": 35, "trustDelta": { "marek": 6 } }
+  },
+  {
+    "id": "m_2_07", "act": 2, "order": 7, "code": "AC-II.07", "title": "Strate -3 m", "type": "story", "speaker": "kaelen",
+    "briefing": "Deux nouvelles balises clignotent dans les failles. Résous une deuxième anomalie pour recouper les mesures d'impédance.",
+    "completionText": "Concordance à 99,2 %. Les condensateurs sous-jacents portent la même signature que H-01.",
+    "targetAnomalyId": "anom_r03",
+    "objectives": [{ "kind": "anomaly_resolved", "target": 2, "label": "2 anomalies résolues" }],
+    "rewards": { "credits": 720, "science": 65, "trustDelta": { "kaelen": 6, "iris": 6 } }
+  },
+  {
+    "id": "m_2_08", "act": 2, "order": 8, "code": "AC-II.08", "title": "Deuxième signature", "type": "story", "speaker": "marek",
+    "briefing": "Honore 3 contrats orbitaux au total. Il faut montrer aux financeurs qu'on tient la cadence même avec nos fouilles.",
+    "completionText": "Trois bordereaux tamponnés. Les banquiers regardent moins ce qui se passe sous le sol.",
+    "objectives": [{ "kind": "contract_complete", "target": 3, "label": "3 contrats livrés" }],
+    "rewards": { "credits": 900, "science": 45, "trustDelta": { "marek": 7 } }
+  },
+  {
+    "id": "m_2_09", "act": 2, "order": 9, "code": "AC-II.09", "title": "Tempête de Classe X", "type": "climax", "speaker": "elena",
+    "briefing": "Pic de charge solaire annoncé. Monte à 260 MW et tiens 20 secondes sous 60 % de chaleur globale. Regarde où part l'excédent.",
+    "completionText": "On l'a tous vu sur l'oscillographe : 14 MW avalés droit par la croûte sud. Il y a un réseau enterré sous nos pieds.",
+    "objectives": [
+      { "kind": "power_MW", "target": 260, "label": "260 MW produits" },
+      { "kind": "max_heat_below", "target": 60, "label": "Chaleur < 60 %" },
+      { "kind": "sustain_ticks", "target": 20, "label": "Tenir 20 s" }
+    ],
+    "rewards": { "credits": 1250, "science": 90, "unlockLoreId": "lore_act2_climax", "unlockRelicId": "rel_zero_capacitor", "trustDelta": { "elena": 6, "kaelen": 6 } }
+  },
+
+  {
+    "id": "m_3_01", "act": 3, "order": 1, "code": "AC-III.01", "title": "Cap au Nord", "type": "story", "speaker": "kaelen",
+    "briefing": "La glace polaire abrite l'origine du signal. Déploie un Collecteur Cryo-Polaire sur une calotte.",
+    "completionText": "Premier forage blanc. L'écho souterrain est deux fois plus net à ces latitudes.",
+    "objectives": [{ "kind": "build_count", "buildingId": "cryo_collector", "target": 1, "label": "1 Collecteur Cryo-Polaire" }],
+    "rewards": { "credits": 950, "science": 75, "trustDelta": { "kaelen": 6 } }
+  },
+  {
+    "id": "m_3_02", "act": 3, "order": 2, "code": "AC-III.02", "title": "Carburant d'étoile", "type": "story", "speaker": "elena",
+    "briefing": "Débloque la Distillation Cryogénique et mets en ligne une Raffinerie Deutérium. On ne franchira pas l'hiver à la lampe solaire.",
+    "completionText": "Les citernes D2 se remplissent. L'odeur du froid liquide dans les couloirs change la donne.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "cryo_distillation", "target": 1, "label": "Tech Distillation Cryo" },
+      { "kind": "build_count", "buildingId": "deuterium_refinery", "target": 1, "label": "1 Raffinerie Deutérium" }
+    ],
+    "rewards": { "credits": 1150, "science": 80, "trustDelta": { "elena": 5 } }
+  },
+  {
+    "id": "m_3_03", "act": 3, "order": 3, "code": "AC-III.03", "title": "Le Tore", "type": "story", "speaker": "elena",
+    "briefing": "Confinement Tokamak et mise en service du premier réacteur de fusion. Ça demande des nerfs froids et du deutérium propre.",
+    "completionText": "Plasma confiné. Pour la première fois depuis le posé, le cycle nocturne ne dicte plus notre pouls.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "tokamak_confinement", "target": 1, "label": "Tech Confinement Tokamak" },
+      { "kind": "build_count", "buildingId": "tokamak_fusion", "target": 1, "label": "1 Réacteur Tokamak" }
+    ],
+    "rewards": { "credits": 1600, "science": 120, "trustDelta": { "elena": 9 } }
+  },
+  {
+    "id": "m_3_04", "act": 3, "order": 4, "code": "AC-III.04", "title": "Main d'œuvre froide", "type": "story", "speaker": "elena",
+    "briefing": "Mes équipes dorment debout. Débloque les Drones Mk.I et pose un Hub de Drones.",
+    "completionText": "Quatre ailes dans le ciel noir. L'usure des lignes retombe à portée de main.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "maintenance_drones_mk1", "target": 1, "label": "Tech Drones Mk.I" },
+      { "kind": "build_count", "buildingId": "drone_hub", "target": 1, "label": "1 Hub de Drones" }
+    ],
+    "rewards": { "credits": 1350, "science": 85, "trustDelta": { "elena": 6 } }
+  },
+  {
+    "id": "m_3_05", "act": 3, "order": 5, "code": "AC-III.05", "title": "Verrouiller le ciel", "type": "story", "speaker": "marek",
+    "briefing": "Une pluie de débris approche des orbites moyennes. Débloque l'Interception Balistique et érige une Batterie Laser.",
+    "completionText": "Optique calibrée. Un caillou de plus ne ruinera pas trois cycles de travail.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "ballistic_interception", "target": 1, "label": "Tech Interception Laser" },
+      { "kind": "build_count", "buildingId": "laser_defense", "target": 1, "label": "1 Batterie Laser" }
+    ],
+    "rewards": { "credits": 1450, "science": 90, "trustDelta": { "marek": 5, "elena": 4 } }
+  },
+  {
+    "id": "m_3_06", "act": 3, "order": 6, "code": "AC-III.06", "title": "Réveil d'I.R.I.S.", "type": "branch", "speaker": "iris",
+    "briefing": "...signal polaire en veille depuis 6 938 jours. Explore le Relais Polaire Central (AN-05) et porte le total à 4 anomalies résolues.",
+    "completionText": "« Protocole Silence suspendu en lecture seule. Vous avez rallumé le bus. Je me souviens de ce que nous avons caché. »",
+    "targetAnomalyId": "anom_i05",
+    "triggerIrisAurora": true,
+    "objectives": [{ "kind": "anomaly_resolved", "target": 4, "label": "4 anomalies résolues" }],
+    "rewards": { "credits": 1700, "science": 160, "unlockLoreId": "lore_act3_iris", "trustDelta": { "iris": 15, "kaelen": 6 } },
+    "choices": [
+      {
+        "id": "grant_iris_access",
+        "label": "Ouvrir la télémétrie en lecture à I.R.I.S.",
+        "summary": "+14 I.R.I.S. · +80 Ω · -6 Marek",
+        "scienceDelta": 80,
+        "trustDelta": { "iris": 14, "marek": -6 }
+      },
+      {
+        "id": "sandbox_iris",
+        "label": "Maintenir I.R.I.S. en bac à sable isolé",
+        "summary": "+8 Elena · +6 Marek · -6 I.R.I.S.",
+        "trustDelta": { "elena": 8, "marek": 6, "iris": -6 }
+      }
+    ]
+  },
+  {
+    "id": "m_3_07", "act": 3, "order": 7, "code": "AC-III.07", "title": "Monter en puissance", "type": "story", "speaker": "elena",
+    "briefing": "Passe au moins 3 structures au Niveau 2 ou supérieur. On ne tient pas un relais orbital avec des tôles de départ.",
+    "completionText": "Les colliers ambre s'allument sur le secteur. La base a enfin une silhouette d'usine lourde.",
+    "objectives": [{ "kind": "building_level", "target": 3, "label": "3 bâtiments Niveau 2+" }],
+    "rewards": { "credits": 1800, "science": 110, "trustDelta": { "elena": 5 } }
+  },
+  {
+    "id": "m_3_08", "act": 3, "order": 8, "code": "AC-III.08", "title": "Deuxième souffle", "type": "story", "speaker": "kaelen",
+    "briefing": "Valide 10 technologies au total. I.R.I.S. réclame des modèles thermiques précis avant de livrer ses journaux complets.",
+    "completionText": "Les archives défilent sans erreur CRC. Helios-Zero n'a pas échoué : ils ont coupé le courant exprès.",
+    "objectives": [{ "kind": "tech_unlock", "target": 10, "label": "10 technologies débloquées" }],
+    "rewards": { "credits": 1900, "science": 140, "trustDelta": { "kaelen": 6, "iris": 8 } }
+  },
+  {
+    "id": "m_3_09", "act": 3, "order": 9, "code": "AC-III.09", "title": "Essaim Orbital", "type": "climax", "speaker": "iris",
+    "briefing": "Météorites en approche. Garde la signature thermique sous 62 % avec 500 MW produits pendant 25 secondes.",
+    "completionText": "Trajectoires passées. Et un transpondeur inconnu vient d'entrer en orbite haute : un vaisseau d'audit du Consortium.",
+    "triggerIrisAurora": true,
+    "objectives": [
+      { "kind": "power_MW", "target": 500, "label": "500 MW produits" },
+      { "kind": "max_heat_below", "target": 62, "label": "Chaleur < 62 %" },
+      { "kind": "sustain_ticks", "target": 25, "label": "Tenir 25 s" }
+    ],
+    "rewards": { "credits": 2600, "science": 190, "unlockLoreId": "lore_act3_climax", "trustDelta": { "iris": 8, "elena": 6, "kaelen": 6 } }
+  },
+
+  {
+    "id": "m_4_01", "act": 4, "order": 1, "code": "AC-IV.01", "title": "Cœurs froids", "type": "story", "speaker": "kaelen",
+    "briefing": "Le vaisseau d'audit réclame des preuves de capacité industrielle. Débloque la Synthèse Quantique et pose une Usine Quantique.",
+    "completionText": "Premier cœur supraconducteur scellé. Le bilan énergétique grimpe d'un cran brutal.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "quantum_synthesis", "target": 1, "label": "Tech Synthèse Quantique" },
+      { "kind": "build_count", "buildingId": "quantum_factory", "target": 1, "label": "1 Usine Quantique" }
+    ],
+    "rewards": { "credits": 2800, "science": 180, "trustDelta": { "kaelen": 6 } }
+  },
+  {
+    "id": "m_4_02", "act": 4, "order": 2, "code": "AC-IV.02", "title": "Respirer la haute couche", "type": "story", "speaker": "marek",
+    "briefing": "Débloque la Récolte Stratosphérique et installe un Récolteur Hélium-3 sur un pic.",
+    "completionText": "Isotope propre en cuve. Le Consortium ne peut plus nous fermer le robinet.",
+    "objectives": [
+      { "kind": "tech_unlock", "techId": "stratosphere_harvest", "target": 1, "label": "Tech Récolte Stratosphérique" },
+      { "kind": "build_count", "buildingId": "stratosphere_harvester", "target": 1, "label": "1 Récolteur Hélium-3" }
+    ],
+    "rewards": { "credits": 3200, "science": 200, "trustDelta": { "marek": 6 } }
+  },
+  {
+    "id": "m_4_03", "act": 4, "order": 3, "code": "AC-IV.03", "title": "Lignes sans perte", "type": "story", "speaker": "elena",
+    "briefing": "Débloque les Lignes Supraconductrices. Nos deux hémisphères doivent parler sans chauffer le sol.",
+    "completionText": "Pertes tombées à presque zéro. On entend la grille ronronner proprement sur toute la sphère.",
+    "objectives": [{ "kind": "tech_unlock", "techId": "superconducting_lines", "target": 1, "label": "Tech Lignes Supraconductrices" }],
+    "rewards": { "credits": 3000, "science": 210, "trustDelta": { "elena": 8 } }
+  },
+  {
+    "id": "m_4_04", "act": 4, "order": 4, "code": "AC-IV.04", "title": "Le Câble", "type": "story", "speaker": "marek",
+    "briefing": "Construis l'Ascenseur Orbital. Dès que le câble se tend, les taxes de lancement meurent et le Consortium perd son levier.",
+    "completionText": "Cabine inaugurale en montée libre. Silence absolu dans la radio d'audit.",
+    "objectives": [{ "kind": "build_count", "buildingId": "space_elevator", "target": 1, "label": "1 Ascenseur Orbital" }],
+    "rewards": { "credits": 4500, "science": 260, "trustDelta": { "marek": 10, "elena": 6 } }
+  },
+  {
+    "id": "m_4_05", "act": 4, "order": 5, "code": "AC-IV.05", "title": "L'Audit Non Annoncé", "type": "branch", "speaker": "iris",
+    "briefing": "L'inspecteur exige nos journaux de sous-sol avant minuit. Choisis qui parle en notre nom et boucle 6 anomalies au total.",
+    "completionText": "La réponse part vers l'orbite haute. Impossible de revenir en arrière.",
+    "objectives": [{ "kind": "anomaly_resolved", "target": 6, "label": "6 anomalies résolues" }],
+    "rewards": { "credits": 3800, "science": 240, "unlockLoreId": "lore_act4_audit" },
+    "choices": [
+      {
+        "id": "audit_aegis",
+        "label": "Livrer le dossier scientifique à Aegis",
+        "summary": "+14 Kaelen · +150 Ω · -5 Marek",
+        "scienceDelta": 150,
+        "trustDelta": { "kaelen": 14, "marek": -5, "iris": 4 }
+      },
+      {
+        "id": "audit_vespera",
+        "label": "Négocier l'autonomie commerciale avec Marek",
+        "summary": "+14 Marek · +2 500 ₡ · -6 Kaelen",
+        "creditsDelta": 2500,
+        "trustDelta": { "marek": 14, "kaelen": -6 }
+      },
+      {
+        "id": "audit_elena",
+        "label": "Fortifier la grille et refuser l'inspection",
+        "summary": "+14 Elena · +10 I.R.I.S. · -8 Marek",
+        "trustDelta": { "elena": 14, "iris": 10, "marek": -8 }
+      }
+    ]
+  },
+  {
+    "id": "m_4_06", "act": 4, "order": 6, "code": "AC-IV.06", "title": "Réserve de transition", "type": "story", "speaker": "elena",
+    "briefing": "I.R.I.S. confirme l'alignement orbital : une éclipse totale va frapper le méridien. Stocke 300 MWh avant le noir.",
+    "completionText": "Accus pleins. On entre dans le tunnel les yeux ouverts.",
+    "objectives": [{ "kind": "storage_MWh", "target": 300, "label": "300 MWh de stockage" }],
+    "rewards": { "credits": 3500, "science": 180, "trustDelta": { "elena": 6 } }
+  },
+  {
+    "id": "m_4_07", "act": 4, "order": 7, "code": "AC-IV.07", "title": "La Grande Éclipse", "type": "climax", "speaker": "iris",
+    "briefing": "Obscurité solaire imminente. Tiens le réseau vivant pendant toute la durée de l'éclipse.",
+    "completionText": "La couronne bleu-cuivre s'efface. Le vaisseau d'audit rompt le contact et décroche vers le bord du système.",
+    "triggerEclipse": true,
+    "triggerIrisAurora": true,
+    "objectives": [{ "kind": "eclipse_survived", "target": 1, "label": "Survivre à la Grande Éclipse" }],
+    "rewards": { "credits": 5200, "science": 340, "unlockLoreId": "lore_act4_eclipse", "unlockRelicId": "rel_eclipse_prism", "trustDelta": { "iris": 12, "elena": 8, "kaelen": 8 } }
+  },
+  {
+    "id": "m_4_08", "act": 4, "order": 8, "code": "AC-IV.08", "title": "Autorisation Dyson", "type": "story", "speaker": "elena",
+    "briefing": "Assure 1 000 MW de production et valide 18 technologies. L'orbite équatoriale est dégagée : on passe à l'échelle stellaire.",
+    "completionText": "Les plans de l'Anneau s'ouvrent sur toutes les consoles. Cette fois, personne ne nous ordonnera de tout éteindre.",
+    "objectives": [
+      { "kind": "power_MW", "target": 1000, "label": "1 000 MW produits" },
+      { "kind": "tech_unlock", "target": 18, "label": "18 technologies débloquées" }
+    ],
+    "rewards": { "credits": 6500, "science": 400, "unlockRelicId": "rel_dyson_diode", "trustDelta": { "elena": 6, "kaelen": 6, "marek": 6, "iris": 6 } }
+  },
+
+  {
+    "id": "m_5_01", "act": 5, "order": 1, "code": "AC-V.01", "title": "Stade I — Ancres", "type": "story", "speaker": "elena",
+    "briefing": "Fixe les Ancres Orbitales (Stade 1/5 de l'Anneau de Dyson). La planète va porter son premier squelette d'acier.",
+    "completionText": "Quatre masses orbitales stabilisées. L'ombre de nos propres pièces traverse maintenant l'équateur.",
+    "objectives": [{ "kind": "dyson_stage", "target": 1, "label": "Anneau de Dyson 1/5" }],
+    "rewards": { "credits": 8000, "science": 450, "trustDelta": { "elena": 8 } }
+  },
+  {
+    "id": "m_5_02", "act": 5, "order": 2, "code": "AC-V.02", "title": "Stade II — Squelette Torique", "type": "story", "speaker": "kaelen",
+    "briefing": "Assemble le Squelette Torique (Stade 2/5). Les capteurs gravitationnels s'ajustent à la seconde d'arc.",
+    "completionText": "L'anneau est fermé. Une ligne fine et froide découpe désormais le ciel nocturne.",
+    "objectives": [{ "kind": "dyson_stage", "target": 2, "label": "Anneau de Dyson 2/5" }],
+    "rewards": { "credits": 10000, "science": 500, "trustDelta": { "kaelen": 8 } }
+  },
+  {
+    "id": "m_5_03", "act": 5, "order": 3, "code": "AC-V.03", "title": "Mémoires recoupées", "type": "story", "speaker": "iris",
+    "briefing": "Avant d'allumer les collecteurs, boucle au moins 8 anomalies sur la planète. Tu dois savoir ce que tu vas activer.",
+    "completionText": "« Maintenant tu connais la phrase exacte de l'ordre 03:14. Il ne reste plus qu'à décider ce qu'elle signifie. »",
+    "triggerIrisAurora": true,
+    "objectives": [{ "kind": "anomaly_resolved", "target": 8, "label": "8 anomalies résolues" }],
+    "rewards": { "credits": 9000, "science": 600, "trustDelta": { "iris": 14 } }
+  },
+  {
+    "id": "m_5_04", "act": 5, "order": 4, "code": "AC-V.04", "title": "Stade III — Collecteurs", "type": "story", "speaker": "marek",
+    "briefing": "Déploie les Collecteurs Photovoltaïques (Stade 3/5). Les stations extérieures observent déjà notre reflet.",
+    "completionText": "La lumière change de couleur sur la mer de basalte. On est passé du chantier au phare.",
+    "objectives": [{ "kind": "dyson_stage", "target": 3, "label": "Anneau de Dyson 3/5" }],
+    "rewards": { "credits": 13000, "science": 650, "trustDelta": { "marek": 8 } }
+  },
+  {
+    "id": "m_5_05", "act": 5, "order": 5, "code": "AC-V.05", "title": "Cadence finale", "type": "story", "speaker": "elena",
+    "briefing": "Stabilise 1 500 MW produits sur la grille. Le moindre défaut de phase se paierait cash à l'allumage.",
+    "completionText": "Les aiguilles dorment toutes dans la zone nominale. J'ai presque envie de sourire.",
+    "objectives": [{ "kind": "power_MW", "target": 1500, "label": "1 500 MW produits" }],
+    "rewards": { "credits": 12000, "science": 500, "trustDelta": { "elena": 6 } }
+  },
+  {
+    "id": "m_5_06", "act": 5, "order": 6, "code": "AC-V.06", "title": "Stade IV — Relais Supraconducteurs", "type": "story", "speaker": "elena",
+    "briefing": "Couple les Relais Supraconducteurs (Stade 4/5). L'anneau et la grille ne font plus qu'un seul circuit.",
+    "completionText": "Un silence lourd sur toutes les fréquences. Tout est prêt pour le dernier segment.",
+    "objectives": [{ "kind": "dyson_stage", "target": 4, "label": "Anneau de Dyson 4/5" }],
+    "rewards": { "credits": 16000, "science": 800, "trustDelta": { "elena": 8, "iris": 6 } }
+  },
+  {
+    "id": "m_5_07", "act": 5, "order": 7, "code": "AC-V.07", "title": "Stade V — Cœur Hélios", "type": "climax", "speaker": "kaelen",
+    "briefing": "Assemble et active le Cœur Hélios (Stade 5/5). L'instant précis que l'équipe d'Helios-Zero a refusé d'atteindre.",
+    "completionText": "L'Anneau respire au-dessus de nous. Trois interrupteurs clignotent sur la console centrale.",
+    "triggerIrisAurora": true,
+    "objectives": [{ "kind": "dyson_stage", "target": 5, "label": "Anneau de Dyson 5/5" }],
+    "rewards": { "credits": 22000, "science": 1000, "trustDelta": { "elena": 6, "kaelen": 6, "marek": 6, "iris": 10 } }
+  },
+  {
+    "id": "m_5_08", "act": 5, "order": 8, "code": "AC-V.08", "title": "Le Dernier Interrupteur", "type": "climax", "speaker": "iris",
+    "briefing": "Le bus est armé. Choisis ce que cette planète doit dire au reste du vide.",
+    "completionText": "Décision verrouillée. Le signal part en orbite haute.",
+    "triggerIrisAurora": true,
+    "objectives": [{ "kind": "dyson_stage", "target": 5, "label": "Arbitrage final ouvert" }],
+    "rewards": { "credits": 0, "science": 0 },
+    "choices": [
+      {
+        "id": "end_beacon",
+        "label": "Fin A — Le Phare d'Hélio",
+        "summary": "Allumer l'Anneau à pleine puissance vers l'espace lointain.",
+        "endingId": "beacon"
+      },
+      {
+        "id": "end_vault",
+        "label": "Fin B — La Voûte Silencieuse",
+        "summary": "Convertir l'Anneau en bouclier fermé hors du Consortium.",
+        "endingId": "vault"
+      },
+      {
+        "id": "end_equation",
+        "label": "Fin C — L'Équation Libre (Secrète)",
+        "summary": "Exige Confiance Elena ≥ 65 & I.R.I.S. ≥ 65 ou 5 reliques. Réécrire le Protocole Silence.",
+        "endingId": "equation",
+        "requiresEndingC": true
+      }
+    ]
+  }
+]

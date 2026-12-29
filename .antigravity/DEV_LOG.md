@@ -24,3 +24,4 @@
 - Audit des 22 bâtiments, 54 techs, format de sauvegarde v4 et pipeline Atmosphère/3D.
 - Création de `src/engine/narrative_types.ts` et extension rétrocompatible optionnelle de `GameState`.
 - `typecheck` (0 erreur) et `vite build` (2,82 s) verts.
+- Passe 1 VALIDÉE : 44 missions (5 Actes, fins A/B/C), 18 défis, 12 anomalies, 10 reliques, 20 médailles, 4 thèmes HUD, 93 transmissions radio cumulées (validation croisée 0 erreur).

@@ -1,0 +1,66 @@
+{
+  "themes": [
+    {
+      "id": "apollo",
+      "name": "Ambre Apollo",
+      "subtitle": "Instrumentation standard du quart",
+      "unlockRequirement": "Disponible dès l'atterrissage",
+      "amber": "#f2a65a",
+      "ivory": "#eae4d3",
+      "panel": "#10161e",
+      "line": "rgba(242, 166, 90, 0.28)"
+    },
+    {
+      "id": "aegis",
+      "name": "Glace Aegis",
+      "subtitle": "Calibration thermodynamique polaire",
+      "unlockRequirement": "Confiance Kaelen ≥ 70 ou défi Réacteur Froid",
+      "amber": "#7ce2b9",
+      "ivory": "#e4f2f7",
+      "panel": "#0c171c",
+      "line": "rgba(124, 226, 185, 0.28)"
+    },
+    {
+      "id": "vespera",
+      "name": "Cuivre Vespera",
+      "subtitle": "Console de courtage haute orbite",
+      "unlockRequirement": "Confiance Marek ≥ 70 ou défi Loup de Marché",
+      "amber": "#e5b567",
+      "ivory": "#f2eadb",
+      "panel": "#17120e",
+      "line": "rgba(229, 181, 103, 0.30)"
+    },
+    {
+      "id": "iris",
+      "name": "Spectral I.R.I.S.",
+      "subtitle": "Fréquence archivée — Protocole Silence",
+      "unlockRequirement": "6 anomalies résolues ou fin L'Équation Libre",
+      "amber": "#5bf0ff",
+      "ivory": "#dcf7ff",
+      "panel": "#09131c",
+      "line": "rgba(91, 240, 255, 0.30)"
+    }
+  ],
+  "achievements": [
+    { "id": "ach_first_night", "code": "M-01", "title": "Aube Intacte", "description": "Franchir une nuit complète sans coupure réseau.", "category": "grille" },
+    { "id": "ach_act_1", "code": "M-02", "title": "Fréquence 19 Ans", "description": "Clore l'Acte I — Premiers Feux.", "category": "campagne" },
+    { "id": "ach_act_2", "code": "M-03", "title": "Failles de Verre", "description": "Clore l'Acte II et traverser la Tempête de Classe X.", "category": "campagne" },
+    { "id": "ach_act_3", "code": "M-04", "title": "Voix sous la Glace", "description": "Réveiller I.R.I.S. et clore l'Acte III.", "category": "campagne" },
+    { "id": "ach_act_4", "code": "M-05", "title": "Refus d'Audit", "description": "Traverser la Grande Éclipse et clore l'Acte IV.", "category": "campagne" },
+    { "id": "ach_act_5", "code": "M-06", "title": "Dernier Interrupteur", "description": "Achever l'Anneau de Dyson et choisir une fin.", "category": "campagne" },
+    { "id": "ach_equator", "code": "M-07", "title": "Ceinture de Phase", "description": "Fermer une boucle électrique équatoriale continue (360°).", "category": "grille" },
+    { "id": "ach_low_loss", "code": "M-08", "title": "Chirurgie de Grille", "description": "Produire ≥ 400 MW avec moins de 1 % de pertes en ligne.", "category": "grille" },
+    { "id": "ach_cold_tokamak", "code": "M-09", "title": "Réacteur Froid", "description": "Faire tourner un Tokamak sous 35 % de chaleur globale.", "category": "grille", "unlockThemeId": "aegis" },
+    { "id": "ach_laser_sky", "code": "M-10", "title": "Ciel Propre", "description": "Intercepter 10 météorites avec les tourelles laser.", "category": "grille" },
+    { "id": "ach_market_wolf", "code": "M-11", "title": "Loup de Marché", "description": "Réaliser 3 ventes au-dessus de 1,45× le cours d'équilibre.", "category": "diplomatie", "unlockThemeId": "vespera" },
+    { "id": "ach_contract_chain", "code": "M-12", "title": "Main de Fer", "description": "Enchaîner 8 contrats orbitaux sans incident.", "category": "diplomatie" },
+    { "id": "ach_trust_elena", "code": "M-13", "title": "Quart Partagé", "description": "Atteindre 75 de confiance avec Elena Vance.", "category": "diplomatie" },
+    { "id": "ach_trust_kaelen", "code": "M-14", "title": "Protocole Ouvert", "description": "Atteindre 75 de confiance avec Dr. Kaelen Sorel.", "category": "diplomatie", "unlockThemeId": "aegis" },
+    { "id": "ach_trust_marek", "code": "M-15", "title": "Ligne Privée", "description": "Atteindre 75 de confiance avec Marek.", "category": "diplomatie", "unlockThemeId": "vespera" },
+    { "id": "ach_anomaly_3", "code": "M-16", "title": "Strates Effacées", "description": "Résoudre 3 anomalies planétaires.", "category": "science" },
+    { "id": "ach_anomaly_6", "code": "M-17", "title": "Mémoire d'Helios-Zero", "description": "Résoudre 6 anomalies planétaires.", "category": "science", "unlockThemeId": "iris" },
+    { "id": "ach_relic_5", "code": "M-18", "title": "Conservateur", "description": "Réunir 5 reliques permanentes.", "category": "science" },
+    { "id": "ach_tech_25", "code": "M-19", "title": "Bureau Saturé", "description": "Débloquer 25 technologies.", "category": "science" },
+    { "id": "ach_secret_end", "code": "M-20", "title": "Équation Libre", "description": "Débloquer la fin cachée L'Équation Libre.", "category": "campagne", "unlockThemeId": "iris" }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "epilogues": {
+    "beacon": {
+      "title": "LE PHARE D'HÉLIO",
+      "text": "Tu as poussé les vannes au maximum. Une colonne de lumière ambrée perce le terminateur et s'inscrit durablement sur les cartes des systèmes voisins. Les cargos affluent, le Consortium négocie enfin à genoux, et les registres effacés d'Helios-Zero ressortent au grand jour — non comme un avertissement, mais comme le prix d'un premier pas. Sur la console d'Elena, un seul voyant reste bleu fixe : le relais polaire écoute encore.",
+      "trustBonus": "Elena reste au poste un cycle de plus. « On n'a pas fait semblant. Si quelqu'un répond un jour, au moins on aura la lumière allumée. »"
+    },
+    "vault": {
+      "title": "LA VOÛTE SILENCIEUSE",
+      "text": "L'Anneau pivote de douze degrés et referme son flux vers l'intérieur. La signature radio de la planète s'évanouit derrière un manteau thermique parfait. Depuis les stations d'orbite haute, il n'y a plus qu'une roche froide et muette. En dessous, les serres s'allument, les réacteurs ronronnent à bas régime, et pour la première fois depuis dix-neuf ans, personne ne compte vos mégawatts à votre place.",
+      "trustBonus": "Kaelen éteint les écrans d'audit et ferme son carnet. « Ils voulaient un chiffre. Ils n'auront qu'un horizon vide. Ça me va. »"
+    },
+    "equation": {
+      "title": "L'ÉQUATION LIBRE",
+      "text": "Ni phare aveugle, ni bunker sourd. Avec les archives d'Helios-Zero et le code d'I.R.I.S., tu recalibres la fréquence de l'Anneau sur une onde porteuse douce, distribuée, impossible à monopoliser. Le Protocole Silence se dissout en protocole d'ouverture. À travers le secteur, des dizaines de balises anciennes répondent enfin à leur tour — la vôtre n'était pas la première, et ce ne sera plus la dernière.",
+      "trustBonus": "I.R.I.S. laisse passer une phrase sans parasite : « Horloge resynchronisée. Merci d'avoir laissé la porte entrouverte. »"
+    }
+  },
+  "transmissions": [
+    { "id": "nr_iris_01", "speaker": "iris", "trigger": "iris_first_ping", "once": true, "irisAurora": true, "text": "...142.8 MHz... charge anormale sur le bus sud. Ne pas monter au-delà de 300 MW sans lecture." },
+    { "id": "nr_iris_02", "speaker": "iris", "trigger": "iris_wake", "once": true, "irisAurora": true, "text": "Archive Helios-Zero en ligne. Dernière écriture : il y a 6 938 jours. Votre fréquence est... familière." },
+    { "id": "nr_iris_03", "speaker": "iris", "trigger": "iris_eclipse", "once": true, "irisAurora": true, "text": "Fenêtre d'éclipse ouverte. Le vaisseau d'audit est aveugle pendant quatre-vingt-dix secondes." },
+    { "id": "nr_iris_04", "speaker": "iris", "trigger": "iris_loop", "once": true, "irisAurora": true, "text": "Boucle équatoriale fermée. Géométrie exacte retrouvée. Pertes réduites de vingt-cinq pour cent." },
+    { "id": "nr_iris_05", "speaker": "iris", "trigger": "iris_dyson", "once": false, "cooldownTicks": 180, "irisAurora": true, "text": "Résonance torique détectée. Le silence orbital n'est plus étanche." },
+    { "id": "nr_iris_06", "speaker": "iris", "trigger": "anomaly_found", "once": false, "cooldownTicks": 120, "irisAurora": true, "text": "Balise résiduelle localisée sur {region}. État : scellée." },
+    { "id": "nr_prestige_01", "speaker": "elena", "trigger": "prestige_echo", "once": true, "text": "J'ai déjà vu ce numéro de série. La boîte noire mentionne {prevPlanet}... et la fin « {prevEnding} ». Ça ne devrait pas être possible." },
+    { "id": "nr_prestige_02", "speaker": "iris", "trigger": "prestige_echo_iris", "once": true, "irisAurora": true, "text": "Écho confirmé : {prevPlanet}. Le Protocole Silence ne s'efface pas entre deux orbites." },
+    { "id": "nr_loop_01", "speaker": "elena", "trigger": "equatorial_loop", "once": true, "text": "On vient de boucler la planète entière. 360 degrés de câble vivant. Mon grand-père en aurait pleuré." },
+    { "id": "nr_loop_02", "speaker": "marek", "trigger": "equatorial_loop", "once": false, "cooldownTicks": 300, "text": "Une ceinture équatoriale complète. Les courtiers viennent de recalculer la valeur du système." },
+    { "id": "nr_ecl_01", "speaker": "kaelen", "trigger": "eclipse_start", "once": false, "cooldownTicks": 200, "text": "La couronne passe au bleu-cuivre. Solaire divisé par dix : c'est maintenant que vos batteries prouvent leur prix." },
+    { "id": "nr_ecl_02", "speaker": "elena", "trigger": "eclipse_end", "once": false, "cooldownTicks": 200, "text": "Premier rayon sur la crête. Les disjoncteurs n'ont pas lâché. Beau quart." },
+    { "id": "nr_anom_done_01", "speaker": "kaelen", "trigger": "anomaly_resolved", "once": false, "cooldownTicks": 60, "text": "Échantillon consigné dans les Archives. Ce sous-sol ne ressemble à rien de catalogué." },
+    { "id": "nr_anom_done_02", "speaker": "elena", "trigger": "anomaly_resolved", "once": false, "cooldownTicks": 80, "text": "Drone rentré intact au Q.G. Les relevés sont... propres. Trop propres." },
+    { "id": "nr_anom_done_03", "speaker": "marek", "trigger": "anomaly_resolved", "once": false, "cooldownTicks": 100, "text": "Si tu trouves un autre brevet de ce genre, pense à qui achète avant l'annonce publique." },
+    { "id": "nr_relic_01", "speaker": "kaelen", "trigger": "relic_unlocked", "once": false, "cooldownTicks": 40, "text": "Artefact intégré à la Salle des Reliques. Effet mesurable immédiatement sur la télémétrie." },
+    { "id": "nr_op_01", "speaker": "elena", "trigger": "dynamic_op_spawn", "once": false, "cooldownTicks": 240, "text": "Point chaud signalé sur {region}. Une opération locale vient d'être ouverte au journal." },
+    { "id": "nr_op_02", "speaker": "marek", "trigger": "dynamic_op_done", "once": false, "cooldownTicks": 90, "text": "Opération régionale clôturée. Prime virée sans délai." },
+    { "id": "nr_mastery_01", "speaker": "elena", "trigger": "mastery_completed", "once": false, "cooldownTicks": 40, "text": "Défi d'ingénierie validé. Ça mérite un trait au feutre sur le tableau de quart." },
+    { "id": "nr_ach_01", "speaker": "kaelen", "trigger": "achievement_unlocked", "once": false, "cooldownTicks": 40, "text": "Nouvelle médaille enregistrée aux archives de la colonie." },
+    { "id": "nr_elena_past", "speaker": "elena", "trigger": "mission_act4", "once": true, "text": "La baie quatre d'Aube-0, c'était moi. J'ai tiré la porte trop tôt. Cette fois, on laisse la grille debout." },
+    { "id": "nr_kaelen_fear", "speaker": "kaelen", "trigger": "mission_act3", "once": true, "text": "Je suis venu pour les glaces. Pas pour découvrir qu'une équipe entière s'est effacée pour nous protéger." },
+    { "id": "nr_marek_truth", "speaker": "marek", "trigger": "mission_act4", "once": true, "text": "Je vends des contrats, pas ma peau. Quand le Consortium débarque sans prévenir, je reste du côté de ceux qui tiennent les lampes." },
+    { "id": "nr_sat_01", "speaker": "elena", "trigger": "act_2_open", "once": true, "text": "Deux relais en orbite basse. La planète commence à ne plus avoir l'air vide." },
+    { "id": "nr_sat_02", "speaker": "marek", "trigger": "act_3_open", "once": true, "text": "Le trafic cargo double au-dessus de l'équateur. Les quais reprennent vie." },
+    { "id": "nr_sat_03", "speaker": "kaelen", "trigger": "act_4_open", "once": true, "text": "Fréquence saturée d'alertes politiques. Quelqu'un en orbite haute a remarqué notre courbe MW." },
+    { "id": "nr_sat_04", "speaker": "elena", "trigger": "act_5_open", "once": true, "text": "Plus de retour arrière. L'anneau se dessine dans la fenêtre du dôme." },
+    { "id": "nr_diorama", "speaker": "kaelen", "trigger": "free_orbit_first", "once": true, "text": "Coupe les cadrans deux secondes. Regarde juste le terminateur passer." },
+    { "id": "nr_trust_elena", "speaker": "elena", "trigger": "trust_high_elena", "once": true, "text": "D'habitude je garde mes valises prêtes dès la première tempête. Pas ici." },
+    { "id": "nr_trust_kaelen", "speaker": "kaelen", "trigger": "trust_high_kaelen", "once": true, "text": "J'ai arrêté d'envoyer une copie double à l'Institut. Mes notes restent sur ta machine." },
+    { "id": "nr_trust_marek", "speaker": "marek", "trigger": "trust_high_marek", "once": true, "text": "Zéro commission cachée sur le dernier lot. Garde-le pour toi, ça ruinerait ma réputation." },
+    { "id": "nr_trust_iris", "speaker": "iris", "trigger": "trust_high_iris", "once": true, "irisAurora": true, "text": "Confiance au-dessus du seuil d'ouverture. Accès aux trois variables de l'équation finale déverrouillé." }
+  ]
+}

@@ -4,14 +4,17 @@
   "github_repo": "Julau49/helios-grid",
   "pages_url": "https://julau49.github.io/helios-grid/",
   "current_phase": 3,
-  "current_step": "pass-1",
-  "last_verified_commit": "779f7a1",
+  "current_step": "pass-2",
+  "last_verified_commit": "0fe429f",
   "last_build_status": "PASS",
-  "completed_steps": ["v1.0-release", "v2.0-soul-overhaul", "hud-ux-fixes", "campaign-pass-0"],
-  "next_step_instructions": "Rédiger les 6 fichiers JSON de la bible narrative (Passe 1).",
+  "completed_steps": ["v1.0-release", "v2.0-soul-overhaul", "hud-ux-fixes", "campaign-pass-0", "campaign-pass-1"],
+  "next_step_instructions": "Implémenter les 6 moteurs narratifs, brancher dans simulation.ts, migrer save_manager.ts et tester.",
   "verified_files": [
-    "CAMPAIGN_AND_NARRATIVE_OVERHAUL.md",
-    "src/engine/narrative_types.ts",
-    "src/engine/types.ts"
+    "src/data/campaign_missions.json",
+    "src/data/mastery_challenges.json",
+    "src/data/anomalies.json",
+    "src/data/relics.json",
+    "src/data/achievements.json",
+    "src/data/radio_narrative.json"
   ]
 }

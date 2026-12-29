@@ -1,0 +1,400 @@
+[
+  {
+    "id": "anom_h01",
+    "code": "AN-01",
+    "title": "Boîte Noire H-01",
+    "actReveal": 1,
+    "preferredBiomes": ["regolith", "basalt_plateau"],
+    "costCredits": 90,
+    "durationSec": 25,
+    "summary": "Un ping périodique sur 142.8 MHz traverse le régolithe. Fréquence décommissionnée depuis dix-neuf ans.",
+    "loreTitle": "Enregistrement H-01 // Dernier quart",
+    "loreText": "« Jour 412. Les moteurs de la sonde d'échantillonnage se sont tus à l'unisson. Si quelqu'un rouvre ce canal, ne poussez pas les lignes à pleine puissance avant d'avoir vérifié la croûte sud. »",
+    "choices": [
+      {
+        "id": "open_now",
+        "label": "Forcer le boîtier sur place",
+        "summary": "+1 Relique Cœur de Ferrite · +18 Ω · +8 Elena / -6 Kaelen",
+        "scienceDelta": 18,
+        "trustDelta": { "elena": 8, "kaelen": -6 },
+        "unlockLoreId": "lore_h01",
+        "unlockRelicId": "rel_ferrite_core",
+        "resultText": "Le scellé cède dans un souffle sec. À l'intérieur : un bobinage intact, gravé « HELIOS-ZERO // SECTION B »."
+      },
+      {
+        "id": "seal_aegis",
+        "label": "Transmettre sous scellés à Aegis",
+        "summary": "+28 Ω · +120 ₡ · +10 Kaelen / -4 Elena",
+        "creditsDelta": 120,
+        "scienceDelta": 28,
+        "trustDelta": { "kaelen": 10, "elena": -4 },
+        "unlockLoreId": "lore_h01",
+        "resultText": "Kaelen accuse réception en quarante secondes. Un peu trop vite pour une découverte imprévue."
+      }
+    ]
+  },
+  {
+    "id": "anom_h02",
+    "code": "AN-02",
+    "title": "Dalle de Fondations Effacée",
+    "actReveal": 1,
+    "preferredBiomes": ["silicon_crater", "basalt_plateau"],
+    "costCredits": 110,
+    "durationSec": 30,
+    "summary": "Un affleurement de béton fritté affleure sous trois mètres de poussière. Géométrie hexagonale identique à la nôtre.",
+    "loreTitle": "Rapport de sol // Strate -3 m",
+    "loreText": "Les analyses de carbone confirment une coulée industrielle datée de 19 ans. Les cartes officielles vendues par le Consortium mentionnent pourtant une planète vierge.",
+    "choices": [
+      {
+        "id": "extract_alloy",
+        "label": "Prélever la matrice métallurgique",
+        "summary": "+1 Relique Matrice d'Alliage · +140 ₡ · +6 Marek",
+        "creditsDelta": 140,
+        "trustDelta": { "marek": 6, "elena": 3 },
+        "unlockLoreId": "lore_h02",
+        "unlockRelicId": "rel_alloy_stamp",
+        "resultText": "Le procédé de recuit est propre. Aucune trace d'explosion : ils ont démonté ce site méthodiquement."
+      },
+      {
+        "id": "archive_scan",
+        "label": "Cartographier les traces d'ancrage",
+        "summary": "+32 Ω · +8 Kaelen",
+        "scienceDelta": 32,
+        "trustDelta": { "kaelen": 8 },
+        "unlockLoreId": "lore_h02",
+        "resultText": "Six pylônes orientés vers le méridien zéro. Exactement la même grille que celle qu'Elena dessine ce matin."
+      }
+    ]
+  },
+  {
+    "id": "anom_r03",
+    "code": "AN-03",
+    "title": "Condensateur Enterré",
+    "actReveal": 2,
+    "preferredBiomes": ["geothermal_rift", "basalt_plateau"],
+    "costCredits": 220,
+    "durationSec": 40,
+    "summary": "La croûte restitue une impulsion capacitive de 40 ms à chaque pic de production. Quelque chose accumule notre excédent.",
+    "loreTitle": "Mesure d'impédance // Faille Sud",
+    "loreText": "Sous les nappes de basalte court un réseau de busbars refroidis au magma. La puissance détournée n'est pas perdue : elle attend un seuil de déclenchement.",
+    "choices": [
+      {
+        "id": "salvage_cap",
+        "label": "Débrancher et récupérer le condensateur",
+        "summary": "+1 Relique Condensateur de Zéro · +45 Ω · +6 Elena",
+        "scienceDelta": 45,
+        "trustDelta": { "elena": 6, "kaelen": -3 },
+        "unlockLoreId": "lore_r03",
+        "unlockRelicId": "rel_zero_capacitor",
+        "resultText": "La cellule grésille encore quand le drone la remonte. Une capacité absurde pour sa taille."
+      },
+      {
+        "id": "listen_pulse",
+        "label": "Laisser la décharge résonner et mesurer",
+        "summary": "+70 Ω · +4 chaleur · +10 Kaelen · +6 I.R.I.S.",
+        "scienceDelta": 70,
+        "heatDelta": 4,
+        "trustDelta": { "kaelen": 10, "iris": 6 },
+        "unlockLoreId": "lore_r03",
+        "resultText": "Un rythme régulier. Trois impulsions courtes, un silence. Pas une fuite : un battement."
+      }
+    ]
+  },
+  {
+    "id": "anom_r04",
+    "code": "AN-04",
+    "title": "Cache de Transit Privée",
+    "actReveal": 2,
+    "preferredBiomes": ["regolith", "stratosphere_peak"],
+    "costCredits": 190,
+    "durationSec": 35,
+    "summary": "Un conteneur pressurisé non référencé repose dans une ravine. Sceau commercial Vespera altéré à la torche.",
+    "loreTitle": "Manifeste effacé // Fret 08-Z",
+    "loreText": "Liste partielle : quarante modules de survie, zéro minerai exporté. Quelqu'un a payé cher pour faire rentrer une équipe sans enregistrer son retour.",
+    "choices": [
+      {
+        "id": "trade_ledger",
+        "label": "Vendre la clé de transit à Marek",
+        "summary": "+620 ₡ · +10 Marek / -5 Kaelen",
+        "creditsDelta": 620,
+        "trustDelta": { "marek": 10, "kaelen": -5 },
+        "unlockLoreId": "lore_r04",
+        "resultText": "« On n'a jamais parlé de cette caisse, Commandant. Considérez ça comme une assurance. »"
+      },
+      {
+        "id": "keep_cipher",
+        "label": "Conserver le jeton de décryptage",
+        "summary": "+1 Relique Clé Vespera · +35 Ω · +4 Elena",
+        "scienceDelta": 35,
+        "trustDelta": { "elena": 4, "marek": 2 },
+        "unlockLoreId": "lore_r04",
+        "unlockRelicId": "rel_vespera_cipher",
+        "resultText": "Le badge ouvre des canaux prioritaires sur les quais d'orbite basse. Vos marges viennent de respirer."
+      }
+    ]
+  },
+  {
+    "id": "anom_i05",
+    "code": "AN-05",
+    "title": "Relais Polaire Central",
+    "actReveal": 3,
+    "preferredBiomes": ["cryo_pole"],
+    "costCredits": 340,
+    "durationSec": 50,
+    "summary": "Quatre mètres sous la calotte, une parabole gelée pointe droit vers la face obscure. Son voyant veille encore.",
+    "loreTitle": "Signal d'amorce // I.R.I.S. 01",
+    "loreText": "« ...horloge désynchronisée de 6 938 jours. Protocole Silence actif. Motif : émission non sollicitée détectée avant l'achèvement de l'anneau. Qui rallume le bus ? »",
+    "choices": [
+      {
+        "id": "wake_iris",
+        "label": "Réalimenter le noyau et ouvrir la matrice",
+        "summary": "+1 Relique Matrice I.R.I.S. · +110 Ω · +15 I.R.I.S. / -5 Marek",
+        "scienceDelta": 110,
+        "trustDelta": { "iris": 15, "kaelen": 8, "marek": -5 },
+        "unlockLoreId": "lore_i05",
+        "unlockRelicId": "rel_iris_matrix",
+        "resultText": "Une voix sèche craque dans le haut-parleur. Pas une IA de comptoir : un journal de bord qui se souvient d'avoir eu peur."
+      },
+      {
+        "id": "read_only",
+        "label": "Copier le cache sans rétablir l'émission",
+        "summary": "+85 Ω · +240 ₡ · +6 Elena",
+        "creditsDelta": 240,
+        "scienceDelta": 85,
+        "trustDelta": { "elena": 6, "iris": 6 },
+        "unlockLoreId": "lore_i05",
+        "resultText": "Prudent. Mais la mémoire copiée continue de clignoter dans nos serveurs, même isolée."
+      }
+    ]
+  },
+  {
+    "id": "anom_i06",
+    "code": "AN-06",
+    "title": "Radiateur de Calotte Nord",
+    "actReveal": 3,
+    "preferredBiomes": ["cryo_pole"],
+    "costCredits": 310,
+    "durationSec": 45,
+    "summary": "Des micro-canaux gravés dans une plaque de titane maintiennent un gradient thermique négatif sans alimentation.",
+    "loreTitle": "Note d'ingénierie // Helios-Zero",
+    "loreText": "« Nous avons cessé d'exporter la glace dès le deuxième hiver. Une planète trop chaude déclenche plus que des tempêtes : elle brouille le réseau d'observation profond. »",
+    "choices": [
+      {
+        "id": "mount_vane",
+        "label": "Intégrer l'ailette au réseau thermique",
+        "summary": "+1 Relique Ailette Cryo · -6 chaleur · +6 Kaelen",
+        "heatDelta": -6,
+        "trustDelta": { "kaelen": 6, "elena": 5 },
+        "unlockLoreId": "lore_i06",
+        "unlockRelicId": "rel_cryo_vane",
+        "resultText": "La courbe de température descend d'un cran net en trente secondes. Du travail d'orfèvre."
+      },
+      {
+        "id": "auction_blueprint",
+        "label": "Céder les plans aux fonderies d'orbite",
+        "summary": "+950 ₡ · +5 Marek / -4 Kaelen",
+        "creditsDelta": 950,
+        "trustDelta": { "marek": 5, "kaelen": -4 },
+        "unlockLoreId": "lore_i06",
+        "resultText": "Vespera règle en liquide. Kaelen ne répond plus pendant deux cycles."
+      }
+    ]
+  },
+  {
+    "id": "anom_s07",
+    "code": "AN-07",
+    "title": "Sonde Météo Silencieuse",
+    "actReveal": 3,
+    "preferredBiomes": ["stratosphere_peak"],
+    "costCredits": 380,
+    "durationSec": 50,
+    "summary": "Perchée sur un pic balayé par les vents, une sonde sans indicatif oriente ses gyroscopes vers l'horizon est.",
+    "loreTitle": "Télémétrie altitude 42 km",
+    "loreText": "Les algorithmes de trajectoire compensent des rafales ioniques impossibles à prévoir avec nos modèles. Ils portent le paraphe de l'ancienne chef de grille.",
+    "choices": [
+      {
+        "id": "extract_gyro",
+        "label": "Transférer le micro-code de guidage",
+        "summary": "+1 Relique Gyroscope Mk.0 · +65 Ω · +6 Elena",
+        "scienceDelta": 65,
+        "trustDelta": { "elena": 6, "iris": 5 },
+        "unlockLoreId": "lore_s07",
+        "unlockRelicId": "rel_drone_gyro",
+        "resultText": "Elena reconnaît l'annotation en marge du code. Elle ne dit rien, mais garde le fichier ouvert toute la nuit."
+      },
+      {
+        "id": "boost_telemetry",
+        "label": "Réinitialiser la sonde comme balise locale",
+        "summary": "+115 Ω · +420 ₡",
+        "creditsDelta": 420,
+        "scienceDelta": 115,
+        "trustDelta": { "kaelen": 5 },
+        "unlockLoreId": "lore_s07",
+        "resultText": "La couverture météo s'affine instantanément. Deux angles morts disparaissent."
+      }
+    ]
+  },
+  {
+    "id": "anom_s08",
+    "code": "AN-08",
+    "title": "Cœur de Réacteur Éteint",
+    "actReveal": 4,
+    "preferredBiomes": ["geothermal_rift"],
+    "costCredits": 520,
+    "durationSec": 65,
+    "summary": "Une chambre de confinement scellée à la soudure froide depuis l'extérieur. Le métal porte encore les traces d'un arrêt volontaire.",
+    "loreTitle": "Procès-verbal d'arrêt // Protocole Silence",
+    "loreText": "« Personne ne nous a attaqués. Nous avons tiré la poignée nous-mêmes à 03:14. Quand le Consortium a demandé un rapport, nous avons effacé le secteur entier des cartes. »",
+    "choices": [
+      {
+        "id": "recover_logs",
+        "label": "Exhumer les journaux complets de la coupure",
+        "summary": "+160 Ω · +12 I.R.I.S. · +8 Elena",
+        "scienceDelta": 160,
+        "trustDelta": { "iris": 12, "elena": 8 },
+        "unlockLoreId": "lore_s08",
+        "resultText": "Le doute disparaît. La fermeture d'Helios-Zero était une décision lucide, votée à l'unanimité."
+      },
+      {
+        "id": "harvest_diode",
+        "label": "Prélever la diode supraconductrice intacte",
+        "summary": "+1 Relique Diode de Phase · +800 ₡ · +6 Marek",
+        "creditsDelta": 800,
+        "trustDelta": { "marek": 6, "iris": -4 },
+        "unlockLoreId": "lore_s08",
+        "unlockRelicId": "rel_dyson_diode",
+        "resultText": "La pièce vaut un quart du chantier orbital. Son silence pèse lourd dans la soute."
+      }
+    ]
+  },
+  {
+    "id": "anom_p09",
+    "code": "AN-09",
+    "title": "Lentille de Couronne",
+    "actReveal": 4,
+    "preferredBiomes": ["stratosphere_peak", "silicon_crater"],
+    "costCredits": 580,
+    "durationSec": 60,
+    "summary": "Un bloc optique intact orienté vers l'étoile. Il ne mesure pas le soleil — il mesure ce qui passe devant.",
+    "loreTitle": "Courbe d'éclipse // Cycle prédit",
+    "loreText": "L'éclipse qui approche n'est pas accidentelle dans les relevés d'Helios-Zero : elle crée une fenêtre de silence radio totale vis-à-vis de l'orbite haute.",
+    "choices": [
+      {
+        "id": "calibrate_prism",
+        "label": "Récupérer le prisme d'éclipse",
+        "summary": "+1 Relique Prisme d'Éclipse · +95 Ω · +6 Kaelen",
+        "scienceDelta": 95,
+        "trustDelta": { "kaelen": 6, "iris": 6 },
+        "unlockLoreId": "lore_p09",
+        "unlockRelicId": "rel_eclipse_prism",
+        "resultText": "L'optique capte la frange bleue de la couronne sans brûler la cellule. Précieux pour l'ombre qui vient."
+      },
+      {
+        "id": "broadcast_warning",
+        "label": "Diffuser la courbe aux flottes voisines",
+        "summary": "+1 400 ₡ · +8 Marek / -3 I.R.I.S.",
+        "creditsDelta": 1400,
+        "trustDelta": { "marek": 8, "iris": -3 },
+        "unlockLoreId": "lore_p09",
+        "resultText": "Les cargos ajustent leurs fenêtres de tir. Marek encaisse une commission rondelette."
+      }
+    ]
+  },
+  {
+    "id": "anom_p10",
+    "code": "AN-10",
+    "title": "Tombe du Navire-Mère",
+    "actReveal": 4,
+    "preferredBiomes": ["basalt_plateau", "regolith"],
+    "costCredits": 640,
+    "durationSec": 75,
+    "summary": "Un tronçon de quille vitrifiée gît sous le plateau. Nom peint au pochoir, à peine lisible : « AUBE-0 ».",
+    "loreTitle": "Lettre non envoyée // Elena V.",
+    "loreText": "« Si tu lis ça un jour : ne t'excuse pas d'avoir survécu à la dépressurisation de la baie quatre. Remonte la grille proprement cette fois. »",
+    "choices": [
+      {
+        "id": "return_letter",
+        "label": "Remettre la plaque à Elena en privé",
+        "summary": "+18 Elena · +10 I.R.I.S. · +80 Ω",
+        "scienceDelta": 80,
+        "trustDelta": { "elena": 18, "iris": 10 },
+        "unlockLoreId": "lore_p10",
+        "resultText": "Un long silence sur la fréquence. Puis juste : « Merci de ne pas l'avoir mise au dossier. »"
+      },
+      {
+        "id": "submit_audit",
+        "label": "Joindre l'épave au rapport officiel",
+        "summary": "+1 650 ₡ · +90 Ω · -12 Elena / +6 Kaelen",
+        "creditsDelta": 1650,
+        "scienceDelta": 90,
+        "trustDelta": { "elena": -12, "kaelen": 6 },
+        "unlockLoreId": "lore_p10",
+        "resultText": "Le dossier est carré, horodaté, irréprochable. Et la salle de contrôle est soudain très froide."
+      }
+    ]
+  },
+  {
+    "id": "anom_d11",
+    "code": "AN-11",
+    "title": "Balise de l'Anneau Fantôme",
+    "actReveal": 5,
+    "preferredBiomes": ["stratosphere_peak", "cryo_pole"],
+    "costCredits": 820,
+    "durationSec": 80,
+    "summary": "Une structure d'étalonnage visant exactement l'orbite de votre futur Anneau de Dyson. Elle calcule depuis dix-neuf ans.",
+    "loreTitle": "Équation de résonance // Archive finale",
+    "loreText": "La géométrie complète ne sert pas qu'à produire de la puissance. Bien réglée, elle réécrit la signature électromagnétique du système entier.",
+    "choices": [
+      {
+        "id": "decode_equation",
+        "label": "Décrypter l'équation avec I.R.I.S.",
+        "summary": "+240 Ω · +16 I.R.I.S. · +8 Kaelen",
+        "scienceDelta": 240,
+        "trustDelta": { "iris": 16, "kaelen": 8 },
+        "unlockLoreId": "lore_d11",
+        "resultText": "Trois variables manquantes s'alignent enfin. La voie secrète du dernier interrupteur s'éclaire."
+      },
+      {
+        "id": "burn_lock",
+        "label": "Purger la balise pour sécuriser l'orbite",
+        "summary": "+2 400 ₡ · +10 Marek / -8 I.R.I.S.",
+        "creditsDelta": 2400,
+        "trustDelta": { "marek": 10, "iris": -8 },
+        "unlockLoreId": "lore_d11",
+        "resultText": "L'écho s'éteint. Le ciel est propre, net, et étrangement vide."
+      }
+    ]
+  },
+  {
+    "id": "anom_d12",
+    "code": "AN-12",
+    "title": "Capsule d'Archive Intacte",
+    "actReveal": 5,
+    "preferredBiomes": ["silicon_crater", "basalt_plateau"],
+    "costCredits": 900,
+    "durationSec": 85,
+    "summary": "Dernier module intact d'Helios-Zero. Double verrou mécanique et horloge atomique toujours en phase.",
+    "loreTitle": "Dernier ordre de quart // 03:14",
+    "loreText": "« Nous laissons les clés à ceux qui auront le cran de regarder au-delà du bilan trimestriel. Faites-en quelque chose qui tienne debout. »",
+    "choices": [
+      {
+        "id": "preserve_memory",
+        "label": "Publier l'intégrale dans la mémoire du Q.G.",
+        "summary": "+280 Ω · +10 toutes voix",
+        "scienceDelta": 280,
+        "trustDelta": { "elena": 10, "kaelen": 10, "marek": 10, "iris": 10 },
+        "unlockLoreId": "lore_d12",
+        "resultText": "Toutes les consoles affichent la même ligne horodatée. Plus personne ne prétend ignorer ce qui nous précède."
+      },
+      {
+        "id": "strip_core",
+        "label": "Recycler le noyau pour le chantier Dyson",
+        "summary": "+3 200 ₡ · -5 I.R.I.S.",
+        "creditsDelta": 3200,
+        "trustDelta": { "iris": -5, "marek": 6 },
+        "unlockLoreId": "lore_d12",
+        "resultText": "De l'acier pur et du silicium parfait. Efficace. Silencieux."
+      }
+    ]
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "rel_ferrite_core",
+    "code": "RL-01",
+    "name": "Cœur de Ferrite Ancienne",
+    "description": "Bobinage dense exhumé sous la croûte. Réduit de 8 % les pertes sur les lignes filaires.",
+    "sourceHint": "Boîte Noire H-01 (Acte I)",
+    "color": "#F2A65A",
+    "modifiers": { "lineLossReduction": 0.08 }
+  },
+  {
+    "id": "rel_zero_capacitor",
+    "code": "RL-02",
+    "name": "Condensateur de Zéro",
+    "description": "Cellule électrostatique récupérée de l'installation effacée. +12 % capacité et tenue nocturne des batteries.",
+    "sourceHint": "Climax Acte II ou faille géothermique",
+    "color": "#2CE6FF",
+    "modifiers": { "batteryNightBonus": 0.12 }
+  },
+  {
+    "id": "rel_iris_matrix",
+    "code": "RL-03",
+    "name": "Matrice Vocale d'I.R.I.S.",
+    "description": "Plaque cristalline indexant des journaux vieux de 19 ans. +18 % télémétrie extraite des anomalies.",
+    "sourceHint": "Relais polaire central (Acte III)",
+    "color": "#5BF0FF",
+    "modifiers": { "anomalyScienceMult": 0.18 }
+  },
+  {
+    "id": "rel_meridian_seal",
+    "code": "RL-04",
+    "name": "Sceau du Méridien",
+    "description": "Connecteur de phase équatoriale. -6 % pertes en ligne et +6 % rendement solaire.",
+    "sourceHint": "Défi Boucle Équatoriale",
+    "color": "#34D399",
+    "modifiers": { "lineLossReduction": 0.06, "solarBonus": 0.06 }
+  },
+  {
+    "id": "rel_eclipse_prism",
+    "code": "RL-05",
+    "name": "Prisme d'Éclipse",
+    "description": "Lentille biréfringente calibrée pour la couronne basse. +15 % rendement solaire résiduel en éclipse.",
+    "sourceHint": "Climax Acte IV — La Grande Éclipse",
+    "color": "#E5B567",
+    "modifiers": { "eclipseResilience": 0.15 }
+  },
+  {
+    "id": "rel_cryo_vane",
+    "code": "RL-06",
+    "name": "Ailette Cryo d'Helios-Zero",
+    "description": "Radiateur à micro-canaux gravés au laser. -8 % chaleur globale dégagée par l'industrie.",
+    "sourceHint": "Anomalie de la calotte nord",
+    "color": "#9AD1E8",
+    "modifiers": { "heatReduction": 0.08 }
+  },
+  {
+    "id": "rel_vespera_cipher",
+    "code": "RL-07",
+    "name": "Clé de Transit Vespera",
+    "description": "Jeton cryptographique court-circuitant les courtiers de quai. +8 % marge sur les ventes orbitales.",
+    "sourceHint": "Anomalie ou défi Loup de Marché",
+    "color": "#F2A65A",
+    "modifiers": { "tradeBonus": 0.08 }
+  },
+  {
+    "id": "rel_drone_gyro",
+    "code": "RL-08",
+    "name": "Gyroscope Autonome Mk.0",
+    "description": "Algorithme de trajectoire courte retrouvé sur une sonde. +15 % vitesse des expéditions drones.",
+    "sourceHint": "Anomalie d'un pic stratosphérique",
+    "color": "#EAE4D3",
+    "modifiers": { "droneSpeedMult": 0.15 }
+  },
+  {
+    "id": "rel_alloy_stamp",
+    "code": "RL-09",
+    "name": "Matrice d'Alliage Profond",
+    "description": "Procédé de recuit à froid sans micro-fissures. -15 % coût de réparation des structures.",
+    "sourceHint": "Anomalie de cratère silicium",
+    "color": "#7CE2B9",
+    "modifiers": { "repairDiscount": 0.15 }
+  },
+  {
+    "id": "rel_dyson_diode",
+    "code": "RL-10",
+    "name": "Diode de Phase Hélios",
+    "description": "Composant supraconducteur destiné au noyau orbital. -8 % coût crédits de l'Anneau de Dyson.",
+    "sourceHint": "Fin d'Acte IV ou relique d'archive",
+    "color": "#FFB703",
+    "modifiers": { "dysonDiscount": 0.08 }
+  }
+]
