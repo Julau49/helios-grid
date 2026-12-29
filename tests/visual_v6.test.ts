@@ -209,6 +209,14 @@ describe('VISUAL_REBUILD_V6 — Verrous shaders, matériaux & géométries diora
     expect(regolithBlock).toContain('softDune');
     // Zéro rond blanc central sur stratosphere_peak
     expect(fsCode).not.toContain('summitMask');
+    // Montagnes lavande sans boules blanches posées sur les cônes (F2b) + retrait oiseaux pixels (F5)
+    const propsCode = stripComments(read('src/render/BiomePropsMesh.ts'));
+    const peakMatch = propsCode.match(/const\s+peakGeo\s*=\s*mergeParts\(\[([\s\S]*?)\]\);/);
+    expect(peakMatch, 'bloc peakGeo introuvable').not.toBeNull();
+    expect(peakMatch![1]).not.toContain('SphereGeometry');
+    expect(peakMatch![1]).toContain('ConeGeometry');
+    expect(propsCode).not.toContain('birdMesh');
+    expect(propsCode).not.toContain('BIRD_COUNT');
     // Vérifier sur plusieurs seeds que l'extracteur de régolithe ne tombe pas sur l'eau
     for (const seed of [2049, 1337, 42, 777, 9999]) {
       const sim = new HeliosSimulation(undefined, seed, 'standard', 'balanced', 0);
