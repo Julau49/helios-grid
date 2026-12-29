@@ -551,7 +551,7 @@ export function App() {
       const sunDir = getSunDirection(visualSunAngle, sim.state.planetModifier);
       sceneMgr.updateSunDirection(sunDir, dt, eclipseFx.getDimFactor());
       planetMesh.update(sunDir, totalTime);
-      biomeProps.update(totalTime);
+      biomeProps.update(totalTime, sunDir);
       eqRing.update(dt, totalTime);
       anomalyMarkers.update(totalTime, sim.state.tick);
       trafficSystem.update(totalTime);
