@@ -170,38 +170,36 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       rimStrength = 0.34;
       rimColor = vec3(0.60, 0.90, 1.0);
     } else if (vBiomeId < 2.5) {
-      // 3. Rivières magmatiques continues 3D (domain-warped sur vLocalDir, zéro plaque par case !)
+      // 3. Lave continue 3D : 60-65 % croûte velours prune-ardoise, 35-40 % veines/rivières chaudes
       vec3 lp = pDir * 6.2;
       float lq = fbm3(lp + vec3(uTime * 0.03, 0.0, -uTime * 0.025));
       float vein = fbm3(lp * 1.45 + vec3(lq * 1.8, -lq * 1.2, uTime * 0.04));
       float ridgeVein = 1.0 - abs(vein * 2.0 - 1.0);
-      float pocket = fbm3(lp * 0.95 + vec3(2.4, -1.7, lq * 0.9));
-      float flowField = max(ridgeVein, pocket * 0.86);
+      float flowField = ridgeVein * 0.82 + fbm3(lp * 0.9 + vec3(2.4, -1.7, lq * 0.7)) * 0.22;
 
-      vec3 crustDark = vec3(0.35, 0.28, 0.41);  // #584868 prune-ardoise veloutée (jamais noire)
-      vec3 crustWarm = vec3(0.43, 0.35, 0.48);  // #6D587A
-      vec3 crustCol = mix(crustDark, crustWarm, smoothstep(0.28, 0.74, lq));
-      // Subtil halo chaud diffusé sur la roche voisine
-      float rockWarm = smoothstep(0.44, 0.74, flowField);
-      crustCol += vec3(0.46, 0.20, 0.16) * rockWarm * 0.32;
+      vec3 crustDark = vec3(0.33, 0.26, 0.39);  // #534263 prune-ardoise veloutée
+      vec3 crustWarm = vec3(0.41, 0.33, 0.46);  // #695476
+      vec3 crustCol = mix(crustDark, crustWarm, smoothstep(0.26, 0.74, lq));
+      float rockWarm = smoothstep(0.56, 0.76, flowField);
+      crustCol += vec3(0.42, 0.18, 0.14) * rockWarm * 0.28;
 
-      float riverMask = smoothstep(0.62, 0.78, flowField);
-      float heatCore = smoothstep(0.62, 0.96, flowField);
+      float riverMask = smoothstep(0.68, 0.83, flowField);
+      float heatCore = smoothstep(0.70, 0.97, flowField);
 
-      vec3 lavaBurgundy = vec3(0.49, 0.17, 0.27); // #7E2C45 bordeaux velours
-      vec3 lavaCoral = vec3(0.89, 0.35, 0.21);    // #E35A36 corail-terracotta
-      vec3 lavaMandarin = vec3(1.00, 0.58, 0.28); // #FF9447 mandarine douce
-      vec3 lavaHoney = vec3(1.00, 0.85, 0.51);    // #FFD982 miel
+      vec3 lavaBurgundy = vec3(0.48, 0.17, 0.27); // #7A2B45 bordeaux velours
+      vec3 lavaCoral = vec3(0.87, 0.35, 0.21);    // #DF5835 corail
+      vec3 lavaApricot = vec3(0.98, 0.56, 0.27);  // #FA9044 abricot
+      vec3 lavaHoney = vec3(1.00, 0.84, 0.51);    // #FFD782 miel (cœur veines fines)
 
-      vec3 lavaCol = mix(lavaBurgundy, lavaCoral, smoothstep(0.05, 0.36, heatCore));
-      lavaCol = mix(lavaCol, lavaMandarin, smoothstep(0.34, 0.68, heatCore));
-      lavaCol = mix(lavaCol, lavaHoney, smoothstep(0.68, 0.98, heatCore));
+      vec3 lavaCol = mix(lavaBurgundy, lavaCoral, smoothstep(0.05, 0.38, heatCore));
+      lavaCol = mix(lavaCol, lavaApricot, smoothstep(0.36, 0.72, heatCore));
+      lavaCol = mix(lavaCol, lavaHoney, smoothstep(0.76, 0.99, heatCore));
 
-      albedo = mix(crustCol, lavaCol * 0.62, riverMask);
-      emissiveAdd = clamp(lavaCol * riverMask * 0.70, vec3(0.0), vec3(1.12));
+      albedo = mix(crustCol, lavaCol * 0.58, riverMask);
+      emissiveAdd = clamp(lavaCol * riverMask * 0.68, vec3(0.0), vec3(1.08));
 
-      specStrength = mix(0.08, 0.24, riverMask);
-      shininess = 20.0;
+      specStrength = mix(0.07, 0.22, riverMask);
+      shininess = 18.0;
       rimColor = vec3(1.0, 0.70, 0.56);
     } else if (vBiomeId < 3.5) {
       // 4. Neige Nacrée & Glace Ciel (#F4FAFF <-> #B4DDF8 + bords #8AD2F4)
@@ -217,18 +215,18 @@ export const PLANET_FRAGMENT_SHADER = /* glsl */ `
       shininess = 32.0;
       rimColor = vec3(0.76, 0.93, 1.0);
     } else if (vBiomeId < 4.5) {
-      // 5. Terrasses Émeraude & Mousse (#4D9E6C / #70C782 / #B3DF8A)
-      float hill = fbm3(pDir * 7.8);
-      float mossPatch = fbm3(pDir * 16.5 + vec3(4.2, 1.1, 7.3));
-      vec3 mossDeep = vec3(0.30, 0.62, 0.42);
-      vec3 meadow = vec3(0.44, 0.78, 0.51);
-      vec3 limeSun = vec3(0.70, 0.87, 0.54);
-      albedo = mix(mossDeep, meadow, smoothstep(0.28, 0.68, hill));
-      albedo = mix(albedo, limeSun, smoothstep(0.56, 0.86, mossPatch) * 0.48);
-      float meadowBlossom = smoothstep(0.68, 0.88, fbm3(pDir * 24.0 + vec3(2.1, 6.3, 1.7)));
-      albedo = mix(albedo, vec3(0.94, 0.92, 0.72), meadowBlossom * dayFactor * 0.22);
-      specStrength = 0.05;
-      shininess = 12.0;
+      // 5. Terrasses Émeraude & Mousse peintes (#55A470 / #6FC484 / #A3D88B)
+      float broadMeadow = fbm3(pDir * 3.8);
+      float hill = fbm3(pDir * 7.8 + vec3(1.2, 0.5, 2.4));
+      vec3 mossDeep = vec3(0.33, 0.64, 0.44);   // #55A470 vert mousse
+      vec3 meadow = vec3(0.44, 0.77, 0.52);     // #6FC484 émeraude douce
+      vec3 limeSun = vec3(0.64, 0.85, 0.55);    // #A3D88B touches soleil lime
+      albedo = mix(mossDeep, meadow, smoothstep(0.24, 0.74, broadMeadow));
+      albedo = mix(albedo, limeSun, smoothstep(0.52, 0.86, hill * 0.6 + broadMeadow * 0.4) * 0.46);
+      float meadowBlossom = smoothstep(0.70, 0.88, fbm3(pDir * 22.0 + vec3(2.1, 6.3, 1.7)));
+      albedo = mix(albedo, vec3(0.94, 0.92, 0.74), meadowBlossom * dayFactor * 0.16);
+      specStrength = 0.04;
+      shininess = 10.0;
       rimColor = vec3(0.68, 0.94, 0.78);
     } else {
       // 6. Crêtes Lavande : vraie roche stratifiée mate (±12 %, zéro plastique uni)

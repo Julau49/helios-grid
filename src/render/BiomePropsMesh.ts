@@ -160,12 +160,11 @@ export class BiomePropsMesh {
     ]);
     const iceMat = makePropShaderMaterial(0.24, 28.0, 0.30, [0.76, 0.93, 1.0], this.sunUniform);
 
-    // 4. geothermal_rift : rares rochers basaltiques arrondis irréguliers (1–2 décalés vers les bords)
+    // 4. geothermal_rift : 1 seul petit rocher volcanique arrondi près du bord extérieur (zéro galet en plein magma)
     const pebbleGeo = mergeParts([
-      tintPart(new THREE.SphereGeometry(0.085, 10, 8).scale(1.25, 0.58, 0.95).translate(0.24, 0.022, 0.14), '#5B496B'),
-      tintPart(new THREE.SphereGeometry(0.056, 9, 7).scale(1.12, 0.62, 1.08).translate(0.14, 0.016, 0.24), '#6E587E'),
+      tintPart(new THREE.SphereGeometry(0.068, 9, 7).scale(1.22, 0.52, 0.92).translate(0.31, 0.015, 0.14), '#5B496B'),
     ]);
-    const pebbleMat = makePropShaderMaterial(0.08, 12.0, 0.22, [1.0, 0.72, 0.54], this.sunUniform);
+    const pebbleMat = makePropShaderMaterial(0.07, 12.0, 0.20, [1.0, 0.72, 0.54], this.sunUniform);
 
     // 5. basalt_plateau : bouquet de 3 petits arbres arrondis propres (tronc brun chaud + feuillage émeraude/menthe)
     const treeGeo = mergeParts([
@@ -278,7 +277,7 @@ export class BiomePropsMesh {
         this.peakMesh.setMatrixAt(pi++, _m);
       } else if (t.biome === 'cryo_pole' && r1 > 0.66) {
         this.iceMesh.setMatrixAt(ii++, _m);
-      } else if (t.biome === 'geothermal_rift' && r1 > 0.65) {
+      } else if (t.biome === 'geothermal_rift' && r1 > 0.75) {
         this.pebbleMesh.setMatrixAt(vi++, _m);
         this.ventSteamTiles.push(t.id);
       } else if (t.biome === 'basalt_plateau' && r1 > 0.38) {
