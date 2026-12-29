@@ -91,6 +91,10 @@ class ProceduralSoundEngine {
     setTimeout(() => this.playTone(680, 420, 0.12, 'sawtooth', 0.1), 160);
   }
 
+  public playRadioSquelch(): void {
+    this.playTone(1450, 920, 0.04, 'triangle', 0.045);
+  }
+
   private playTone(
     freqStart: number,
     freqEnd: number,

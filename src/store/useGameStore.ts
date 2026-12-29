@@ -3,6 +3,11 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { soundEngine } from '../audio/SoundEngine';
 import { canDeliverContract } from '../engine/contract_engine';
 import { TECH_TREE } from '../engine/data_registry';
+import {
+  resetRadioCooldowns,
+  triggerRadioTransmission,
+  type ActiveRadioMessage,
+} from '../engine/radio_engine';
 import { HeliosSimulation, type OfflineReport } from '../engine/simulation';
 import { clearSavedGame, exportSaveBase64, importSaveBase64, loadGameState, saveGameState } from '../engine/save_manager';
 import { canUnlockTech } from '../engine/tech_engine';
@@ -84,6 +89,7 @@ interface GameStore {
   badges: ProjectedBadge[];
   offlineReport: OfflineReport | null;
   toast: { message: string; kind: 'info' | 'success' | 'error'; id: number } | null;
+  activeRadio: ActiveRadioMessage | null;
   titleVisible: boolean;
   hasSavedGame: boolean;
   onBuildTrigger?: (tileId: number) => void;
@@ -113,6 +119,8 @@ interface GameStore {
   setBadges: (badges: ProjectedBadge[]) => void;
   dismissOfflineReport: () => void;
   showToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
+  triggerRadio: (trigger: string, opts?: { tileId?: number; logText?: string }) => void;
+  dismissRadio: (seq?: number) => void;
   focusAlertTile: (tileId: number) => void;
 
   // Actions métier
@@ -259,6 +267,7 @@ export const useGameStore = create<GameStore>()(
     badges: [],
     offlineReport: init.offlineReport,
     toast: null,
+    activeRadio: null,
     titleVisible: true,
     hasSavedGame: init.hasSavedGame,
 
@@ -267,6 +276,7 @@ export const useGameStore = create<GameStore>()(
       soundEngine.unlock();
       soundEngine.playBuildLaser();
       clearSavedGame();
+      resetRadioCooldowns();
       mwHistoryBuf.length = 0;
       const freshSeed = ((Date.now() >>> 0) % 900_000) + 1000;
       const newSim = new HeliosSimulation(undefined, freshSeed, 'standard', 'balanced', 0);
@@ -277,17 +287,22 @@ export const useGameStore = create<GameStore>()(
         selectedTileId: null,
         activeModal: null,
         offlineReport: null,
+        activeRadio: null,
         hud: buildSnapshot(newSim, null),
       });
       get().onPlanetReset?.();
       get().onLandingTrigger?.();
+      setTimeout(() => get().triggerRadio('landing'), 1600);
     },
     resumeColony: () => {
       soundEngine.unlock();
       soundEngine.playClick();
-      const { sim, onFocusTile } = get();
+      const { sim, onFocusTile, offlineReport } = get();
       set({ titleVisible: false });
       onFocusTile?.(sim.getHQTileId());
+      if (offlineReport) {
+        setTimeout(() => get().triggerRadio('offline_return'), 900);
+      }
     },
     refreshSnapshot: () => {
       const { sim, selectedTileId } = get();
@@ -329,6 +344,19 @@ export const useGameStore = create<GameStore>()(
         if (get().toast?.id === id) set({ toast: null });
       }, 2800);
     },
+    triggerRadio: (trigger, opts) => {
+      const { sim } = get();
+      const msg = triggerRadioTransmission(sim.state, sim.tiles, trigger, opts);
+      if (msg) {
+        soundEngine.playRadioSquelch();
+        set({ activeRadio: msg });
+      }
+    },
+    dismissRadio: (seq) => {
+      const cur = get().activeRadio;
+      if (!cur) return;
+      if (seq === undefined || cur.seq === seq) set({ activeRadio: null });
+    },
     focusAlertTile: (tileId) => {
       get().onFocusTile?.(tileId);
       get().selectTile(tileId);
@@ -346,6 +374,12 @@ export const useGameStore = create<GameStore>()(
         soundEngine.playBuildLaser();
         onBuildTrigger?.(tileId);
         showToast('Construction orbitale engagée', 'success');
+        if (typeId === 'tokamak_fusion') get().triggerRadio('first_tokamak', { tileId });
+        else if (typeId === 'cryo_tower') get().triggerRadio('first_cryo_tower', { tileId });
+        else if (typeId === 'space_elevator') get().triggerRadio('first_space_elevator', { tileId });
+        else if (typeId === 'laser_relay') get().triggerRadio('first_laser_relay', { tileId });
+        else if (typeId === 'drone_hub') get().triggerRadio('first_drone_hub', { tileId });
+        else if (typeId === 'quantum_factory') get().triggerRadio('first_quantum_factory', { tileId });
         refreshSnapshot();
       }
     },
@@ -389,29 +423,41 @@ export const useGameStore = create<GameStore>()(
       get().refreshSnapshot();
     },
     unlockTech: (techId) => {
-      const { sim, refreshSnapshot, showToast } = get();
+      const { sim, refreshSnapshot, showToast, triggerRadio } = get();
       if (sim.unlockTechnology(techId)) {
         soundEngine.playSuccess();
         showToast('Technologie débloquée', 'success');
+        const count = sim.state.unlockedTechs.length;
+        if (count === 1) triggerRadio('tech_first');
+        else if (count === 10) triggerRadio('tech_milestone_10');
+        else if (count === 25) triggerRadio('tech_milestone_25');
+        else if (count === 45) triggerRadio('tech_milestone_45');
         refreshSnapshot();
       } else {
         soundEngine.playError();
       }
     },
     chooseDoctrine: (d) => {
-      const { sim, refreshSnapshot, showToast } = get();
+      const { sim, refreshSnapshot, showToast, triggerRadio } = get();
       if (sim.chooseDoctrine(d)) {
         soundEngine.playSuccess();
         showToast('Doctrine planétaire ratifiée', 'success');
+        if (d === 'heavy_industry') triggerRadio('doctrine_heavy');
+        else if (d === 'cryo_balance') triggerRadio('doctrine_cryo');
+        else if (d === 'orbital_arbitrage') triggerRadio('doctrine_arbitrage');
         refreshSnapshot();
       }
     },
     sellResource: (r, qty) => {
-      const { sim, refreshSnapshot, showToast } = get();
+      const { sim, refreshSnapshot, showToast, triggerRadio } = get();
+      const entry = sim.state.market[r];
+      const aboveAvg = entry.price > entry.equilibrium * 1.03;
       const res = sim.sell(r, qty);
       if (res.ok) {
         soundEngine.playSuccess();
         showToast(`Vendu : +${Math.round(res.netCredits)} ₡`, 'success');
+        if (res.netCredits >= 2500) triggerRadio('big_sale');
+        else if (aboveAvg && res.netCredits >= 120) triggerRadio('first_profitable_sale');
         refreshSnapshot();
       } else {
         soundEngine.playError();
@@ -448,10 +494,12 @@ export const useGameStore = create<GameStore>()(
       }
     },
     deliverContract: (id) => {
-      const { sim, refreshSnapshot, showToast } = get();
+      const { sim, refreshSnapshot, showToast, triggerRadio } = get();
       if (sim.deliverOffer(id)) {
         soundEngine.playSuccess();
         showToast('Livraison confirmée ! Prime créditée.', 'success');
+        if (sim.state.contractStreak >= 3) triggerRadio('contract_streak');
+        else triggerRadio('contract_completed');
         refreshSnapshot();
       } else {
         soundEngine.playError();
@@ -485,12 +533,13 @@ export const useGameStore = create<GameStore>()(
       }
     },
     advanceDyson: () => {
-      const { sim, refreshSnapshot, showToast, onDysonStageUp } = get();
+      const { sim, refreshSnapshot, showToast, onDysonStageUp, triggerRadio } = get();
       const res = sim.advanceDyson();
       if (res.ok) {
         soundEngine.playSuccess();
         onDysonStageUp?.();
         showToast(`Stade ${sim.state.dysonStage}/5 de l’Anneau de Dyson achevé !`, 'success');
+        triggerRadio(`dyson_${sim.state.dysonStage}`);
         refreshSnapshot();
       } else {
         soundEngine.playError();

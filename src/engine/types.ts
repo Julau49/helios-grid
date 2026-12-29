@@ -99,6 +99,13 @@ export interface ActiveDilemma {
   }>;
 }
 
+export interface ColonyLogEntry {
+  cycle: number;
+  tick: number;
+  text: string;
+  speaker?: 'elena' | 'kaelen' | 'marek' | 'system';
+}
+
 export interface GameState {
   saveVersion: number;
   seed: number;
@@ -136,6 +143,8 @@ export interface GameState {
   firstDuskWarned?: boolean;
   firstNightSurvived?: boolean;
   hasSeenFirstNight?: boolean;
+  seenTransmissions?: string[];
+  colonyLog?: ColonyLogEntry[];
   onboardingStep: number;
   autoSellThresholds: Partial<Record<ResourceId, number>>;
   stats: {

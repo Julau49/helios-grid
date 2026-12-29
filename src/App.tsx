@@ -27,6 +27,7 @@ import { DysonModal } from './ui/DysonModal';
 import { EventBanner } from './ui/EventBanner';
 import { MarketModal } from './ui/MarketModal';
 import { OfflineReportModal } from './ui/OfflineReportModal';
+import { RadioComms } from './ui/RadioComms';
 import { SettingsSaveModal } from './ui/SettingsSaveModal';
 import { TechTreeModal } from './ui/TechTreeModal';
 import { TileInspectorSheet } from './ui/TileInspectorSheet';
@@ -246,6 +247,9 @@ export function App() {
     let texAccum = 0;
     let totalTime = 0;
     let visualSunAngle = store.sim.state.sunAngle;
+    let prevBlackout = store.sim.lastPower.blackoutRemainingSec > 0;
+    let prevHeatHigh = store.sim.state.globalHeat >= 65;
+    let prevStormId = '';
     const sunRadPerSec = (Math.PI * 2) / ECONOMY_CONFIG.ticksPerCycle;
 
     const loop = (now: number) => {
@@ -275,12 +279,59 @@ export function App() {
           if (out.eraAdvancedTo) {
             soundEngine.playSuccess();
             cur.showToast(`Ère ${out.eraAdvancedTo} atteinte !`, 'success');
+            cur.triggerRadio(`era_${out.eraAdvancedTo}`);
           }
           if (out.newDilemma) {
             soundEngine.playAlert();
           }
           for (const m of out.meteorEvents) {
             weatherVfx.spawnMeteor(m.targetTileId, m.intercepted, m.defenderTileId);
+            if (m.intercepted) cur.triggerRadio('first_meteor_intercept', { tileId: m.targetTileId });
+            else cur.triggerRadio('meteor_impact', { tileId: m.targetTileId });
+          }
+          // Déclencheurs radio organiques (premier crépuscule, première nuit, pannes, chaleur, tempêtes)
+          const hqDot = sim.getHQSunDot();
+          if (!sim.state.firstDuskWarned && sim.state.tick >= 4 && hqDot > 0.08 && hqDot < 0.42) {
+            sim.state.firstDuskWarned = true;
+            cur.triggerRadio('first_dusk_approach', { tileId: sim.getHQTileId() });
+          }
+          if (hqDot < -0.05) {
+            sim.state.hasSeenFirstNight = true;
+            if (!sim.hasBackupStorageBeyondHQ()) {
+              cur.triggerRadio('first_night_emergency', { tileId: sim.getHQTileId() });
+            }
+          } else if (sim.state.hasSeenFirstNight && !sim.state.firstNightSurvived && hqDot > 0.15) {
+            sim.state.firstNightSurvived = true;
+            if (sim.state.stats.blackoutsCount === 0) {
+              cur.triggerRadio('first_night_survived', { tileId: sim.getHQTileId() });
+            }
+          }
+          const inBlackout = out.power.blackoutRemainingSec > 0;
+          if (inBlackout && !prevBlackout) {
+            cur.triggerRadio(sim.state.stats.blackoutsCount <= 1 ? 'first_blackout' : 'blackout_repeat');
+          } else if (!inBlackout && prevBlackout) {
+            cur.triggerRadio('grid_recovered');
+          }
+          prevBlackout = inBlackout;
+          if (!inBlackout && out.power.brownoutTimerSec >= 4) {
+            cur.triggerRadio('first_brownout');
+          }
+          if (sim.state.globalHeat >= 80) {
+            cur.triggerRadio('heat_critical_80');
+          } else if (sim.state.globalHeat >= 65) {
+            prevHeatHigh = true;
+            cur.triggerRadio('heat_high_65');
+          } else if (prevHeatHigh && sim.state.globalHeat < 48) {
+            prevHeatHigh = false;
+            cur.triggerRadio('heat_cooled');
+          }
+          const ev = sim.state.activeEvents[0];
+          if (ev && ev.id !== prevStormId) {
+            prevStormId = ev.id;
+            if (out.events.auroraActive) cur.triggerRadio('solar_flare', { tileId: ev.targetTileId });
+            else if (out.events.isStormActive) cur.triggerRadio('storm_region', { tileId: ev.targetTileId });
+          } else if (!ev) {
+            prevStormId = '';
           }
           if (sim.state.tick % 2 === 0) {
             pushMwHistorySample(sim.lastPower.netFlowMW);
@@ -408,10 +459,11 @@ export function App() {
         style={{ height: 'env(safe-area-inset-top)' }}
       />
 
-      {/* Stack haut en flux Flexbox : zéro chevauchement entre TopBar et EventBanner */}
+      {/* Stack haut en flux Flexbox : zéro chevauchement entre TopBar, Radio et EventBanner */}
       {!titleVisible && (
         <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right px-2 flex flex-col items-center gap-1.5 pointer-events-none">
           <TopTelemetryBar />
+          <RadioComms />
           <EventBanner />
         </div>
       )}

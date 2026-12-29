@@ -1,0 +1,80 @@
+[
+  { "id": "land_1", "speaker": "elena", "trigger": "landing", "once": true, "text": "Pieds au sol sur {planet}. Le dôme tient la pression, le café est tiède. On branche la grille." },
+  { "id": "land_2", "speaker": "kaelen", "trigger": "landing", "once": true, "text": "Magnifique régolithe sur {region}. Écoutez ce silence — il ne durera pas dès que vos foreuses s'éveilleront." },
+  { "id": "land_3", "speaker": "marek", "trigger": "landing", "once": true, "text": "Jolie prise de risque, Commandant. Vespera parie déjà sur votre première cargaison. Ne nous décevez pas." },
+
+  { "id": "dusk_1", "speaker": "elena", "trigger": "first_dusk_approach", "once": true, "text": "Le terminateur glisse droit sur le Q.G. Sans batterie en réserve, on passe la nuit aux lampes de secours." },
+  { "id": "dusk_2", "speaker": "kaelen", "trigger": "first_dusk_approach", "once": true, "text": "L'ombre arrive sur {region}. La chute thermique sera rapide : surveillez votre bilan avant le noir complet." },
+
+  { "id": "night_em_1", "speaker": "elena", "trigger": "first_night_emergency", "once": true, "text": "Balises en rouge ambré. Le Q.G. tient sur sa réserve, mais on n'a aucune marge. Ajoutez du stockage au lever du jour." },
+  { "id": "night_em_2", "speaker": "elena", "trigger": "first_night_emergency", "once": false, "cooldownTicks": 180, "text": "Tension basse côté nuit sur {region}. Les projecteurs de secours font tout ce qu'ils peuvent." },
+
+  { "id": "night_ok_1", "speaker": "elena", "trigger": "first_night_survived", "once": true, "text": "Première nuit franchie sans coupure ! Le soleil revient sur {region} et mon rythme cardiaque redescend." },
+  { "id": "night_ok_2", "speaker": "kaelen", "trigger": "first_night_survived", "once": true, "text": "Cycle nocturne propre. Vos accus encaissent bien la dérive thermique de l'aube." },
+
+  { "id": "brown_1", "speaker": "elena", "trigger": "first_brownout", "once": true, "text": "Les lampes vacillent ! On tire plus de MW qu'on en sort. Mettez une usine en veille ou posez du solaire." },
+  { "id": "brown_2", "speaker": "elena", "trigger": "first_brownout", "once": false, "cooldownTicks": 160, "text": "Sous-tension critique détectée. Les bobinages grognent dans la salle de contrôle." },
+
+  { "id": "black_1", "speaker": "elena", "trigger": "first_blackout", "once": true, "text": "Tout a sauté. Coupure franche. Respirez, laissez le disjoncteur réarmer et coupez le surplus de charge." },
+  { "id": "black_2", "speaker": "marek", "trigger": "first_blackout", "once": false, "cooldownTicks": 240, "text": "Votre réseau clignote depuis l'orbite haute. Les primes de retard ne pardonnent pas, Commandant." },
+  { "id": "black_rep", "speaker": "elena", "trigger": "blackout_repeat", "once": false, "cooldownTicks": 220, "text": "Deuxième plongée dans le noir. Il nous faut des batteries ou le délestage intelligent, vite." },
+  { "id": "recov_1", "speaker": "elena", "trigger": "grid_recovered", "once": false, "cooldownTicks": 150, "text": "Fréquence revenue à 50 Hz. Les gyroscopes respirent à nouveau." },
+
+  { "id": "sale_1", "speaker": "marek", "trigger": "first_profitable_sale", "once": true, "text": "Vente propre au-dessus du cours moyen. Vous avez du flair — gardez-le quand le marché s'affolera." },
+  { "id": "sale_2", "speaker": "marek", "trigger": "first_profitable_sale", "once": false, "cooldownTicks": 240, "text": "Joli tir sur le carnet d'ordres. Le cargo est déjà en montée orbitale." },
+  { "id": "big_sale_1", "speaker": "marek", "trigger": "big_sale", "once": true, "text": "Voilà un fret qui pèse lourd ! Mon terminal clignote vert jusqu'aux lunes extérieures." },
+  { "id": "big_sale_2", "speaker": "marek", "trigger": "big_sale", "once": false, "cooldownTicks": 220, "text": "Un beau virement sur votre ligne de crédit. Le Syndicat salue l'efficacité." },
+
+  { "id": "ctr_1", "speaker": "marek", "trigger": "contract_completed", "once": false, "cooldownTicks": 90, "text": "Livraison reçue intacte en orbite basse. Prime débloquée." },
+  { "id": "ctr_2", "speaker": "elena", "trigger": "contract_completed", "once": false, "cooldownTicks": 120, "text": "Un contrat de plus dans la boîte. La soute de fret tourne comme une horloge." },
+  { "id": "ctr_3", "speaker": "kaelen", "trigger": "contract_completed", "once": false, "cooldownTicks": 140, "text": "Échantillons conformes au cahier des charges. Nos labos vous remercient." },
+  { "id": "streak_1", "speaker": "marek", "trigger": "contract_streak", "once": true, "text": "Trois livraisons sans fausse note. Vos marges viennent de gagner du muscle." },
+  { "id": "streak_2", "speaker": "marek", "trigger": "contract_streak", "once": false, "cooldownTicks": 300, "text": "Votre fiabilité commence à faire jaser sur les quais d'Hélios. Continuez." },
+
+  { "id": "met_ok_1", "speaker": "elena", "trigger": "first_meteor_intercept", "once": true, "text": "Impact évité en plein vol ! La tourelle laser a vaporisé ce caillou avant qu'il ne touche le sol." },
+  { "id": "met_ok_2", "speaker": "elena", "trigger": "first_meteor_intercept", "once": false, "cooldownTicks": 180, "text": "Météorite pulvérisée en haute altitude. De la belle poussière étoilée." },
+  { "id": "met_hit_1", "speaker": "elena", "trigger": "meteor_impact", "once": true, "text": "Touché sur {region} ! L'onde a secoué jusqu'à ma tasse. Vérifiez l'intégrité du secteur." },
+  { "id": "met_hit_2", "speaker": "elena", "trigger": "meteor_impact", "once": false, "cooldownTicks": 180, "text": "Impact confirmé sur {region}. Pensez à réparer avant la prochaine salve." },
+
+  { "id": "storm_1", "speaker": "kaelen", "trigger": "storm_region", "once": false, "cooldownTicks": 160, "text": "Tempête détectée sur {region}. Les aurores grimpent en flèche — chargez les condensateurs." },
+  { "id": "storm_2", "speaker": "elena", "trigger": "storm_region", "once": false, "cooldownTicks": 180, "text": "Front électrique au-dessus de {region}. L'usure grimpe, gardez vos drones prêts." },
+  { "id": "storm_3", "speaker": "marek", "trigger": "storm_region", "once": false, "cooldownTicks": 200, "text": "Mauvais temps sur {region}. Tant que vos cargos décollent, le reste est du décor." },
+
+  { "id": "flare_1", "speaker": "kaelen", "trigger": "solar_flare", "once": false, "cooldownTicks": 200, "text": "Éruption stellaire confirmée. Le champ magnétique s'illumine aux pôles — spectacle fascinant." },
+  { "id": "flare_2", "speaker": "elena", "trigger": "solar_flare", "once": false, "cooldownTicks": 200, "text": "Pic de flux solaire ! Nos panneaux vont chanter, mais la température aussi." },
+
+  { "id": "b_tokamak", "speaker": "elena", "trigger": "first_tokamak", "once": true, "text": "Plasma stable dans le tore. On vient de dompter une étoile miniature sur {planet}." },
+  { "id": "b_cryo", "speaker": "kaelen", "trigger": "first_cryo_tower", "once": true, "text": "Premier panache cryo visible depuis l'orbite. La planète nous dira merci." },
+  { "id": "b_elev", "speaker": "marek", "trigger": "first_space_elevator", "once": true, "text": "Le câble s'élance vers le vide. Zéro taxe de lancement. Le secteur nous appartient." },
+  { "id": "b_laser", "speaker": "elena", "trigger": "first_laser_relay", "once": true, "text": "Faisceau verrouillé entre deux hémisphères. Plus aucune perte de transit. Propre." },
+  { "id": "b_drone", "speaker": "elena", "trigger": "first_drone_hub", "once": true, "text": "Les essaims autonomes décollent. Mes équipes vont enfin dormir un peu." },
+  { "id": "b_quant", "speaker": "kaelen", "trigger": "first_quantum_factory", "once": true, "text": "Usine quantique en ligne. La précision supraconductrice ouvre la porte du projet Dyson." },
+
+  { "id": "heat_65_1", "speaker": "kaelen", "trigger": "heat_high_65", "once": true, "text": "Signature thermique à plus de 65 %. L'atmosphère se charge et l'Institut s'inquiète." },
+  { "id": "heat_65_2", "speaker": "kaelen", "trigger": "heat_high_65", "once": false, "cooldownTicks": 240, "text": "Trop de chaleur accumulée autour de {region}. Déployez du refroidissement cryo." },
+  { "id": "heat_80", "speaker": "kaelen", "trigger": "heat_critical_80", "once": false, "cooldownTicks": 220, "text": "Seuil critique franchi ! Les tempêtes ioniques vont s'acharner tant qu'on ne dissipe pas." },
+  { "id": "heat_cool", "speaker": "kaelen", "trigger": "heat_cooled", "once": true, "text": "Courbe thermique stabilisée. Vos radiateurs font un travail remarquable." },
+
+  { "id": "doc_heavy", "speaker": "elena", "trigger": "doctrine_heavy", "once": true, "text": "Doctrine Industrielle Lourde actée. Plus de cadence, plus de chaleur. Je sors les soudeurs." },
+  { "id": "doc_cryo", "speaker": "kaelen", "trigger": "doctrine_cryo", "once": true, "text": "Doctrine Cryo-Équilibre ratifiée. L'Institut Aegis appuie désormais pleinement votre science." },
+  { "id": "doc_arb", "speaker": "marek", "trigger": "doctrine_arbitrage", "once": true, "text": "Arbitrage Orbital signé ! Bienvenue dans la cour des grands négociants." },
+
+  { "id": "era_2", "speaker": "elena", "trigger": "era_2", "once": true, "text": "On quitte le stade de l'avant-poste. Il est temps de choisir une Doctrine pour {planet}." },
+  { "id": "era_3", "speaker": "kaelen", "trigger": "era_3", "once": true, "text": "Ère Cryo & Fusion ouverte. Les pôles et le deutérium deviennent votre cœur vital." },
+  { "id": "era_4", "speaker": "marek", "trigger": "era_4", "once": true, "text": "Ère de la Supraconductivité. Préparez l'Ascenseur Orbital, les gros contrats arrivent." },
+  { "id": "era_5", "speaker": "elena", "trigger": "era_5", "once": true, "text": "Nous y sommes : projet Anneau de Dyson autorisé. Levons les yeux vers l'orbite." },
+
+  { "id": "dys_1", "speaker": "elena", "trigger": "dyson_1", "once": true, "text": "Ancres orbitales fixées. {planet} porte désormais une couronne d'acier." },
+  { "id": "dys_2", "speaker": "kaelen", "trigger": "dyson_2", "once": true, "text": "Le squelette torique se referme autour de l'équateur. Les relevés gravitationnels sont parfaits." },
+  { "id": "dys_3", "speaker": "marek", "trigger": "dyson_3", "once": true, "text": "Les collecteurs brillent jusqu'aux stations marchandes. Tout le secteur retient son souffle." },
+  { "id": "dys_4", "speaker": "elena", "trigger": "dyson_4", "once": true, "text": "Relais supraconducteurs synchros. Plus qu'un dernier saut pour allumer le Cœur Hélios." },
+  { "id": "dys_5", "speaker": "elena", "trigger": "dyson_5", "once": true, "text": "Cœur Hélios actif. On a bâti un monument visible depuis l'autre bout de la galaxie." },
+
+  { "id": "off_1", "speaker": "elena", "trigger": "offline_return", "once": false, "cooldownTicks": 120, "text": "Bon retour à bord. L'équipage automatique a tenu la grille pendant votre absence." },
+  { "id": "off_2", "speaker": "marek", "trigger": "offline_return", "once": false, "cooldownTicks": 180, "text": "Les silos ont continué à tourner pendant votre repos. Jetons un œil aux marges." },
+
+  { "id": "tech_1", "speaker": "kaelen", "trigger": "tech_first", "once": true, "text": "Première percée technologique enregistrée. L'impulsion traverse déjà les conduits." },
+  { "id": "tech_10", "speaker": "elena", "trigger": "tech_milestone_10", "once": true, "text": "Dix brevets en service ! La colonie commence à ressembler à une vraie ingénierie." },
+  { "id": "tech_25", "speaker": "kaelen", "trigger": "tech_milestone_25", "once": true, "text": "Vingt-cinq systèmes maîtrisés. Votre maîtrise dépasse les prévisions initiales." },
+  { "id": "tech_45", "speaker": "marek", "trigger": "tech_milestone_45", "once": true, "text": "Quarante-cinq percées. Plus personne ne doute que vous contrôlez ce secteur." }
+]

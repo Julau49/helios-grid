@@ -9,6 +9,7 @@ import {
   CreditIcon,
   HeatIcon,
   HelpIcon,
+  LogIcon,
   PauseIcon,
   PlayIcon,
   ScienceIcon,
@@ -17,6 +18,7 @@ import {
   SoundOnIcon,
   SpeedIcon,
 } from './Icons';
+import { ColonyLogModal } from './ColonyLogModal';
 import { QuickHelpModal } from './QuickHelpModal';
 
 function fmt(n: number): string {
@@ -36,6 +38,7 @@ export function TopTelemetryBar() {
   const openModal = useGameStore((s) => s.openModal);
   const [expanded, setExpanded] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
 
   const planetId = getPlanetIdentity(sim.state.seed);
   const batteryPct = hud.maxStorageMWh > 0 ? Math.min(100, Math.round((hud.storedMWh / hud.maxStorageMWh) * 100)) : 0;
@@ -127,6 +130,14 @@ export function TopTelemetryBar() {
             </button>
             <button
               type="button"
+              onClick={() => setLogOpen(true)}
+              className="w-7 h-7 aero-btn flex items-center justify-center text-[#EAE4D3]/80 hover:bg-white/5"
+              aria-label="Carnet de colonie"
+            >
+              <LogIcon className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={() => setHelpOpen(true)}
               className="w-7 h-7 aero-btn flex items-center justify-center text-[#F2A65A]/90 hover:bg-white/5"
               aria-label="Guide rapide"
@@ -208,6 +219,7 @@ export function TopTelemetryBar() {
         )}
       </div>
       <QuickHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <ColonyLogModal open={logOpen} onClose={() => setLogOpen(false)} />
     </>
   );
 }
