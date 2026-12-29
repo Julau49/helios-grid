@@ -48,5 +48,5 @@
 | ART-02 | H4.2 | FIXED | `src/render/PlanetMesh.ts` | 6 biomes pastel-vibrants (sable doré, lagon azur, prune/corail, neige nacrée, émeraude, lavande), diffuse enveloppée, biseaux lumineux | `tests/shader_safety.test.ts` + build 4,65 s |
 | ART-03 | H4.2 | FIXED | `src/render/AtmosphereMesh.ts` | Halo Rayleigh azur éclatant + 22 grappes de nuages blancs cotonneux 3D (`InstancedMesh`) | `tests/shader_safety.test.ts` + build 4,65 s |
 | ART-04 | H4.3 | FIXED | `src/render/BiomePropsMesh.ts` | Décors miniatures arrondis (cristaux azur, collines lavande, neige nacrée, bassins corail fumants, bosquets émeraude, dunes dorées) + 14 planeurs/oiseaux blancs | `tests/shader_safety.test.ts` + build 4,85 s |
-| ART-05 | H4.4 | TODO | - | Maquettes céramique crème / sarcelle / corail terracotta / sauge / laiton + ombres indigo + Ascenseur élégant | - |
+| ART-05 | H4.4a/b | FIXED | `src/render/BuildingFactory.ts`, `buildings/*Models.ts` | Maquettes céramique crème / sarcelle / corail terracotta / sauge / laiton, ombres indigo, panaches doux, accents Diorama sur 22 modèles | Tests 10/10 (`56/56` PASS), build 5,07 s |
 | ART-06 | H4.5 | TODO | - | Dézoom fort caméra (défaut `19.5` adaptatif portrait, `min 9.8`, `max 38.0`, `title 18.5`, `tour 25.0`) | - |

@@ -165,13 +165,13 @@ export function buildIndustryModels(): Record<string, BuildingGeometrySpec> {
   ]);
 
   return {
-    regolith_extractor: { staticGeo: regStatic, titaniumGeo: regTi, accentGeo: regAccent, animGeo: regAnim, animType: 'spinDrum', accentColor: 0xffb703, emissiveIntensity: 1.5, materialKind: 'steel' },
-    silicon_drill: { staticGeo: siStatic, titaniumGeo: siTi, animGeo: siAnim, animType: 'spinY', accentColor: 0x7fd8ff, emissiveIntensity: 1.9, materialKind: 'steel' },
-    cryo_collector: { staticGeo: cryoStatic, titaniumGeo: cryoTi, accentGeo: cryoAccent, accentColor: 0x7fd8ff, emissiveIntensity: 1.8, materialKind: 'steel' },
-    alloy_foundry: { staticGeo: foundryStatic, titaniumGeo: foundryTi, accentGeo: foundryAccent, accentColor: 0xff4d00, emissiveIntensity: 2.3, materialKind: 'grid' },
-    micro_fab: { staticGeo: microStatic, titaniumGeo: microTi, accentGeo: microAccent, accentColor: 0x38bdf8, emissiveIntensity: 2.0, materialKind: 'grid' },
-    deuterium_refinery: { staticGeo: d2Static, titaniumGeo: d2Ti, accentGeo: d2Accent, accentColor: 0x00e5ff, emissiveIntensity: 2.2, materialKind: 'steel' },
-    quantum_factory: { staticGeo: qStatic, titaniumGeo: qTi, animGeo: qAnim, animType: 'spinY', accentColor: 0x00ff9d, emissiveIntensity: 2.9, materialKind: 'steel' },
-    stratosphere_harvester: { staticGeo: he3Static, titaniumGeo: he3Ti, animGeo: he3Anim, animType: 'spinY', accentColor: 0xffb703, emissiveIntensity: 2.5, materialKind: 'steel' },
+    regolith_extractor: { staticGeo: regStatic, titaniumGeo: regTi, accentGeo: regAccent, animGeo: regAnim, animType: 'spinDrum', accentColor: 0xf4be6b, emissiveIntensity: 1.25, materialKind: 'steel' },
+    silicon_drill: { staticGeo: siStatic, titaniumGeo: siTi, animGeo: siAnim, animType: 'spinY', accentColor: 0x8ad8ff, emissiveIntensity: 1.35, materialKind: 'steel' },
+    cryo_collector: { staticGeo: cryoStatic, titaniumGeo: cryoTi, accentGeo: cryoAccent, accentColor: 0xa8e8ff, emissiveIntensity: 1.3, materialKind: 'steel' },
+    alloy_foundry: { staticGeo: foundryStatic, titaniumGeo: foundryTi, accentGeo: foundryAccent, accentColor: 0xff7a59, emissiveIntensity: 1.45, materialKind: 'grid' },
+    micro_fab: { staticGeo: microStatic, titaniumGeo: microTi, accentGeo: microAccent, accentColor: 0x6ce0ff, emissiveIntensity: 1.35, materialKind: 'grid' },
+    deuterium_refinery: { staticGeo: d2Static, titaniumGeo: d2Ti, accentGeo: d2Accent, accentColor: 0x7ce8ff, emissiveIntensity: 1.4, materialKind: 'steel' },
+    quantum_factory: { staticGeo: qStatic, titaniumGeo: qTi, animGeo: qAnim, animType: 'spinY', accentColor: 0x67d8a8, emissiveIntensity: 1.55, materialKind: 'steel' },
+    stratosphere_harvester: { staticGeo: he3Static, titaniumGeo: he3Ti, animGeo: he3Anim, animType: 'spinY', accentColor: 0xf4be6b, emissiveIntensity: 1.45, materialKind: 'steel' },
   };
 }

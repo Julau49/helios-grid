@@ -225,11 +225,11 @@ export function buildEnergyModels(): Record<string, BuildingGeometrySpec> {
   ]);
 
   return {
-    solar_panel: { staticGeo: solarStatic, titaniumGeo: solarTi, accentGeo: solarAccent, animGeo: solarAnim, animType: 'tiltSun', accentColor: 0x38bdf8, emissiveIntensity: 1.5, materialKind: 'solar' },
-    battery_ls: { staticGeo: batStatic, titaniumGeo: batTi, accentGeo: batAccent, accentColor: 0x00ff9d, emissiveIntensity: 1.9, materialKind: 'steel' },
-    geothermal_plant: { staticGeo: geoStatic, titaniumGeo: geoTi, accentGeo: geoAccent, accentColor: 0xff4d00, emissiveIntensity: 2.3, materialKind: 'grid' },
-    tokamak_fusion: { staticGeo: tokStatic, titaniumGeo: tokTi, animGeo: tokAnim, animType: 'pulse', accentColor: 0x00e5ff, emissiveIntensity: 2.8, materialKind: 'steel' },
-    storm_condenser: { staticGeo: stormStatic, titaniumGeo: stormTi, accentGeo: stormAccent, accentColor: 0xffb703, emissiveIntensity: 2.3, materialKind: 'steel' },
-    laser_relay: { staticGeo: laserStatic, titaniumGeo: laserTi, animGeo: laserAnim, animType: 'spinY', accentColor: 0x00e5ff, emissiveIntensity: 2.9, materialKind: 'steel' },
+    solar_panel: { staticGeo: solarStatic, titaniumGeo: solarTi, accentGeo: solarAccent, animGeo: solarAnim, animType: 'tiltSun', accentColor: 0x6ce0ff, emissiveIntensity: 1.25, materialKind: 'solar' },
+    battery_ls: { staticGeo: batStatic, titaniumGeo: batTi, accentGeo: batAccent, accentColor: 0x67d8a8, emissiveIntensity: 1.35, materialKind: 'steel' },
+    geothermal_plant: { staticGeo: geoStatic, titaniumGeo: geoTi, accentGeo: geoAccent, accentColor: 0xff7a59, emissiveIntensity: 1.45, materialKind: 'grid' },
+    tokamak_fusion: { staticGeo: tokStatic, titaniumGeo: tokTi, animGeo: tokAnim, animType: 'pulse', accentColor: 0x6ce0ff, emissiveIntensity: 1.55, materialKind: 'steel' },
+    storm_condenser: { staticGeo: stormStatic, titaniumGeo: stormTi, accentGeo: stormAccent, accentColor: 0xf4be6b, emissiveIntensity: 1.4, materialKind: 'steel' },
+    laser_relay: { staticGeo: laserStatic, titaniumGeo: laserTi, animGeo: laserAnim, animType: 'spinY', accentColor: 0x7ce8ff, emissiveIntensity: 1.5, materialKind: 'steel' },
   };
 }

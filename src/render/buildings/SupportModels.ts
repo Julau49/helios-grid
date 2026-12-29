@@ -147,13 +147,13 @@ export function buildSupportModels(): Record<string, BuildingGeometrySpec> {
   ]);
 
   return {
-    cryo_tower: { staticGeo: cryoStatic, titaniumGeo: cryoTi, accentGeo: cryoAccent, accentColor: 0x7fd8ff, emissiveIntensity: 2.0, materialKind: 'steel' },
-    laser_defense: { staticGeo: defStatic, titaniumGeo: defTi, animGeo: defAnim, animType: 'spinY', accentColor: 0xff1e42, emissiveIntensity: 2.2, materialKind: 'steel' },
-    magnetic_shield: { staticGeo: shStatic, titaniumGeo: shTi, animGeo: shAnim, animType: 'pulse', accentColor: 0x00e5ff, emissiveIntensity: 2.6, materialKind: 'steel' },
-    hv_pylon: { staticGeo: pyStatic, titaniumGeo: pyTi, accentGeo: pyAccent, accentColor: 0xffb703, emissiveIntensity: 2.3, materialKind: 'steel' },
-    launch_pad: { staticGeo: padStatic, titaniumGeo: padTi, accentGeo: padAccent, accentColor: 0xffb703, emissiveIntensity: 1.9, materialKind: 'steel' },
-    telemetry_lab: { staticGeo: labStatic, titaniumGeo: labTi, animGeo: labAnim, animType: 'spinY', accentColor: 0x00e5ff, emissiveIntensity: 2.2, materialKind: 'grid' },
-    drone_hub: { staticGeo: hubStatic, titaniumGeo: hubTi, accentGeo: hubAccent, accentColor: 0x00ff9d, emissiveIntensity: 2.1, materialKind: 'steel' },
-    space_elevator: { staticGeo: elevStatic, titaniumGeo: elevTi, animGeo: elevAnim, animType: 'elevator', accentColor: 0x00ff9d, emissiveIntensity: 2.8, materialKind: 'steel' },
+    cryo_tower: { staticGeo: cryoStatic, titaniumGeo: cryoTi, accentGeo: cryoAccent, accentColor: 0xa8e8ff, emissiveIntensity: 1.35, materialKind: 'steel' },
+    laser_defense: { staticGeo: defStatic, titaniumGeo: defTi, animGeo: defAnim, animType: 'spinY', accentColor: 0xff7070, emissiveIntensity: 1.4, materialKind: 'steel' },
+    magnetic_shield: { staticGeo: shStatic, titaniumGeo: shTi, animGeo: shAnim, animType: 'pulse', accentColor: 0x6ce0ff, emissiveIntensity: 1.5, materialKind: 'steel' },
+    hv_pylon: { staticGeo: pyStatic, titaniumGeo: pyTi, accentGeo: pyAccent, accentColor: 0xf4be6b, emissiveIntensity: 1.4, materialKind: 'steel' },
+    launch_pad: { staticGeo: padStatic, titaniumGeo: padTi, accentGeo: padAccent, accentColor: 0xf4be6b, emissiveIntensity: 1.35, materialKind: 'steel' },
+    telemetry_lab: { staticGeo: labStatic, titaniumGeo: labTi, animGeo: labAnim, animType: 'spinY', accentColor: 0x6ce0ff, emissiveIntensity: 1.4, materialKind: 'grid' },
+    drone_hub: { staticGeo: hubStatic, titaniumGeo: hubTi, accentGeo: hubAccent, accentColor: 0x67d8a8, emissiveIntensity: 1.35, materialKind: 'steel' },
+    space_elevator: { staticGeo: elevStatic, titaniumGeo: elevTi, animGeo: elevAnim, animType: 'elevator', accentColor: 0x67d8a8, emissiveIntensity: 1.55, materialKind: 'steel' },
   };
 }
