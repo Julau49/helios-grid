@@ -15,5 +15,5 @@
 | V6-6a | FIXED | `src/engine/simulation.ts` | Fix `/cycle` → `/min` dans `getPreviewDelta`, ajout `getBuildingLiveStats` (22 bât. + Q.G.) | Typecheck/test/build verts |
 | V6-6b | FIXED | `src/ui/TileInspectorSheet.tsx` | Bloc « Production & Flux » live (`/min`, `MW`, `°C`, effets, multiplicateurs, `nextLevelPreview`) | Typecheck/test/build verts |
 | V6-6c | FIXED | `src/ui/TopContextSlot.tsx`, `src/ui/TerminatorClock.tsx` | Pilule mission lisible sans troncature sur 390 px, horloge compacte `J 57s`/`N 42s` | Typecheck/test/build verts |
-| V6-7 | TODO | `tests/visual_v6.test.ts` | Verrous statiques GLSL/PBR/`hexFoundation` + tests unitaires `getBuildingLiveStats` | - |
+| V6-7 | FIXED | `tests/visual_v6.test.ts` | Verrous statiques GLSL/PBR/`hexFoundation` + tests unitaires `getBuildingLiveStats` | Vitest vert |
 | V6-8 | TODO | `package.json`, `README.md`, `.antigravity/*` | Release `v6.0.0`, `typecheck && test && build`, push & GH Pages live | - |
