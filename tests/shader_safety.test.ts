@@ -70,5 +70,9 @@ describe('iOS Safari / Metal shader & PWA safety', () => {
     const tech = fs.readFileSync('src/ui/TechTreeModal.tsx', 'utf8');
     expect(tech).toContain('setPointerCapture');
     expect(tech).not.toContain("closest('button')) return");
+    const topBar = fs.readFileSync('src/ui/TopTelemetryBar.tsx', 'utf8');
+    expect(topBar).toContain('grid-cols-4');
+    const banner = fs.readFileSync('src/ui/EventBanner.tsx', 'utf8');
+    expect(banner).not.toContain('truncate">{step.text}');
   });
 });

@@ -67,7 +67,7 @@ export function TileInspectorSheet() {
               {biome.name.split(' ')[0].toUpperCase()}
             </span>
           </div>
-          <p className="text-[10px] font-telemetry text-[#8C96A4] mt-0.5 truncate">{biome.bonus}</p>
+          <p className="text-[10px] font-telemetry text-[#8C96A4] mt-0.5 leading-snug">{biome.bonus}</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {lastBuiltTypeId && (
@@ -338,7 +338,7 @@ export function TileInspectorSheet() {
                       {preview.heat > 0 ? `+${preview.heat}` : preview.heat}°K
                     </span>
                   </div>
-                  <div className="text-[9.5px] font-telemetry text-[#34D399] truncate mt-0.5">{preview.prodText}</div>
+                  <div className="text-[9.5px] font-telemetry text-[#34D399] leading-tight mt-0.5">{preview.prodText}</div>
 
                   <div className="flex flex-wrap gap-1.5 mt-1.5 text-[9px] font-telemetry text-[#8C96A4]">
                     {Object.entries(cost.resources).map(([res, amt]) => (
@@ -357,7 +357,7 @@ export function TileInspectorSheet() {
                     </div>
                   )}
                   {unlocked && !check.ok && check.reason && (
-                    <div className="text-[9px] font-telemetry text-[#F2A65A] mt-1 truncate">{check.reason}</div>
+                    <div className="text-[9px] font-telemetry text-[#F2A65A] mt-1 leading-tight">{check.reason}</div>
                   )}
                 </button>
               );

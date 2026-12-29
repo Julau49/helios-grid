@@ -60,10 +60,12 @@ export function QuickHelpModal({ open, onClose }: Props) {
             </div>
             <div className="grid grid-cols-1 gap-1 text-[10px] font-telemetry">
               {Object.entries(BIOME_LABELS).map(([k, b]) => (
-                <div key={k} className="flex items-center gap-2">
-                  <span className="w-2 h-2 shrink-0" style={{ backgroundColor: b.color }} />
-                  <span className="font-semibold text-[#EAE4D3]">{b.name} :</span>
-                  <span className="text-[#8C96A4] truncate">{b.bonus}</span>
+                <div key={k} className="flex items-start gap-2 leading-snug">
+                  <span className="w-2 h-2 shrink-0 mt-1" style={{ backgroundColor: b.color }} />
+                  <div>
+                    <span className="font-semibold text-[#EAE4D3]">{b.name} : </span>
+                    <span className="text-[#8C96A4]">{b.bonus}</span>
+                  </div>
                 </div>
               ))}
             </div>
