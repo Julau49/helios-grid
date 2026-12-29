@@ -19,6 +19,7 @@ const _sunVec = new THREE.Vector3();
 interface BuildingBucket {
   spec: BuildingGeometrySpec;
   staticMesh: THREE.InstancedMesh;
+  titaniumMesh?: THREE.InstancedMesh;
   accentMesh?: THREE.InstancedMesh;
   animMesh?: THREE.InstancedMesh;
   tiles: number[];
@@ -29,8 +30,8 @@ interface BuildingBucket {
 }
 
 /**
- * Fabrique et rendu instancié des 22 bâtiments 3D détaillés.
- * <= 25 draw calls statiques pour toute la planète, alignement sphérique exact, zéro allocation en frame.
+ * Fabrique et rendu instancié multi-matériaux des 22 bâtiments 3D :
+ * Acier brutaliste sombre + Titane aérospatial clair + Grilles nocturnes + Silicium + Accents HDR.
  */
 export class BuildingFactory {
   public group: THREE.Group;
@@ -45,31 +46,52 @@ export class BuildingFactory {
     this.group = new THREE.Group();
 
     const atlas = getProceduralTextures();
+
     const steelMat = new THREE.MeshStandardMaterial({
       map: atlas.steel.albedo,
       normalMap: atlas.steel.normal,
+      normalScale: new THREE.Vector2(1.15, 1.15),
       roughnessMap: atlas.steel.roughness,
-      metalness: 0.72,
-      roughness: 0.48,
+      metalnessMap: atlas.steel.metalness,
+      metalness: 0.84,
+      roughness: 0.44,
+      envMapIntensity: 1.45,
     });
+
+    const titaniumMat = new THREE.MeshStandardMaterial({
+      map: atlas.titanium.albedo,
+      normalMap: atlas.titanium.normal,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: atlas.titanium.roughness,
+      metalness: 0.62,
+      roughness: 0.34,
+      envMapIntensity: 1.55,
+    });
+
     const gridMat = new THREE.MeshStandardMaterial({
       map: atlas.industrialGrid.albedo,
       normalMap: atlas.industrialGrid.normal,
+      normalScale: new THREE.Vector2(1.1, 1.1),
       roughnessMap: atlas.industrialGrid.roughness,
       emissiveMap: atlas.industrialGrid.emissive,
       emissive: new THREE.Color(0xffffff),
-      emissiveIntensity: 0.45,
-      metalness: 0.65,
-      roughness: 0.55,
+      emissiveIntensity: 0.95,
+      metalness: 0.72,
+      roughness: 0.48,
+      envMapIntensity: 1.35,
     });
+
     const solarMat = new THREE.MeshStandardMaterial({
       map: atlas.solar.albedo,
       normalMap: atlas.solar.normal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: atlas.solar.roughness,
-      metalness: 0.45,
-      roughness: 0.22,
+      metalness: 0.55,
+      roughness: 0.16,
+      envMapIntensity: 1.85,
     });
-    this.materials.push(steelMat, gridMat, solarMat);
+
+    this.materials.push(steelMat, titaniumMat, gridMat, solarMat);
 
     const allSpecs: Record<string, BuildingGeometrySpec> = {
       ...buildEnergyModels(),
@@ -84,14 +106,22 @@ export class BuildingFactory {
       staticMesh.frustumCulled = false;
       this.group.add(staticMesh);
 
+      let titaniumMesh: THREE.InstancedMesh | undefined;
+      if (spec.titaniumGeo) {
+        titaniumMesh = new THREE.InstancedMesh(spec.titaniumGeo, titaniumMat, MAX_INSTANCES);
+        titaniumMesh.count = 0;
+        titaniumMesh.frustumCulled = false;
+        this.group.add(titaniumMesh);
+      }
+
       let accentMesh: THREE.InstancedMesh | undefined;
       if (spec.accentGeo) {
         const aMat = new THREE.MeshStandardMaterial({
           color: spec.accentColor,
           emissive: new THREE.Color(spec.accentColor),
           emissiveIntensity: spec.emissiveIntensity,
-          roughness: 0.28,
-          metalness: 0.35,
+          roughness: 0.22,
+          metalness: 0.3,
           toneMapped: false,
         });
         this.materials.push(aMat);
@@ -110,8 +140,8 @@ export class BuildingFactory {
               color: spec.accentColor,
               emissive: new THREE.Color(spec.accentColor),
               emissiveIntensity: spec.emissiveIntensity,
-              roughness: 0.25,
-              metalness: 0.5,
+              roughness: 0.2,
+              metalness: 0.45,
               toneMapped: false,
             });
         if (!isSolar) this.materials.push(anMat);
@@ -124,6 +154,7 @@ export class BuildingFactory {
       this.buckets.set(typeId, {
         spec,
         staticMesh,
+        titaniumMesh,
         accentMesh,
         animMesh,
         tiles: [],
@@ -161,6 +192,7 @@ export class BuildingFactory {
     for (const bucket of this.buckets.values()) {
       const count = bucket.tiles.length;
       bucket.staticMesh.count = count;
+      if (bucket.titaniumMesh) bucket.titaniumMesh.count = count;
       if (bucket.accentMesh) bucket.accentMesh.count = count;
       if (bucket.animMesh) bucket.animMesh.count = count;
     }
@@ -178,28 +210,28 @@ export class BuildingFactory {
         const tile = this.tiles[tid];
         if (!tile) continue;
 
-        const r = this.planetRadius + tile.altitude - 0.015;
+        const r = this.planetRadius + tile.altitude - 0.018;
         _normal.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
         _pos.copy(_normal).multiplyScalar(r);
         _quat.setFromUnitVectors(_up, _normal);
 
-        const lvlScale = 0.92 + (bucket.levels[i] - 1) * 0.14;
+        const lvlScale = 0.94 + (bucket.levels[i] - 1) * 0.14;
         const bp = Math.max(0.05, Math.min(1, bucket.progress[i]));
-        // Montée progressive du bâtiment à la construction
         _scale.set(lvlScale, lvlScale * bp, lvlScale);
         _mat4.compose(_pos, _quat, _scale);
         bucket.staticMesh.setMatrixAt(i, _mat4);
+        if (bucket.titaniumMesh) bucket.titaniumMesh.setMatrixAt(i, _mat4);
 
         const integrity = bucket.integrities[i];
         const sunDot = _normal.dot(_sunVec);
-        const nightFactor = Math.max(0, Math.min(1, (0.15 - sunDot) / 0.3));
+        const nightFactor = Math.max(0, Math.min(1, (0.16 - sunDot) / 0.34));
         const eff = bucket.efficiencies[i];
 
         if (bucket.accentMesh) {
           bucket.accentMesh.setMatrixAt(i, _mat4);
-          const glowBoost = (0.35 + nightFactor * 0.85) * (0.35 + eff * 0.65);
+          const glowBoost = (0.42 + nightFactor * 0.95) * (0.35 + eff * 0.72);
           if (integrity < 45) {
-            _color.setHex(0xff1e42).multiplyScalar(0.75 + 0.25 * Math.sin(timeSec * 8 + tid));
+            _color.setHex(0xff1e42).multiplyScalar(0.8 + 0.35 * Math.sin(timeSec * 8.5 + tid));
           } else {
             _color.setHex(bucket.spec.accentColor).multiplyScalar(glowBoost);
           }
@@ -209,17 +241,17 @@ export class BuildingFactory {
         if (bucket.animMesh) {
           const at = bucket.spec.animType;
           if (at === 'spinY') {
-            _spinQuat.setFromAxisAngle(_up, timeSec * (0.85 + eff * 1.1) + tid);
+            _spinQuat.setFromAxisAngle(_up, timeSec * (0.9 + eff * 1.15) + tid);
             _quat.multiply(_spinQuat);
           } else if (at === 'pulse') {
-            const p = 1 + 0.08 * Math.sin(timeSec * 3.2 + tid);
+            const p = 1 + 0.08 * Math.sin(timeSec * 3.4 + tid);
             _scale.set(lvlScale * p, lvlScale * bp, lvlScale * p);
           } else if (at === 'bobY') {
-            const bob = 0.035 * Math.sin(timeSec * 4.5 + tid);
+            const bob = 0.036 * Math.sin(timeSec * 4.8 + tid);
             _pos.addScaledVector(_normal, bob);
           } else if (at === 'elevator') {
             const cycle = (timeSec * 0.22 + tid * 0.1) % 2;
-            const elevY = cycle <= 1 ? cycle * 6.4 : (2 - cycle) * 6.4;
+            const elevY = cycle <= 1 ? cycle * 7.2 : (2 - cycle) * 7.2;
             _pos.addScaledVector(_normal, elevY);
           } else if (at === 'tiltSun') {
             const tilt = Math.max(-0.4, Math.min(0.4, sunDot * 0.4));
@@ -229,7 +261,7 @@ export class BuildingFactory {
           _mat4.compose(_pos, _quat, _scale);
           bucket.animMesh.setMatrixAt(i, _mat4);
           if (typeId !== 'solar_panel') {
-            const glowBoost = (0.4 + nightFactor * 0.9) * (0.4 + eff * 0.7);
+            const glowBoost = (0.48 + nightFactor * 1.05) * (0.42 + eff * 0.75);
             _color.setHex(bucket.spec.accentColor).multiplyScalar(glowBoost);
             bucket.animMesh.setColorAt(i, _color);
           }
@@ -237,6 +269,7 @@ export class BuildingFactory {
       }
 
       bucket.staticMesh.instanceMatrix.needsUpdate = true;
+      if (bucket.titaniumMesh) bucket.titaniumMesh.instanceMatrix.needsUpdate = true;
       if (bucket.accentMesh) {
         bucket.accentMesh.instanceMatrix.needsUpdate = true;
         if (bucket.accentMesh.instanceColor) bucket.accentMesh.instanceColor.needsUpdate = true;
@@ -251,6 +284,7 @@ export class BuildingFactory {
   public dispose(): void {
     for (const bucket of this.buckets.values()) {
       bucket.spec.staticGeo.dispose();
+      bucket.spec.titaniumGeo?.dispose();
       bucket.spec.accentGeo?.dispose();
       bucket.spec.animGeo?.dispose();
     }

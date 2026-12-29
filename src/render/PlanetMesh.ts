@@ -19,9 +19,9 @@ const OVERLAY_MAP: Record<OverlayMode, number> = {
 };
 
 /**
- * Maillage planétaire Goldberg fermé sans fissures :
- * chaque tuile est un prisme légèrement biseauté descendant jusqu'à R - 0.15.
- * Shader GLSL highp avec terminateur jour/nuit ambré, DataTexture 512x1 RGBA et 4 overlays instantanés.
+ * Maillage planétaire Goldberg haute précision :
+ * prismes biseautés fermés + normal mapping PBR (derivative tangent frame)
+ * + fissures magmatiques ridged-FBM + SSS cryo-polaire + AO de chanfrein + DataTexture 512x1 RGBA.
  */
 export class PlanetMesh {
   public mesh: THREE.Mesh;
@@ -35,7 +35,6 @@ export class PlanetMesh {
   constructor(tiles: TileData[], planetRadius: number) {
     this.planetRadius = planetRadius;
 
-    // DataTexture 1D (512x1 RGBA UnsignedByteType — universel sur iOS Safari)
     this.dataArray = new Uint8Array(512 * 4);
     this.dataTex = new THREE.DataTexture(this.dataArray, 512, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
     this.dataTex.minFilter = THREE.NearestFilter;
@@ -51,6 +50,8 @@ export class PlanetMesh {
         uOverlayMode: { value: 0 },
         uTileData: { value: this.dataTex },
         uSurfaceMap: { value: atlas.planetSurface.albedo },
+        uNormalMap: { value: atlas.planetSurface.normal },
+        uRoughMap: { value: atlas.planetSurface.roughness },
         uTime: { value: 0 },
       },
       vertexShader: `
@@ -59,6 +60,7 @@ export class PlanetMesh {
         attribute float aBiomeId;
         attribute float aEdgeFactor;
         attribute vec3 aCenterNormal;
+        attribute float aAo;
 
         varying vec3 vNormal;
         varying vec3 vWorldPos;
@@ -67,16 +69,19 @@ export class PlanetMesh {
         varying float vTileId;
         varying float vBiomeId;
         varying float vEdgeFactor;
+        varying float vAo;
 
         void main() {
-          vNormal = normalize(normal);
-          vCenterNormal = normalize(aCenterNormal);
-          vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          vCenterNormal = normalize(mat3(modelMatrix) * aCenterNormal);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
           vUv = uv;
           vTileId = aTileId;
           vBiomeId = aBiomeId;
           vEdgeFactor = aEdgeFactor;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vAo = aAo;
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: `
@@ -86,6 +91,8 @@ export class PlanetMesh {
         uniform int uOverlayMode;
         uniform sampler2D uTileData;
         uniform sampler2D uSurfaceMap;
+        uniform sampler2D uNormalMap;
+        uniform sampler2D uRoughMap;
         uniform float uTime;
 
         varying vec3 vNormal;
@@ -95,21 +102,85 @@ export class PlanetMesh {
         varying float vTileId;
         varying float vBiomeId;
         varying float vEdgeFactor;
+        varying float vAo;
 
-        vec3 getBiomeColor(float bid) {
-          if (bid < 0.5) return vec3(0.447, 0.286, 0.180); // regolith #72492E
-          if (bid < 1.5) return vec3(0.227, 0.306, 0.388); // silicon_crater #3A4E63
-          if (bid < 2.5) return vec3(0.180, 0.105, 0.095); // geothermal_rift basalte chaud
-          if (bid < 3.5) return vec3(0.604, 0.820, 0.910); // cryo_pole #9AD1E8
-          if (bid < 4.5) return vec3(0.145, 0.175, 0.225); // basalt_plateau #2A313D
-          return vec3(0.265, 0.310, 0.385);                // stratosphere_peak
+        // Hash & noise 3D rapide pour fissures volcaniques & micro-variations organiques
+        float hash31(vec3 p) {
+          p = fract(p * 0.1031);
+          p += dot(p, p.yzx + 33.33);
+          return fract((p.x + p.y) * p.z);
+        }
+
+        float noise3(vec3 p) {
+          vec3 i = floor(p);
+          vec3 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(hash31(i + vec3(0,0,0)), hash31(i + vec3(1,0,0)), f.x),
+                mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y),
+            mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x),
+                mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y),
+            f.z
+          );
+        }
+
+        float ridgedFbm(vec3 p) {
+          float sum = 0.0;
+          float amp = 0.5;
+          for (int i = 0; i < 4; i++) {
+            float n = 1.0 - abs(noise3(p) * 2.0 - 1.0);
+            sum += amp * n * n;
+            p *= 2.15;
+            amp *= 0.5;
+          }
+          return sum;
+        }
+
+        // Perturbation de normale tangent-space sans attribut tangent CPU (screen-space derivatives)
+        vec3 perturbNormal(vec3 N, vec3 worldPos, vec2 uv, float strength) {
+          vec3 mapN = texture2D(uNormalMap, uv).xyz * 2.0 - 1.0;
+          mapN.xy *= strength;
+          vec3 dp1 = dFdx(worldPos);
+          vec3 dp2 = dFdy(worldPos);
+          vec2 duv1 = dFdx(uv);
+          vec2 duv2 = dFdy(uv);
+          vec3 dp2perp = cross(dp2, N);
+          vec3 dp1perp = cross(N, dp1);
+          vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+          vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+          float invmax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-6));
+          mat3 TBN = mat3(T * invmax, B * invmax, N);
+          return normalize(TBN * mapN);
+        }
+
+        vec3 getBiomeColor(float bid, float nMacro, float nDetail) {
+          if (bid < 0.5) { // Régolithe Ferreux ocre/rouille inspiré Dune/Mars
+            return mix(vec3(0.32, 0.18, 0.11), vec3(0.56, 0.34, 0.21), nMacro * 0.7 + nDetail * 0.3);
+          }
+          if (bid < 1.5) { // Cratère Silicium bleu-ardoise + veines cristallines
+            return mix(vec3(0.14, 0.21, 0.29), vec3(0.32, 0.45, 0.58), nMacro * 0.65 + nDetail * 0.35);
+          }
+          if (bid < 2.5) { // Faille Géothermique obsidienne noire/basalte chaud
+            return mix(vec3(0.08, 0.06, 0.06), vec3(0.22, 0.14, 0.11), nMacro);
+          }
+          if (bid < 3.5) { // Calotte Cryo-Polaire glace bleutée/blanc pur
+            return mix(vec3(0.50, 0.74, 0.88), vec3(0.89, 0.96, 1.0), nMacro * 0.75 + nDetail * 0.25);
+          }
+          if (bid < 4.5) { // Plateau Basaltique acier sombre structuré
+            return mix(vec3(0.11, 0.14, 0.19), vec3(0.21, 0.25, 0.32), nMacro * 0.7 + nDetail * 0.3);
+          }
+          // Pic Stratosphérique roche grise haute altitude + givre léger
+          return mix(vec3(0.22, 0.26, 0.32), vec3(0.46, 0.52, 0.60), nMacro * 0.6 + nDetail * 0.4);
         }
 
         vec3 heatGradient(float h) {
-          vec3 cold = vec3(0.06, 0.18, 0.45);
-          vec3 warm = vec3(0.95, 0.72, 0.08);
-          vec3 hot = vec3(1.0, 0.12, 0.22);
-          return h < 0.5 ? mix(cold, warm, h * 2.0) : mix(warm, hot, (h - 0.5) * 2.0);
+          vec3 cold = vec3(0.05, 0.18, 0.52);
+          vec3 mid = vec3(0.0, 0.78, 0.88);
+          vec3 warm = vec3(1.0, 0.72, 0.06);
+          vec3 hot = vec3(1.35, 0.10, 0.18);
+          if (h < 0.33) return mix(cold, mid, h * 3.0);
+          if (h < 0.66) return mix(mid, warm, (h - 0.33) * 3.0);
+          return mix(warm, hot, (h - 0.66) * 3.0);
         }
 
         void main() {
@@ -117,75 +188,106 @@ export class PlanetMesh {
           float heat = td.r;
           float pEff = td.g;
           float selectState = td.b;
-          float nightActivity = td.a;
+          float builtFlag = td.a;
 
-          float surfaceNoise = texture2D(uSurfaceMap, vUv * 2.0).r;
-          vec3 baseColor = getBiomeColor(vBiomeId) * (0.76 + surfaceNoise * 0.48);
+          vec3 pSample = normalize(vWorldPos) * 4.5;
+          vec2 tileUv = vUv * 1.45 + vec2(fract(vTileId * 0.173), fract(vTileId * 0.317));
+          float surfaceTex = texture2D(uSurfaceMap, tileUv).r;
+          float roughTex = texture2D(uRoughMap, tileUv).r;
+          float nMacro = noise3(pSample * 1.6);
+          float nDetail = surfaceTex;
 
-          // Fissures magmatiques émissives HDR sur failles géothermiques
-          float magmaGlow = 0.0;
-          if (vBiomeId > 1.5 && vBiomeId < 2.5) {
-            float crack = smoothstep(0.62, 0.78, sin(vUv.x * 16.0 + surfaceNoise * 4.0) * cos(vUv.y * 14.0 - surfaceNoise * 3.0));
-            magmaGlow = crack * (0.65 + 0.35 * sin(uTime * 1.4 + vTileId));
+          // Normale perturbée PBR
+          vec3 N = perturbNormal(normalize(vNormal), vWorldPos, tileUv, vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.55 : 0.95);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 L = normalize(uSunDir);
+          vec3 H = normalize(L + V);
+
+          vec3 baseColor = getBiomeColor(vBiomeId, nMacro, nDetail);
+          baseColor *= (0.72 + surfaceTex * 0.56);
+
+          // Occlusion ambiante chanfrein + jupes hexagonales
+          float ao = vAo * (1.0 - smoothstep(0.84, 1.0, vEdgeFactor) * 0.32);
+
+          // Éclairage PBR directionnel + Fresnel rim orbital + terminateur crépusculaire réaliste
+          float sunDotCenter = dot(vCenterNormal, L);
+          float ndl = max(0.0, dot(N, L));
+          float ndv = max(0.001, dot(N, V));
+          float dayFactor = smoothstep(-0.18, 0.25, sunDotCenter);
+          float twilight = exp(-pow(sunDotCenter * 4.6, 2.0));
+
+          float roughness = clamp(roughTex * (vBiomeId > 2.5 && vBiomeId < 3.5 ? 0.32 : vBiomeId > 0.5 && vBiomeId < 1.5 ? 0.45 : 0.86), 0.14, 0.96);
+          float specPow = mix(96.0, 12.0, roughness);
+          float spec = pow(max(0.0, dot(N, H)), specPow) * (1.0 - roughness * 0.78);
+          float fresnel = pow(1.0 - ndv, 4.0);
+
+          vec3 skyAmbient = vec3(0.055, 0.09, 0.15) * ao;
+          vec3 sunDiffuse = baseColor * ndl * (0.28 + 1.05 * dayFactor) * ao;
+          vec3 sunWarmRim = vec3(1.0, 0.46, 0.14) * twilight * (0.35 + 0.45 * ndl) * ao;
+          vec3 spaceRim = vec3(0.14, 0.45, 0.72) * fresnel * (0.25 + 0.45 * dayFactor);
+
+          vec3 color = baseColor * skyAmbient * 2.2 + sunDiffuse + sunWarmRim + spaceRim;
+          color += vec3(1.0, 0.95, 0.85) * spec * 0.55 * dayFactor;
+
+          // Sub-surface scattering glacé (cryo_pole)
+          if (vBiomeId > 2.5 && vBiomeId < 3.5) {
+            float sss = pow(max(0.0, dot(V, -L + N * 0.45)), 3.0) * 0.35 + twilight * 0.22;
+            color += vec3(0.32, 0.72, 0.96) * sss * ao;
           }
 
-          float sunDot = dot(vCenterNormal, uSunDir);
-          float faceLight = max(0.0, dot(vNormal, uSunDir));
-          float dayFactor = smoothstep(-0.14, 0.22, sunDot);
-          float twilight = exp(-pow(sunDot * 5.2, 2.0)) * 0.38;
-
-          vec3 ambient = baseColor * 0.12;
-          vec3 diffuse = baseColor * (0.22 + faceLight * 0.92) * dayFactor;
-          vec3 terminator = vec3(1.0, 0.48, 0.16) * twilight;
-
-          vec3 color = ambient + diffuse + terminator;
-
-          // Reflets cristallins silicium / glace
-          vec3 viewDir = normalize(cameraPosition - vWorldPos);
-          vec3 halfDir = normalize(uSunDir + viewDir);
-          float spec = pow(max(0.0, dot(vNormal, halfDir)), 28.0);
+          // Reflets cristallins iridescents (silicon_crater)
           if (vBiomeId > 0.5 && vBiomeId < 1.5) {
-            color += vec3(0.42, 0.78, 1.0) * spec * 0.28 * dayFactor;
-          } else if (vBiomeId > 2.5 && vBiomeId < 3.5) {
-            color += vec3(0.75, 0.92, 1.0) * spec * 0.34 * dayFactor;
+            float vein = smoothstep(0.68, 0.86, ridgedFbm(pSample * 2.6));
+            color += vec3(0.28, 0.78, 1.15) * vein * (0.18 + 0.55 * spec + 0.25 * dayFactor);
           }
 
-          // Lueur magmatique et activité nocturne
-          color += vec3(1.35, 0.32, 0.02) * magmaGlow;
-          float nightFactor = smoothstep(0.15, -0.15, sunDot);
-          color += vec3(0.95, 0.65, 0.18) * nightActivity * nightFactor * 0.22 * smoothstep(0.2, 0.8, 1.0 - vEdgeFactor);
-
-          // Surchauffe subtile en mode standard
-          if (uOverlayMode == 0 && heat > 0.5) {
-            color += vec3(1.4, 0.18, 0.08) * (heat - 0.5) * 0.55;
+          // Fissures magmatiques ridged-FBM vivantes (geothermal_rift)
+          if (vBiomeId > 1.5 && vBiomeId < 2.5) {
+            float crack = smoothstep(0.64, 0.86, ridgedFbm(pSample * 3.0 + vec3(0.0, uTime * 0.05, uTime * 0.03)));
+            float pulse = 0.78 + 0.22 * sin(uTime * 1.9 + vTileId * 1.3);
+            vec3 lavaCol = mix(vec3(1.3, 0.18, 0.0), vec3(2.8, 1.45, 0.25), smoothstep(0.76, 0.92, crack));
+            color += lavaCol * crack * pulse * (1.0 - smoothstep(0.78, 1.0, vEdgeFactor) * 0.5);
           }
 
-          // Overlays tactiques instantanés
+          // Activité nocturne industrielle subtile sur les tuiles bâties
+          float nightFactor = smoothstep(0.16, -0.18, sunDotCenter);
+          if (builtFlag > 0.5) {
+            float padGlow = smoothstep(0.45, 0.05, vEdgeFactor) * nightFactor;
+            color += vec3(0.0, 0.65, 0.85) * padGlow * 0.22;
+            color += vec3(1.0, 0.68, 0.18) * smoothstep(0.72, 0.9, vEdgeFactor) * (0.18 + 0.24 * nightFactor);
+          }
+
+          // Lueur de surchauffe locale en mode standard
+          if (uOverlayMode == 0 && heat > 0.52) {
+            color += vec3(1.65, 0.20, 0.06) * (heat - 0.52) * 0.85;
+          }
+
+          // 4 Modes d'Overlay tactiques
           if (uOverlayMode == 1) {
-            color = mix(color * 0.25, heatGradient(heat), 0.82);
+            color = mix(color * 0.22, heatGradient(heat), 0.84);
           } else if (uOverlayMode == 2) {
             vec3 pCol = pEff < 0.05
-              ? vec3(0.18, 0.22, 0.28)
+              ? vec3(0.12, 0.16, 0.22)
               : pEff < 0.6
-                ? vec3(1.0, 0.32, 0.12)
+                ? vec3(1.3, 0.28, 0.08)
                 : pEff < 0.88
-                  ? vec3(1.0, 0.72, 0.05)
-                  : vec3(0.0, 0.92, 0.78);
-            color = mix(color * 0.25, pCol, 0.76);
+                  ? vec3(1.15, 0.76, 0.06)
+                  : vec3(0.0, 1.15, 0.86);
+            color = mix(color * 0.22, pCol, 0.78);
           } else if (uOverlayMode == 3) {
-            color = mix(getBiomeColor(vBiomeId) * 1.15, color, 0.25);
+            color = mix(getBiomeColor(vBiomeId, nMacro, 0.5) * 1.25, color, 0.25);
           }
 
-          // Liseré hexagonal net entre tuiles
-          float gridLine = smoothstep(0.84, 0.99, vEdgeFactor);
-          color = mix(color, vec3(0.03, 0.05, 0.08), gridLine * 0.48);
+          // Liseré technique hexagonal très net entre tuiles
+          float gridLine = smoothstep(0.86, 0.985, vEdgeFactor);
+          color = mix(color, vec3(0.02, 0.04, 0.07), gridLine * 0.58);
 
-          // Surbrillance hover / sélection (cyan HDR)
+          // Surbrillance sélection / hover HDR nette
           if (selectState > 0.75) {
-            float pulse = 0.75 + 0.25 * sin(uTime * 5.0);
-            color += vec3(0.0, 1.35, 1.55) * (0.14 + gridLine * 0.72) * pulse;
+            float pulse = 0.75 + 0.25 * sin(uTime * 5.2);
+            color += vec3(0.0, 1.75, 2.0) * (0.14 + gridLine * 0.88) * pulse;
           } else if (selectState > 0.35) {
-            color += vec3(0.0, 0.9, 1.1) * (0.08 + gridLine * 0.35);
+            color += vec3(0.0, 1.1, 1.35) * (0.08 + gridLine * 0.42);
           }
 
           gl_FragColor = vec4(color, 1.0);
@@ -205,20 +307,14 @@ export class PlanetMesh {
     const biomeIds: number[] = [];
     const edgeFactors: number[] = [];
     const centerNormals: number[] = [];
+    const aos: number[] = [];
 
     const pushVertex = (
-      px: number,
-      py: number,
-      pz: number,
-      nx: number,
-      ny: number,
-      nz: number,
-      u: number,
-      v: number,
-      tid: number,
-      bid: number,
-      edge: number,
-      cn: [number, number, number]
+      px: number, py: number, pz: number,
+      nx: number, ny: number, nz: number,
+      u: number, v: number,
+      tid: number, bid: number, edge: number,
+      cn: [number, number, number], ao: number
     ) => {
       positions.push(px, py, pz);
       normals.push(nx, ny, nz);
@@ -227,13 +323,14 @@ export class PlanetMesh {
       biomeIds.push(bid);
       edgeFactors.push(edge);
       centerNormals.push(cn[0], cn[1], cn[2]);
+      aos.push(ao);
     };
 
-    const skirtRadius = radius - 0.16;
+    const skirtRadius = radius - 0.18;
 
     for (const tile of tiles) {
       const topR = radius + tile.altitude;
-      const bevelR = topR - 0.035;
+      const bevelR = topR - 0.042;
       const bid = BIOME_ID_MAP[tile.biome];
       const cn = tile.normal;
       const cx = cn[0] * topR;
@@ -249,10 +346,9 @@ export class PlanetMesh {
         const vx = tile.vertices[i][0];
         const vy = tile.vertices[i][1];
         const vz = tile.vertices[i][2];
-        // Léger retrait pour créer un chanfrein visible sur chaque face
-        const ix = cn[0] * 0.065 + vx * 0.935;
-        const iy = cn[1] * 0.065 + vy * 0.935;
-        const iz = cn[2] * 0.065 + vz * 0.935;
+        const ix = cn[0] * 0.072 + vx * 0.928;
+        const iy = cn[1] * 0.072 + vy * 0.928;
+        const iz = cn[2] * 0.072 + vz * 0.928;
         const ilen = Math.hypot(ix, iy, iz) || 1;
         innerVerts.push([(ix / ilen) * topR, (iy / ilen) * topR, (iz / ilen) * topR]);
         outerVerts.push([vx * bevelR, vy * bevelR, vz * bevelR]);
@@ -264,46 +360,46 @@ export class PlanetMesh {
         const a0 = (i / k) * Math.PI * 2;
         const a1 = ((i + 1) / k) * Math.PI * 2;
 
-        // Face supérieure (eventail CCW strict)
-        pushVertex(cx, cy, cz, cn[0], cn[1], cn[2], 0.5, 0.5, tile.id, bid, 0.0, cn);
+        // Face supérieure (AO maximal au centre, léger assombrissement en périphérie)
+        pushVertex(cx, cy, cz, cn[0], cn[1], cn[2], 0.5, 0.5, tile.id, bid, 0.0, cn, 1.0);
         pushVertex(
           innerVerts[i][0], innerVerts[i][1], innerVerts[i][2],
           cn[0], cn[1], cn[2],
           0.5 + Math.cos(a0) * 0.45, 0.5 + Math.sin(a0) * 0.45,
-          tile.id, bid, 0.85, cn
+          tile.id, bid, 0.85, cn, 0.92
         );
         pushVertex(
           innerVerts[ni][0], innerVerts[ni][1], innerVerts[ni][2],
           cn[0], cn[1], cn[2],
           0.5 + Math.cos(a1) * 0.45, 0.5 + Math.sin(a1) * 0.45,
-          tile.id, bid, 0.85, cn
+          tile.id, bid, 0.85, cn, 0.92
         );
 
-        // Chanfrein (2 triangles)
+        // Chanfrein biseauté (capte un beau liseré de soleil)
         const b1 = innerVerts[i];
         const b2 = innerVerts[ni];
         const o1 = outerVerts[i];
         const o2 = outerVerts[ni];
         const bn = computeFaceNormal(b1, o1, o2);
-        pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn);
-        pushVertex(o1[0], o1[1], o1[2], bn[0], bn[1], bn[2], 0, 1, tile.id, bid, 1.0, cn);
-        pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn);
+        pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.88);
+        pushVertex(o1[0], o1[1], o1[2], bn[0], bn[1], bn[2], 0, 1, tile.id, bid, 1.0, cn, 0.62);
+        pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.62);
 
-        pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn);
-        pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn);
-        pushVertex(b2[0], b2[1], b2[2], bn[0], bn[1], bn[2], 1, 0, tile.id, bid, 0.9, cn);
+        pushVertex(b1[0], b1[1], b1[2], bn[0], bn[1], bn[2], 0, 0, tile.id, bid, 0.9, cn, 0.88);
+        pushVertex(o2[0], o2[1], o2[2], bn[0], bn[1], bn[2], 1, 1, tile.id, bid, 1.0, cn, 0.62);
+        pushVertex(b2[0], b2[1], b2[2], bn[0], bn[1], bn[2], 1, 0, tile.id, bid, 0.9, cn, 0.88);
 
-        // Jupe latérale fermée (anti-fissures)
+        // Jupe latérale fermée (AO profond en bas)
         const d1 = bottomVerts[i];
         const d2 = bottomVerts[ni];
         const sn = computeFaceNormal(o1, d1, d2);
-        pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn);
-        pushVertex(d1[0], d1[1], d1[2], sn[0], sn[1], sn[2], 0, 1, tile.id, bid, 1.0, cn);
-        pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn);
+        pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.62);
+        pushVertex(d1[0], d1[1], d1[2], sn[0], sn[1], sn[2], 0, 1, tile.id, bid, 1.0, cn, 0.25);
+        pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.25);
 
-        pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn);
-        pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn);
-        pushVertex(o2[0], o2[1], o2[2], sn[0], sn[1], sn[2], 1, 0, tile.id, bid, 1.0, cn);
+        pushVertex(o1[0], o1[1], o1[2], sn[0], sn[1], sn[2], 0, 0, tile.id, bid, 1.0, cn, 0.62);
+        pushVertex(d2[0], d2[1], d2[2], sn[0], sn[1], sn[2], 1, 1, tile.id, bid, 1.0, cn, 0.25);
+        pushVertex(o2[0], o2[1], o2[2], sn[0], sn[1], sn[2], 1, 0, tile.id, bid, 1.0, cn, 0.62);
       }
     }
 
@@ -315,6 +411,7 @@ export class PlanetMesh {
     geo.setAttribute('aBiomeId', new THREE.Float32BufferAttribute(biomeIds, 1));
     geo.setAttribute('aEdgeFactor', new THREE.Float32BufferAttribute(edgeFactors, 1));
     geo.setAttribute('aCenterNormal', new THREE.Float32BufferAttribute(centerNormals, 3));
+    geo.setAttribute('aAo', new THREE.Float32BufferAttribute(aos, 1));
     geo.computeBoundingSphere();
     return geo;
   }

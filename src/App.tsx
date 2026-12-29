@@ -5,6 +5,7 @@ import { ECONOMY_CONFIG } from './engine/data_registry';
 import { getSunDirection } from './engine/power_grid';
 import { saveGameState } from './engine/save_manager';
 import { AtmosphereMesh } from './render/AtmosphereMesh';
+import { BiomePropsMesh } from './render/BiomePropsMesh';
 import { BuildingFactory } from './render/BuildingFactory';
 import { CameraRig } from './render/CameraRig';
 import { ConstructionVFX } from './render/ConstructionVFX';
@@ -78,6 +79,7 @@ export function App() {
 
     const sceneMgr = new SceneManager(canvas);
     let planetMesh = new PlanetMesh(store.sim.tiles, planetRadius);
+    let biomeProps = new BiomePropsMesh(store.sim.tiles, planetRadius);
     let atmosphere = new AtmosphereMesh(planetRadius);
     let buildingFactory = new BuildingFactory(store.sim.tiles, planetRadius);
     let constructionVfx = new ConstructionVFX(store.sim.tiles, planetRadius);
@@ -91,6 +93,7 @@ export function App() {
     const mountPlanetAssets = () => {
       sceneMgr.planetGroup.clear();
       sceneMgr.planetGroup.add(planetMesh.mesh);
+      sceneMgr.planetGroup.add(biomeProps.group);
       sceneMgr.planetGroup.add(atmosphere.group);
       sceneMgr.planetGroup.add(buildingFactory.group);
       sceneMgr.planetGroup.add(constructionVfx.group);
@@ -113,6 +116,7 @@ export function App() {
     });
 
     mountPlanetAssets();
+    biomeProps.syncBuildings(store.sim.state.buildings);
     buildingFactory.syncBuildings(store.sim.state.buildings);
     conduitSystem.syncLinks(store.sim.lastPower.activeLinks);
     dysonRing.setStage(store.sim.state.dysonStage);
@@ -121,7 +125,9 @@ export function App() {
     useGameStore.getState().setCallbacks({
       onBuildTrigger: (tileId) => {
         constructionVfx.trigger(tileId);
-        buildingFactory.syncBuildings(useGameStore.getState().sim.state.buildings);
+        const bs = useGameStore.getState().sim.state.buildings;
+        biomeProps.syncBuildings(bs);
+        buildingFactory.syncBuildings(bs);
       },
       onFocusTile: (tileId) => {
         cameraRig.focusTile(tileId);
@@ -134,12 +140,14 @@ export function App() {
       onPlanetReset: () => {
         const curSim = useGameStore.getState().sim;
         planetMesh.dispose();
+        biomeProps.dispose();
         buildingFactory.dispose();
         constructionVfx.dispose();
         conduitSystem.dispose();
         weatherVfx.dispose();
 
         planetMesh = new PlanetMesh(curSim.tiles, planetRadius);
+        biomeProps = new BiomePropsMesh(curSim.tiles, planetRadius);
         buildingFactory = new BuildingFactory(curSim.tiles, planetRadius);
         constructionVfx = new ConstructionVFX(curSim.tiles, planetRadius);
         conduitSystem = new PowerConduitSystem(curSim.tiles, planetRadius);
@@ -147,6 +155,7 @@ export function App() {
         cameraRig.setTiles(curSim.tiles);
         dysonRing.setStage(curSim.state.dysonStage);
         mountPlanetAssets();
+        biomeProps.syncBuildings(curSim.state.buildings);
         buildingFactory.syncBuildings(curSim.state.buildings);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
       },
@@ -222,6 +231,7 @@ export function App() {
           }
         }
         if (ticksThisFrame > 0) {
+          biomeProps.syncBuildings(sim.state.buildings);
           buildingFactory.syncBuildings(sim.state.buildings);
           conduitSystem.syncLinks(sim.lastPower.activeLinks);
           dysonRing.setStage(sim.state.dysonStage);
@@ -291,6 +301,7 @@ export function App() {
       unsubSelect();
       cameraRig.dispose();
       planetMesh.dispose();
+      biomeProps.dispose();
       atmosphere.dispose();
       buildingFactory.dispose();
       constructionVfx.dispose();
