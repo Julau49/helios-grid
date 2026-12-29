@@ -219,21 +219,23 @@ export class AtmosphereMesh {
     this.cloudMesh = new THREE.Mesh(cloudGeo, this.cloudMat);
     this.group.add(this.cloudMesh);
 
-    // 2b. Grappes cumulus 3D OPAQUES rapprochées (2 variantes asymétriques 6+5 sphères 16×12, base plate)
+    // 2b. Grappes cumulus 3D OPAQUES asymétriques (variantes 7+6 puffs en arc allongé, zéro bouton centré !)
     this.cloudPuffGeoA = mergeParts([
-      new THREE.SphereGeometry(0.32, 16, 12).scale(1.18, 0.46, 0.94).translate(0, 0.01, 0),
-      new THREE.SphereGeometry(0.24, 16, 12).scale(1.12, 0.48, 0.88).translate(-0.26, -0.02, 0.06),
-      new THREE.SphereGeometry(0.22, 16, 12).scale(1.06, 0.46, 0.90).translate(0.26, -0.025, -0.04),
-      new THREE.SphereGeometry(0.20, 16, 12).scale(1.0, 0.56, 0.92).translate(-0.08, 0.095, -0.08),
-      new THREE.SphereGeometry(0.17, 16, 12).scale(1.05, 0.52, 0.88).translate(0.12, 0.08, 0.09),
-      new THREE.SphereGeometry(0.16, 16, 12).scale(1.1, 0.42, 0.95).translate(-0.14, -0.03, 0.19),
+      new THREE.SphereGeometry(0.32, 16, 12).scale(1.14, 0.36, 0.78).translate(-0.18, -0.02, 0.04),
+      new THREE.SphereGeometry(0.22, 16, 12).scale(1.08, 0.42, 0.84).translate(0.18, -0.02, -0.06),
+      new THREE.SphereGeometry(0.18, 16, 12).scale(1.0, 0.44, 0.82).translate(0.36, -0.03, 0.08),
+      new THREE.SphereGeometry(0.20, 16, 12).scale(0.95, 0.56, 0.90).translate(-0.24, 0.09, -0.04),
+      new THREE.SphereGeometry(0.17, 16, 12).scale(1.02, 0.52, 0.86).translate(0.02, 0.08, 0.12),
+      new THREE.SphereGeometry(0.15, 16, 12).scale(0.98, 0.54, 0.82).translate(0.20, 0.075, -0.08),
+      new THREE.SphereGeometry(0.14, 16, 12).scale(1.06, 0.40, 0.80).translate(-0.38, -0.03, 0.12),
     ]);
     this.cloudPuffGeoB = mergeParts([
-      new THREE.SphereGeometry(0.29, 16, 12).scale(1.22, 0.44, 0.92).translate(0.02, 0.0, 0.0),
-      new THREE.SphereGeometry(0.21, 16, 12).scale(1.08, 0.48, 0.86).translate(-0.23, -0.02, -0.07),
-      new THREE.SphereGeometry(0.19, 16, 12).scale(1.05, 0.45, 0.92).translate(0.22, -0.02, 0.10),
-      new THREE.SphereGeometry(0.18, 16, 12).scale(1.02, 0.58, 0.90).translate(0.06, 0.09, -0.06),
-      new THREE.SphereGeometry(0.15, 16, 12).scale(1.05, 0.48, 0.86).translate(-0.10, 0.065, 0.08),
+      new THREE.SphereGeometry(0.25, 16, 12).scale(1.20, 0.36, 0.76).translate(-0.16, -0.02, -0.05),
+      new THREE.SphereGeometry(0.22, 16, 12).scale(1.10, 0.40, 0.82).translate(0.14, -0.02, 0.08),
+      new THREE.SphereGeometry(0.16, 16, 12).scale(1.0, 0.42, 0.84).translate(0.34, -0.03, -0.02),
+      new THREE.SphereGeometry(0.19, 16, 12).scale(0.96, 0.58, 0.88).translate(0.04, 0.085, 0.06),
+      new THREE.SphereGeometry(0.15, 16, 12).scale(1.04, 0.48, 0.84).translate(-0.22, 0.07, 0.04),
+      new THREE.SphereGeometry(0.13, 16, 12).scale(1.0, 0.44, 0.78).translate(0.24, 0.055, 0.12),
     ]);
     this.cloudPuffMat = new THREE.ShaderMaterial({
       transparent: false,
@@ -271,30 +273,30 @@ export class AtmosphereMesh {
           vec3 V = safeNormalize(cameraPosition - vWorldPos);
           vec3 L = safeNormalize(uSunDir);
 
-          // Ombrage vaporeux enveloppé (crème #FAF6EE -> bleu ciel pâle #B4D6F5 + rebond pêche #FFD2B5)
+          // Ombrage bleuté vaporeux (crème #FAF7F1 -> bleu ciel doux #B9D8F5, zéro gris terne)
           float ndl = dot(N, L);
-          float wrap = smoothstep(-0.55, 0.45, ndl);
-          float topMask = smoothstep(-0.14, 0.16, vLocalY);
-          vec3 creamTop = vec3(0.95, 0.92, 0.85);     // #FAF6EE (linéaire)
-          vec3 skyUnder = vec3(0.45, 0.68, 0.91);     // #B4D6F5 (linéaire)
-          vec3 nightBlue = vec3(0.16, 0.28, 0.54);
-          vec3 baseCol = mix(skyUnder, creamTop, topMask * 0.72 + wrap * 0.28);
-          vec3 col = mix(nightBlue * mix(0.75, 1.0, topMask), baseCol, 0.34 + 0.66 * wrap);
+          float wrap = smoothstep(-0.62, 0.42, ndl);
+          float topMask = smoothstep(-0.14, 0.14, vLocalY);
+          vec3 creamTop = vec3(0.95, 0.93, 0.88);     // #FAF7F1 (linéaire)
+          vec3 skyUnder = vec3(0.49, 0.70, 0.91);     // #B9D8F5 (linéaire)
+          vec3 nightBlue = vec3(0.18, 0.34, 0.62);
+          vec3 baseCol = mix(skyUnder, creamTop, topMask * 0.68 + wrap * 0.32);
+          vec3 col = mix(nightBlue * mix(0.80, 1.0, topMask), baseCol, 0.40 + 0.60 * wrap);
 
           float tDist = (ndl + 0.05) * 3.2;
           float term = exp(-(tDist * tDist));
-          col += vec3(0.96, 0.64, 0.44) * term * 0.14; // rebond chaud #FFD2B5
+          col += vec3(0.96, 0.64, 0.44) * term * 0.12;
 
           float ndv = max(0.0, dot(N, V));
-          float rim = pow(max(0.0001, 1.0 - ndv), 2.8) * 0.16;
-          col += vec3(0.56, 0.82, 0.98) * rim;
+          float rim = pow(max(0.0001, 1.0 - ndv), 2.8) * 0.14;
+          col += vec3(0.58, 0.84, 0.98) * rim;
 
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.06)), 1.0);
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.04)), 1.0);
         }
       `,
     });
-    const puffTotal = 16;
-    const countA = 8;
+    const puffTotal = 14;
+    const countA = 7;
     const countB = puffTotal - countA;
     this.cloudPuffMeshA = new THREE.InstancedMesh(this.cloudPuffGeoA, this.cloudPuffMat, countA);
     this.cloudPuffMeshB = new THREE.InstancedMesh(this.cloudPuffGeoB, this.cloudPuffMat, countB);
@@ -303,17 +305,19 @@ export class AtmosphereMesh {
     let ia = 0;
     let ib = 0;
     for (let i = 0; i < puffTotal; i++) {
-      const golden = i * 2.3999632 + 0.3;
-      const y = ((i / (puffTotal - 1)) * 1.42 - 0.71) * 0.88;
+      const golden = i * 2.3999632 + 0.55;
+      // Éloigner légèrement les nuages de l'équateur immédiat pour ne pas couvrir le Q.G. au lancement
+      const rawY = ((i / (puffTotal - 1)) * 1.48 - 0.74) * 0.90;
+      const y = Math.abs(rawY) < 0.24 ? (rawY >= 0 ? 0.28 + (i % 3) * 0.05 : -0.28 - (i % 3) * 0.05) : rawY;
       const rXZ = Math.sqrt(Math.max(0.05, 1 - y * y));
       _cNorm.set(Math.cos(golden) * rXZ, y, Math.sin(golden) * rXZ).normalize();
       const alt = planetRadius * (1.058 + (i % 3) * 0.011);
       _cPos.copy(_cNorm).multiplyScalar(alt);
       _cQuat.setFromUnitVectors(_cUp, _cNorm);
-      _cSpin.setFromAxisAngle(_cUp, golden * 1.7 + (i % 3) * 0.8);
+      _cSpin.setFromAxisAngle(_cUp, golden * 1.9 + (i % 3) * 0.9);
       _cQuat.multiply(_cSpin);
-      const sc = 0.76 + (i % 4) * 0.16;
-      _cScale.set(sc * (1.05 + (i % 2) * 0.16), sc * 0.76, sc * (0.94 + ((i + 1) % 2) * 0.12));
+      const sc = 0.62 + (i % 4) * 0.11;
+      _cScale.set(sc * (1.08 + (i % 2) * 0.18), sc * 0.74, sc * (0.90 + ((i + 1) % 2) * 0.12));
       _cMat.compose(_cPos, _cQuat, _cScale);
       if (i % 2 === 0 && ia < countA) this.cloudPuffMeshA.setMatrixAt(ia++, _cMat);
       else if (ib < countB) this.cloudPuffMeshB.setMatrixAt(ib++, _cMat);
