@@ -144,9 +144,16 @@ export class HeliosSimulation {
       s.sunAngle = (s.sunAngle + (Math.PI * 2) / ticksPerCycle) % (Math.PI * 2);
     }
     const newSunDot = this.getHQSunDot();
-    // Suivi des blackouts de la nuit courante (permet de valider une nuit propre ultérieure)
+    // Suivi des blackouts de la nuit courante + validation firstNightSurvived à l'aube (anti-softlock m_1_08)
     if (prevSunDot >= -0.05 && newSunDot < -0.05) {
       s.nightBlackoutsCount = 0;
+      s.hasSeenFirstNight = true;
+    } else if (prevSunDot < -0.05 && newSunDot >= -0.05) {
+      if (s.hasSeenFirstNight && (s.nightBlackoutsCount ?? 0) === 0) {
+        s.firstNightSurvived = true;
+      }
+    } else if (s.planetModifier === 'tidally_locked' && s.tick >= ticksPerCycle && (s.nightBlackoutsCount ?? 0) === 0) {
+      s.firstNightSurvived = true;
     }
 
     const mods = computeModifiers(s);

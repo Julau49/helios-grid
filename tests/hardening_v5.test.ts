@@ -141,4 +141,27 @@ describe('Hardening v5.0 — Sauvegarde Prestige 1 & anti-régression', () => {
     expect(sim.state.era).toBeLessThanOrEqual(2);
     expect(sim.state.dysonStage).toBe(0);
   });
+
+  it('ANTI-SOFTLOCK m_1_08 : firstNightSurvived passe à true après une nuit sans blackout (et sur tidally_locked)', () => {
+    const sim = new HeliosSimulation(undefined, 1818);
+    expect(sim.state.firstNightSurvived).toBe(false);
+    // Simuler 1 cycle complet + marge (avec batteries d'appoint suffisantes pour éviter blackout)
+    const hq = sim.state.hqTileId!;
+    const nbr = sim.tiles[hq].neighbors.find((nid) => !sim.state.buildings[nid]);
+    if (nbr !== undefined) {
+      sim.buildOnTile(nbr, 'battery_ls', true);
+    }
+    for (let t = 0; t < ECONOMY_CONFIG.ticksPerCycle + 20; t++) {
+      sim.tick();
+    }
+    expect(sim.state.hasSeenFirstNight).toBe(true);
+    expect(sim.state.firstNightSurvived).toBe(true);
+
+    // Vérifier aussi tidally_locked (pas de crépuscule naturel)
+    const tl = new HeliosSimulation(undefined, 1819, 'standard', 'tidally_locked', 1);
+    for (let t = 0; t < ECONOMY_CONFIG.ticksPerCycle + 2; t++) {
+      tl.tick();
+    }
+    expect(tl.state.firstNightSurvived).toBe(true);
+  });
 });
