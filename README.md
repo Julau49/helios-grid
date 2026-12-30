@@ -12,6 +12,12 @@
 3. Choisir **Sur l'écran d'accueil** → **Ajouter**.
 4. Lancer l'icône **HELIOS GRID** : le jeu s'exécute en plein écran (`standalone`, gestion des *safe areas* iOS, sauvegarde automatique double slot avec migration transparente + hors-ligne jusqu'à 12 h).
 
+## Nouveautés majeures (v7.0 — Âme, Vie & Diorama Habité)
+- **Harmonie *Carte Postale Solaire* & frontières vivantes** (`StylizedShader.ts`, `PlanetMesh.ts`) : palette unifiée poudrée, lumière *Golden Hour* pêche-or-rosé, ombres pervenche-indigo vivantes, grain gouache discret, transitions réelles par voisin (rivages sablonneux, écume pastel animée, fondu doux 25 %, lueur géothermique voisine) et `applyMoodGrade`.
+- **Ciel habité en portrait & atmosphère Ghibli** (`ProceduralTextures.ts`, `SceneManager.ts`, `AtmosphereMesh.ts`) : Voie Lactée diagonale pastel, géante gazeuse à anneaux et lune croissant crème cadrées en portrait, poussière d'étoiles orbitale, arche crépusculaire pêche et cumulus balancés.
+- **Micro-vie & colonies habitées** (`LivingWorldSystem.ts`, `BiomePropsMesh.ts`, `BuildingFactory.ts`, `HQCoreMesh.ts`, `PowerConduitSystem.ts`, `ConstructionVFX.ts`) : végétation balancée par le vent, volées d'oiseaux ailés en V, mini-navettes sur les liens actifs, lucioles nocturnes, satellites évolutifs (Ère 1 → 5), ombres de contact directionnelles, rebond `easeOutBack`, mini-jardins sauge, lanternes de quai, chemins pierre-crème et poussière crème-menthe à la construction.
+- **UI *Atlas Poétique* & audio chaleureux** (`index.css`, `TitleOverlay.tsx`, `CrewAvatar.tsx`, `TopContextSlot.tsx`, `BottomDock.tsx`, `SoundEngine.ts`) : typographie arrondie chaleureuse (chiffres en monospace tabulaire), Encrier Indigo & Or Crème, vignette douce, affiche titre étoilée, 4 portraits SVG illustrés, dock pilule, mode orbite libre en fondu doux et timbres kalimba / boîte à musique / Rhodes feutré.
+
 ## Nouveautés majeures (v6.0 — Shaders Diorama Unifiés & Production Live)
 - **Noyau shader unifié (`StylizedShader.ts`)** : bruit 3D sphérique sans artefact Metal iOS (hash Dave Hoskins), rampe de couleur peinte anti-marron (ombres indigo veloutées, terminateur pêche-corail doux, AO indigo, contour Fresnel).
 - **6 vrais shaders continus par biome** (`PlanetMesh.ts`) : dunes d'ocre & abricot, lagons azur à caustiques cellulaires animées et écume pastel, calderas volcaniques calmes domain-warpées, neige nacrée scintillante, terrasses émeraude & mousse, crêtes lavande à cimes rosées, ombres portées de nuages dérivantes et arêtes discrètes.

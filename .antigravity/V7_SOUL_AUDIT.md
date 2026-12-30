@@ -15,5 +15,5 @@
 | V7-6 | V7-6b | FIXED | `src/ui/CrewAvatar.tsx`, `src/ui/TopContextSlot.tsx` | Portraits illustrés 4 voix, cartes radio chaleureuses, `Acte I · 1` (72/72 tests) |
 | V7-6 | V7-6c | FIXED | `src/ui/TopTelemetryBar.tsx`, `src/ui/BottomDock.tsx` | Dock & barre haute pilules arrondies *Atlas Poétique*, couleurs `--hg-*` (72/72 tests) |
 | V7-6 | V7-6d | FIXED | `src/ui/TerminatorClock.tsx`, `src/App.tsx` | Pilule `Jour/Nuit` douce, `.diorama-vignette`, fondu `opacity` + `invisible` orbite libre (72/72 tests) |
-| V7-7 | V7-7 | TODO | `src/audio/SoundEngine.ts` | Timbres kalimba / boîte à musique / Rhodes feutré |
-| V7-8 | V7-8 | TODO | `tests/soul_v7.test.ts`, `package.json`, `README.md`, `.antigravity/*` | Audit GLSL ES 1.00, capture Chrome headless `390×844`, release & déploiement GH Pages |
+| V7-7 | V7-7 | FIXED | `src/audio/SoundEngine.ts` | Timbres kalimba / boîte à musique / Rhodes feutré (72/72 tests) |
+| V7-8 | V7-8 | FIXED | `tests/soul_v7.test.ts`, `package.json`, `README.md`, `.antigravity/*` | Audit GLSL ES 1.00, capture Chrome headless `390×844`, release `v7.0.0` & déploiement GH Pages |
