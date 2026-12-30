@@ -169,10 +169,12 @@ describe('VISUAL_REBUILD_V6 — Verrous shaders, matériaux & géométries diora
       expect(a.count, `attribut ${attr} count != position.count`).toBe(pos.count);
     }
 
-    for (const attr of ['position', 'normal', 'aLocalPos', 'aCenterNormal', 'color']) {
+    for (const attr of ['position', 'normal', 'aLocalPos', 'aCenterNormal', 'color', 'aNeighborBiomeColor', 'aNeighborIsWater', 'aNeighborIsGeo']) {
       const arr = geo.getAttribute(attr).array;
       for (let i = 0; i < arr.length; i++) {
-        expect(Number.isFinite(arr[i]), `valeur non finie dans ${attr}[${i}]`).toBe(true);
+        if (!Number.isFinite(arr[i])) {
+          expect.fail(`valeur non finie dans ${attr}[${i}]`);
+        }
       }
     }
 

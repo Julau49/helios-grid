@@ -17,6 +17,7 @@ import { DysonRingMesh } from './render/DysonRingMesh';
 import { EclipseVFX } from './render/EclipseVFX';
 import { EquatorialRingVFX } from './render/EquatorialRingVFX';
 import { HQCoreMesh } from './render/HQCoreMesh';
+import { LivingWorldSystem } from './render/LivingWorldSystem';
 import { OrbitalEffects } from './render/OrbitalEffects';
 import { OrbitalTrafficSystem } from './render/OrbitalTrafficSystem';
 import { PlanetMesh } from './render/PlanetMesh';
@@ -168,6 +169,7 @@ export function App() {
       soundEngine.playSuccess();
     });
     let orbitalFx = new OrbitalEffects(store.sim.tiles, planetRadius);
+    let livingWorld = new LivingWorldSystem(store.sim.tiles, planetRadius, store.sim.getHQTileId());
     let weatherVfx = new WeatherVFX(store.sim.tiles, planetRadius, (shake) => {
       cameraRig.triggerShake(shake);
     });
@@ -185,6 +187,7 @@ export function App() {
       sceneMgr.planetGroup.add(constructionVfx.group);
       sceneMgr.planetGroup.add(conduitSystem.group);
       sceneMgr.planetGroup.add(orbitalFx.group);
+      sceneMgr.planetGroup.add(livingWorld.group);
       sceneMgr.planetGroup.add(trafficSystem.group);
       sceneMgr.planetGroup.add(drones.mesh);
       sceneMgr.planetGroup.add(dysonRing.group);
@@ -207,6 +210,7 @@ export function App() {
     biomeProps.syncBuildings(store.sim.state.buildings, store.sim.state.hqTileId);
     buildingFactory.syncBuildings(store.sim.state.buildings);
     orbitalFx.syncPlumes(store.sim.state.buildings);
+    livingWorld.syncWorld(store.sim.state.buildings, store.sim.lastPower.activeLinks, store.sim.getHQTileId(), store.sim.state.era);
     conduitSystem.syncLinks(store.sim.lastPower.activeLinks);
     anomalyMarkers.syncAnomalies(store.sim.state.anomalies, store.sim.getHQTileId());
     trafficSystem.setAct(store.sim.state.campaign?.currentAct ?? 1);
@@ -222,6 +226,7 @@ export function App() {
         biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
         buildingFactory.syncBuildings(curSim.state.buildings);
         orbitalFx.syncPlumes(curSim.state.buildings);
+        livingWorld.syncWorld(curSim.state.buildings, curSim.lastPower.activeLinks, curSim.getHQTileId(), curSim.state.era);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
       },
       onWorldDirty: () => {
@@ -229,6 +234,7 @@ export function App() {
         biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
         buildingFactory.syncBuildings(curSim.state.buildings);
         orbitalFx.syncPlumes(curSim.state.buildings);
+        livingWorld.syncWorld(curSim.state.buildings, curSim.lastPower.activeLinks, curSim.getHQTileId(), curSim.state.era);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
         anomalyMarkers.syncAnomalies(curSim.state.anomalies, curSim.getHQTileId());
         trafficSystem.setAct(curSim.state.campaign?.currentAct ?? 1);
@@ -276,6 +282,7 @@ export function App() {
         weatherVfx.dispose();
         hqCore.dispose();
         orbitalFx.dispose();
+        livingWorld.dispose();
         anomalyMarkers.dispose();
 
         planetMesh = new PlanetMesh(curSim.tiles, planetRadius);
@@ -289,6 +296,7 @@ export function App() {
           soundEngine.playSuccess();
         });
         orbitalFx = new OrbitalEffects(curSim.tiles, planetRadius);
+        livingWorld = new LivingWorldSystem(curSim.tiles, planetRadius, curSim.getHQTileId());
         weatherVfx = new WeatherVFX(curSim.tiles, planetRadius, (shake) => cameraRig.triggerShake(shake));
         cameraRig.setTiles(curSim.tiles);
         dysonRing.setStage(curSim.state.dysonStage);
@@ -299,6 +307,7 @@ export function App() {
         biomeProps.syncBuildings(curSim.state.buildings, curSim.state.hqTileId);
         buildingFactory.syncBuildings(curSim.state.buildings);
         orbitalFx.syncPlumes(curSim.state.buildings);
+        livingWorld.syncWorld(curSim.state.buildings, curSim.lastPower.activeLinks, curSim.getHQTileId(), curSim.state.era);
         conduitSystem.syncLinks(curSim.lastPower.activeLinks);
         anomalyMarkers.syncAnomalies(curSim.state.anomalies, curSim.getHQTileId());
       },
@@ -521,6 +530,7 @@ export function App() {
           biomeProps.syncBuildings(sim.state.buildings, sim.state.hqTileId);
           buildingFactory.syncBuildings(sim.state.buildings);
           orbitalFx.syncPlumes(sim.state.buildings);
+          livingWorld.syncWorld(sim.state.buildings, sim.lastPower.activeLinks, sim.getHQTileId(), sim.state.era);
           conduitSystem.syncLinks(sim.lastPower.activeLinks);
           anomalyMarkers.syncAnomalies(sim.state.anomalies, sim.getHQTileId());
           trafficSystem.setAct(sim.state.campaign?.currentAct ?? 1);
@@ -549,8 +559,10 @@ export function App() {
 
       eclipseFx.update(dt, totalTime, eclipseActive);
       const sunDir = getSunDirection(visualSunAngle, sim.state.planetModifier);
+      const heatNorm = sim.state.globalHeat / 100;
+      const stormNorm = sim.lastEvents.isStormActive ? 1.0 : 0.0;
       sceneMgr.updateSunDirection(sunDir, dt, eclipseFx.getDimFactor());
-      planetMesh.update(sunDir, totalTime);
+      planetMesh.update(sunDir, totalTime, heatNorm, stormNorm);
       biomeProps.update(totalTime, sunDir);
       eqRing.update(dt, totalTime);
       anomalyMarkers.update(totalTime, sim.state.tick);
@@ -562,7 +574,7 @@ export function App() {
         (hqNight && !sim.hasBackupStorageBeyondHQ());
       hqCore.setEmergency(hqEmergency);
       hqCore.update(dt, totalTime, sunDir);
-      atmosphere.update(sunDir, totalTime, sim.lastEvents.auroraActive, sim.lastEvents.isStormActive, dt);
+      atmosphere.update(sunDir, totalTime, sim.lastEvents.auroraActive, sim.lastEvents.isStormActive, dt, heatNorm);
       const brownoutLevel =
         sim.lastPower.blackoutRemainingSec > 0
           ? 1
@@ -572,6 +584,7 @@ export function App() {
       constructionVfx.update(dt);
       conduitSystem.update(totalTime, brownoutLevel);
       orbitalFx.update(dt, totalTime);
+      livingWorld.update(totalTime, sunDir, sim.lastPower.blackoutRemainingSec > 0);
       drones.update(totalTime);
       dysonRing.update(dt, totalTime);
       weatherVfx.update(dt);
@@ -646,6 +659,7 @@ export function App() {
       eclipseFx.dispose();
       hqCore.dispose();
       orbitalFx.dispose();
+      livingWorld.dispose();
       weatherVfx.dispose();
       sceneMgr.dispose();
     };

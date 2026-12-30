@@ -7,7 +7,7 @@
 | V7-3 | V7-3a | FIXED | `src/render/ProceduralTextures.ts`, `src/render/SceneManager.ts` | Voie Lactée diagonale pastel, géante gazeuse cadrée portrait, lune croissant crème, poussière d'étoiles (72/72 tests) |
 | V7-3 | V7-3b | FIXED | `src/render/AtmosphereMesh.ts` | Arche crépusculaire pêche-rosée, cumulus Ghibli balancés, `uGlobalHeat`/`uStormFactor` (72/72 tests) |
 | V7-4 | V7-4a | FIXED | `src/render/BiomePropsMesh.ts` | Balancement vent vertex shader, vignettes asymétriques propres (72/72 tests) |
-| V7-4 | V7-4b | TODO | `src/render/LivingWorldSystem.ts`, `src/App.tsx` | Volées d'oiseaux ailés en V, mini-navettes actives, lucioles, satellites évolutifs, bouffées |
+| V7-4 | V7-4b | FIXED | `src/render/LivingWorldSystem.ts`, `src/App.tsx` | Volées d'oiseaux ailés en V, mini-navettes actives, lucioles, satellites évolutifs Ère 1..5, bouffées (`visual_v6` 221 ms, 72/72 tests) |
 | V7-5 | V7-5a | TODO | `src/render/BuildingFactory.ts`, `src/render/HQCoreMesh.ts` | Ombres directionnelles, `easeOutBack`, jardins & lanternes nocturnes Q.G./bâtiments |
 | V7-5 | V7-5b | TODO | `src/render/PowerConduitSystem.ts`, `src/render/ConstructionVFX.ts` | Chemins pierre-crème ras du sol, poussière crème-menthe & faisceau doré |
 | V7-5 | V7-5c | TODO | `src/render/OrbitalEffects.ts`, `src/render/DysonRingMesh.ts` | Cohérence palette & particules douces |
