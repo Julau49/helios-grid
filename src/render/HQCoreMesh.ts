@@ -92,6 +92,7 @@ export class HQCoreMesh {
   private domeGlow = { value: new THREE.Vector3(0.26, 0.20, 0.09) };
   private ringGlow = { value: new THREE.Vector3(0.18, 0.14, 0.05) };
   private beaconMat: THREE.MeshBasicMaterial;
+  private lanternMat: THREE.MeshBasicMaterial;
   private plinthMat: THREE.ShaderMaterial;
 
   private capsuleGroup: THREE.Group;
@@ -121,8 +122,11 @@ export class HQCoreMesh {
     const windowBandMat = makeHQMat('#62C8DF', 0.36, 32.0, 0.30, [0.70, 0.94, 1.0], this.sunUniform);
     this.plinthMat = makeHQMat('#E9DFC9', 0.06, 12.0, 0.16, [0.95, 0.92, 0.86], this.sunUniform);
     this.beaconMat = new THREE.MeshBasicMaterial({ color: 0x62dcff });
+    const gardenMat = makeHQMat('#64B07A', 0.06, 12.0, 0.20, [0.76, 0.94, 0.80], this.sunUniform);
+    const soilMat = makeHQMat('#8C6248', 0.05, 10.0, 0.12, [0.90, 0.82, 0.72], this.sunUniform);
+    this.lanternMat = new THREE.MeshBasicMaterial({ color: 0xffd782 });
 
-    this.mats.push(creamMat, tealMat, domeMat, ringMat, windowBandMat, this.plinthMat, this.beaconMat);
+    this.mats.push(creamMat, tealMat, domeMat, ringMat, windowBandMat, this.plinthMat, this.beaconMat, gardenMat, soilMat, this.lanternMat);
 
     // Plinthe basse chanfreinée fondue au biome
     const plinthGeo = new THREE.CylinderGeometry(0.45, 0.49, 0.055, 6);
@@ -171,7 +175,22 @@ export class HQCoreMesh {
     const beaconBulbGeo = new THREE.SphereGeometry(0.044, 10, 8);
     beaconBulbGeo.translate(0, 0.038, 0);
 
-    this.geos.push(plinthGeo, baseGeo, superGeo, domeGeo, domeRibGeo, windowBandGeo, ringGeo, beaconBarGeo, beaconBulbGeo);
+    // Mini-jardins sauge & 2 lanternes de quai nocturnes chaleureuses
+    const gardenGeo = mergeParts([
+      new THREE.SphereGeometry(0.072, 10, 8).scale(1.18, 0.64, 0.95).translate(-0.27, 0.065, 0.25),
+      new THREE.SphereGeometry(0.054, 9, 7).scale(1.08, 0.72, 0.96).translate(-0.21, 0.072, 0.31),
+      new THREE.SphereGeometry(0.062, 10, 8).scale(1.15, 0.62, 0.92).translate(0.28, 0.062, -0.22),
+    ]);
+    const lampPostGeo = mergeParts([
+      new THREE.CylinderGeometry(0.010, 0.014, 0.14, 6).translate(-0.18, 0.11, 0.35),
+      new THREE.CylinderGeometry(0.010, 0.014, 0.14, 6).translate(0.18, 0.11, 0.35),
+    ]);
+    const lanternGeo = mergeParts([
+      new THREE.SphereGeometry(0.028, 8, 6).translate(-0.18, 0.19, 0.35),
+      new THREE.SphereGeometry(0.028, 8, 6).translate(0.18, 0.19, 0.35),
+    ]);
+
+    this.geos.push(plinthGeo, baseGeo, superGeo, domeGeo, domeRibGeo, windowBandGeo, ringGeo, beaconBarGeo, beaconBulbGeo, gardenGeo, lampPostGeo, lanternGeo);
 
     this.coreGroup.add(new THREE.Mesh(plinthGeo, this.plinthMat));
     this.coreGroup.add(new THREE.Mesh(baseGeo, creamMat));
@@ -180,6 +199,9 @@ export class HQCoreMesh {
     this.coreGroup.add(new THREE.Mesh(domeRibGeo, ringMat));
     this.coreGroup.add(new THREE.Mesh(windowBandGeo, windowBandMat));
     this.coreGroup.add(new THREE.Mesh(ringGeo, ringMat));
+    this.coreGroup.add(new THREE.Mesh(gardenGeo, gardenMat));
+    this.coreGroup.add(new THREE.Mesh(lampPostGeo, soilMat));
+    this.coreGroup.add(new THREE.Mesh(lanternGeo, this.lanternMat));
 
     this.beaconPivot = new THREE.Group();
     this.beaconPivot.position.set(-0.18, 0.69, -0.14);
@@ -276,16 +298,25 @@ export class HQCoreMesh {
     this.droneB.position.set(Math.cos(a2) * 0.52, 0.70 + Math.cos(a2 * 1.7) * 0.06, Math.sin(a2) * 0.52);
     this.droneB.rotation.y = -a2;
 
+    const sunDot = sunDir ? this.tileNormal.x * sunDir[0] + this.tileNormal.y * sunDir[1] + this.tileNormal.z * sunDir[2] : 0.4;
+    const nightBoost = Math.max(0, Math.min(1, (0.14 - sunDot) / 0.34));
     if (this.emergency) {
       const strobe = 0.55 + 0.45 * Math.sin(timeSec * 6.5);
       this.domeGlow.value.set(0.20 * strobe + 0.06, 0.05 * strobe, 0.04 * strobe);
       this.ringGlow.value.set(0.22 * strobe, 0.06 * strobe, 0.04 * strobe);
       this.beaconMat.color.setHex(0xf26b6b);
+      this.lanternMat.color.setHex(0xf26b6b);
     } else {
       const breath = 0.85 + 0.15 * Math.sin(timeSec * 1.5);
-      this.domeGlow.value.set(0.055 * breath, 0.042 * breath, 0.018 * breath);
-      this.ringGlow.value.set(0.04 * breath, 0.03 * breath, 0.01 * breath);
+      const nightGlow = 0.055 + nightBoost * 0.14;
+      this.domeGlow.value.set(nightGlow * breath, nightGlow * 0.78 * breath, nightGlow * 0.36 * breath);
+      this.ringGlow.value.set((0.04 + nightBoost * 0.08) * breath, (0.03 + nightBoost * 0.06) * breath, 0.015 * breath);
       this.beaconMat.color.setHex(0x62dcff);
+      this.lanternMat.color.setRGB(
+        0.72 + nightBoost * 0.28,
+        0.58 + nightBoost * 0.28,
+        0.34 + nightBoost * 0.18
+      );
     }
 
     if (this.landingActive) {

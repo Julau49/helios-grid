@@ -43,15 +43,31 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.14, size / 2, size / 2, size * 0.5);
-  // Ombre de contact indigo douce façon illustration gouache
-  grad.addColorStop(0, 'rgba(18, 38, 82, 0.28)');
-  grad.addColorStop(0.55, 'rgba(24, 52, 98, 0.12)');
+  // Ombre de contact indigo douce directionnelle façon illustration gouache
+  grad.addColorStop(0, 'rgba(18, 36, 78, 0.30)');
+  grad.addColorStop(0.55, 'rgba(24, 52, 98, 0.13)');
   grad.addColorStop(1, 'rgba(24, 52, 98, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
   return tex;
+}
+
+const GARDEN_TYPES = new Set([
+  'telemetry_lab',
+  'battery_ls',
+  'battery_ss',
+  'drone_hub',
+  'cryo_tower',
+]);
+
+function easeOutBackPop(p: number): number {
+  if (p >= 0.999) return 1;
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  const t = p - 1;
+  return 1 + c3 * t * t * t + c1 * t * t;
 }
 
 const PLUME_TYPES = new Set([
@@ -318,6 +334,14 @@ export class BuildingFactory {
   private levelRingGeo: THREE.TorusGeometry;
   private levelRingMat: THREE.MeshBasicMaterial;
 
+  private lanternMesh: THREE.InstancedMesh;
+  private lanternGeo: THREE.SphereGeometry;
+  private lanternMat: THREE.MeshBasicMaterial;
+
+  private gardenMesh: THREE.InstancedMesh;
+  private gardenGeo: THREE.SphereGeometry;
+  private gardenMat: THREE.MeshBasicMaterial;
+
   private glowSprites: THREE.Sprite[] = [];
   private glowMats: THREE.SpriteMaterial[] = [];
   private glowEntries: GlowEntry[] = [];
@@ -405,6 +429,23 @@ export class BuildingFactory {
     this.levelRingMesh.count = 0;
     this.levelRingMesh.frustumCulled = false;
     this.group.add(this.levelRingMesh);
+
+    // Lanternes de quai miniatures (allumées au crépuscule/nuit tuile par tuile)
+    this.lanternGeo = new THREE.SphereGeometry(0.025, 7, 5);
+    this.lanternMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.lanternMesh = new THREE.InstancedMesh(this.lanternGeo, this.lanternMat, MAX_TILES);
+    this.lanternMesh.count = 0;
+    this.lanternMesh.frustumCulled = false;
+    this.group.add(this.lanternMesh);
+
+    // Petits buissons sauge sur labos, batteries et hubs
+    this.gardenGeo = new THREE.SphereGeometry(0.056, 8, 6);
+    this.gardenGeo.scale(1.22, 0.65, 1.0);
+    this.gardenMat = new THREE.MeshBasicMaterial({ color: 0x67b37c });
+    this.gardenMesh = new THREE.InstancedMesh(this.gardenGeo, this.gardenMat, MAX_TILES);
+    this.gardenMesh.count = 0;
+    this.gardenMesh.frustumCulled = false;
+    this.group.add(this.gardenMesh);
 
     // Pool pré-alloué de halos additifs doux iOS (remplace UnrealBloomPass sur bâtiments clés)
     const glowTex = createDioramaGlowTexture();
@@ -596,6 +637,8 @@ export class BuildingFactory {
     let aoIdx = 0;
     let plinthIdx = 0;
     let ringIdx = 0;
+    let lanternIdx = 0;
+    let gardenIdx = 0;
 
     for (const [typeId, bucket] of this.buckets) {
       const count = bucket.tiles.length;
@@ -618,6 +661,8 @@ export class BuildingFactory {
         if (!tile) continue;
 
         const bp = Math.max(0.05, Math.min(1, bucket.progress[i]));
+        const popY = easeOutBackPop(bp);
+        const squashXZ = bp < 1 ? 1 + (1 - bp) * 0.08 * Math.sin(bp * Math.PI * 2.0) : 1;
         const r = this.planetRadius + tile.altitude - 0.012;
         _normal.set(tile.normal[0], tile.normal[1], tile.normal[2]).normalize();
         const lvl = bucket.levels[i];
@@ -626,11 +671,13 @@ export class BuildingFactory {
         const eff = bucket.efficiencies[i];
         const integrity = bucket.integrities[i];
         const pState = this.inBlackout || eff <= 0.001 ? 0.0 : isBrownout ? 0.5 : 1.0;
+        const sunDot = _normal.dot(_sunVec);
+        const nightFactor = Math.max(0, Math.min(1, (0.18 - sunDot) / 0.34));
 
         if (rebuildAllStatic) {
           _pos.copy(_normal).multiplyScalar(r);
           _quat.setFromUnitVectors(_up, _normal);
-          _scale.set(lvlScale, lvlHeight * bp, lvlScale);
+          _scale.set(lvlScale * squashXZ, lvlHeight * popY, lvlScale * squashXZ);
           _mat4.compose(_pos, _quat, _scale);
           bucket.staticMesh.setMatrixAt(i, _mat4);
           if (bucket.titaniumMesh) bucket.titaniumMesh.setMatrixAt(i, _mat4);
@@ -658,11 +705,19 @@ export class BuildingFactory {
             plinthIdx++;
           }
 
-          if (aoIdx < MAX_TILES) {
-            _pos.copy(_normal).multiplyScalar(this.planetRadius + tile.altitude + 0.006);
-            _scale.set(lvlScale * (0.82 + bp * 0.18), 1, lvlScale * (0.82 + bp * 0.18));
+          if (GARDEN_TYPES.has(typeId) && gardenIdx < MAX_TILES) {
+            if (Math.abs(_normal.y) < 0.9) _refAxis.set(0, 1, 0);
+            else _refAxis.set(1, 0, 0);
+            _east.crossVectors(_refAxis, _normal).normalize();
+            _north.crossVectors(_east, _normal).normalize();
+            _pos
+              .copy(_normal)
+              .multiplyScalar(this.planetRadius + tile.altitude + 0.052)
+              .addScaledVector(_east, -0.26 * lvlScale)
+              .addScaledVector(_north, 0.24 * lvlScale);
+            _scale.set(lvlScale * 0.92, lvlScale * 0.92, lvlScale * 0.92);
             _mat4.compose(_pos, _quat, _scale);
-            this.aoMesh.setMatrixAt(aoIdx++, _mat4);
+            this.gardenMesh.setMatrixAt(gardenIdx++, _mat4);
           }
 
           if (lvl >= 2 && ringIdx < MAX_LEVEL_RINGS) {
@@ -685,6 +740,44 @@ export class BuildingFactory {
           }
         }
 
+        // Ombre de contact directionnelle (-sunTangent * 0.045, adoucie au terminateur)
+        if (refreshColors && aoIdx < MAX_TILES) {
+          _sunTangent.copy(_sunVec).addScaledVector(_normal, -sunDot);
+          const tLen = _sunTangent.length();
+          if (tLen > 0.001) _sunTangent.multiplyScalar(1 / tLen);
+          const shadowShift = 0.045 * Math.max(0.15, Math.min(1, 0.55 + sunDot * 0.65));
+          _pos
+            .copy(_normal)
+            .multiplyScalar(this.planetRadius + tile.altitude + 0.006)
+            .addScaledVector(_sunTangent, -shadowShift);
+          _quat.setFromUnitVectors(_up, _normal);
+          _scale.set(lvlScale * (0.82 + bp * 0.18), 1, lvlScale * (0.82 + bp * 0.18));
+          _mat4.compose(_pos, _quat, _scale);
+          this.aoMesh.setMatrixAt(aoIdx++, _mat4);
+        }
+
+        // Lanterne de quai nocturne progressive par tuile
+        if (refreshColors && lanternIdx < MAX_TILES) {
+          if (Math.abs(_normal.y) < 0.9) _refAxis.set(0, 1, 0);
+          else _refAxis.set(1, 0, 0);
+          _east.crossVectors(_refAxis, _normal).normalize();
+          _north.crossVectors(_east, _normal).normalize();
+          _pos
+            .copy(_normal)
+            .multiplyScalar(this.planetRadius + tile.altitude + 0.092)
+            .addScaledVector(_east, 0.30 * lvlScale)
+            .addScaledVector(_north, -0.22 * lvlScale);
+          _quat.setFromUnitVectors(_up, _normal);
+          const lit = !this.inBlackout && eff > 0.05 && nightFactor > 0.08;
+          const ls = lit ? 0.85 + nightFactor * 0.45 : 0.001;
+          _scale.set(ls, ls, ls);
+          _mat4.compose(_pos, _quat, _scale);
+          this.lanternMesh.setMatrixAt(lanternIdx, _mat4);
+          _color.setRGB(1.0, 0.84, 0.50).multiplyScalar(0.65 + nightFactor * 0.55);
+          this.lanternMesh.setColorAt(lanternIdx, _color);
+          lanternIdx++;
+        }
+
         if (refreshColors) {
           bucket.staticPowerAttr.setX(i, pState);
           bucket.staticIntegAttr.setX(i, integrity / 100);
@@ -693,9 +786,6 @@ export class BuildingFactory {
             bucket.tiIntegAttr.setX(i, integrity / 100);
           }
         }
-
-        const sunDot = _normal.dot(_sunVec);
-        const nightFactor = Math.max(0, Math.min(1, (0.18 - sunDot) / 0.34));
 
         if (bucket.accentMesh && refreshColors) {
           if (this.inBlackout || eff <= 0.001) {
@@ -811,12 +901,19 @@ export class BuildingFactory {
       this.foundationMesh.instanceMatrix.needsUpdate = true;
       this.plinthNormalAttr.needsUpdate = true;
       this.plinthColorAttr.needsUpdate = true;
-      this.aoMesh.count = aoIdx;
-      this.aoMesh.instanceMatrix.needsUpdate = true;
+      this.gardenMesh.count = gardenIdx;
+      this.gardenMesh.instanceMatrix.needsUpdate = true;
       this.levelRingMesh.count = ringIdx;
       this.levelRingMesh.instanceMatrix.needsUpdate = true;
       if (this.levelRingMesh.instanceColor) this.levelRingMesh.instanceColor.needsUpdate = true;
       this.staticDirty = false;
+    }
+    if (refreshColors) {
+      this.aoMesh.count = aoIdx;
+      this.aoMesh.instanceMatrix.needsUpdate = true;
+      this.lanternMesh.count = lanternIdx;
+      this.lanternMesh.instanceMatrix.needsUpdate = true;
+      if (this.lanternMesh.instanceColor) this.lanternMesh.instanceColor.needsUpdate = true;
     }
 
     // Halos additifs doux iOS (sans allocation)
@@ -897,6 +994,12 @@ export class BuildingFactory {
     this.levelRingGeo.dispose();
     this.levelRingMat.dispose();
     this.levelRingMesh.dispose();
+    this.lanternGeo.dispose();
+    this.lanternMat.dispose();
+    this.lanternMesh.dispose();
+    this.gardenGeo.dispose();
+    this.gardenMat.dispose();
+    this.gardenMesh.dispose();
     for (const m of this.glowMats) m.dispose();
     this.glowMats.length = 0;
     this.glowSprites.length = 0;
