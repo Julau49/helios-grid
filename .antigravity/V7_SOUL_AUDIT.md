@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | V7-1 | V7-1 | FIXED | `src/render/StylizedShader.ts` | Palette Carte Postale Solaire, Golden Hour, `applyMoodGrade`, `paintedGrain` (72/72 tests + build verts) |
 | V7-2 | V7-2 | FIXED | `src/render/PlanetMesh.ts` | `aNeighborBiomeColor`/`aNeighborIsWater`/`aNeighborIsGeo`, rivages/écume, fondu 25 %, bombement `+0.011`, grain tactile, `uGlobalHeat`/`uStormFactor` (72/72 tests) |
-| V7-3 | V7-3a | TODO | `src/render/ProceduralTextures.ts`, `src/render/SceneManager.ts` | Voie Lactée diagonale pastel, géante/lune portrait, poussière d'étoiles |
+| V7-3 | V7-3a | FIXED | `src/render/ProceduralTextures.ts`, `src/render/SceneManager.ts` | Voie Lactée diagonale pastel, géante gazeuse cadrée portrait, lune croissant crème, poussière d'étoiles (72/72 tests) |
 | V7-3 | V7-3b | TODO | `src/render/AtmosphereMesh.ts` | Arche crépusculaire pêche, nuages balancés, `uGlobalHeat`/`uStormFactor` |
 | V7-4 | V7-4a | TODO | `src/render/BiomePropsMesh.ts` | Balancement vent vertex shader, vignettes asymétriques propres |
 | V7-4 | V7-4b | TODO | `src/render/LivingWorldSystem.ts`, `src/App.tsx` | Volées d'oiseaux ailés en V, mini-navettes actives, lucioles, satellites évolutifs, bouffées |

@@ -42,8 +42,11 @@ export class SceneManager {
   private bloomPass: UnrealBloomPass | null = null;
   private canvas: HTMLCanvasElement;
   private gasGiant: THREE.Group;
+  private crescentMoon: THREE.Mesh;
   private starfield: THREE.Points;
+  private stardust: THREE.Points;
   private starMat: THREE.ShaderMaterial;
+  private stardustMat: THREE.ShaderMaterial;
   private sunSurfaceMat: THREE.ShaderMaterial;
   private envMapTex: THREE.Texture | null = null;
   private haloTex: THREE.CanvasTexture | null = null;
@@ -104,9 +107,15 @@ export class SceneManager {
     this.starfield = stars.points;
     this.starMat = stars.mat;
     this.scene.add(this.starfield);
+    const dust = this.createOrbitalStardust();
+    this.stardust = dust.points;
+    this.stardustMat = dust.mat;
+    this.scene.add(this.stardust);
     this.scene.add(this.createNebulaSkybox());
     this.gasGiant = this.createGasGiant();
     this.scene.add(this.gasGiant);
+    this.crescentMoon = this.createCrescentMoon();
+    this.scene.add(this.crescentMoon);
 
     this.setQuality('quality');
     this.initPostProcessing();
@@ -211,8 +220,11 @@ export class SceneManager {
     this.sunGroup.lookAt(this.camera.position);
     this.sunSurfaceMat.uniforms.uTime.value = this.timeSec;
     this.starMat.uniforms.uTime.value = this.timeSec;
+    this.stardustMat.uniforms.uTime.value = this.timeSec;
     this.gasGiant.rotation.y += dt * 0.008;
+    this.crescentMoon.rotation.y += dt * 0.005;
     this.starfield.rotation.y += dt * 0.001;
+    this.stardust.rotation.y += dt * 0.018;
   }
 
   public render(): void {
@@ -379,13 +391,115 @@ export class SceneManager {
     return { points: new THREE.Points(geo, mat), mat };
   }
 
+  private createOrbitalStardust(): { points: THREE.Points; mat: THREE.ShaderMaterial } {
+    const count = 160;
+    const pos = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const phases = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.35;
+      const r = 7.4 + Math.random() * 14.5;
+      const tilt = (Math.random() - 0.5) * 3.8;
+      pos[i * 3] = Math.cos(a) * r;
+      pos[i * 3 + 1] = tilt + Math.sin(a * 2.0) * 0.9;
+      pos[i * 3 + 2] = Math.sin(a) * r;
+
+      const warm = i % 2 === 0;
+      colors[i * 3] = warm ? 1.0 : 0.72;
+      colors[i * 3 + 1] = warm ? 0.89 : 0.90;
+      colors[i * 3 + 2] = warm ? 0.68 : 1.0;
+      sizes[i] = 1.6 + Math.random() * 2.1;
+      phases[i] = Math.random() * Math.PI * 2;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        precision highp float;
+        attribute float aSize;
+        attribute float aPhase;
+        attribute vec3 color;
+        uniform float uTime;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vColor = color;
+          vAlpha = 0.20 + 0.24 * (0.5 + 0.5 * sin(uTime * 1.1 + aPhase));
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize;
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
+          float a = exp(-d * d * 3.8) * vAlpha;
+          gl_FragColor = vec4(clamp(vColor, vec3(0.0), vec3(1.2)), clamp(a, 0.0, 0.55));
+        }
+      `,
+    });
+    return { points: new THREE.Points(geo, mat), mat };
+  }
+
+  private createCrescentMoon(): THREE.Mesh {
+    const geo = new THREE.SphereGeometry(2.8, 22, 16);
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: `
+        precision highp float;
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 n = mat3(modelMatrix) * normal;
+          float len = length(n);
+          vNormal = len > 0.0001 ? n / len : vec3(0.0, 1.0, 0.0);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 N = vNormal / max(length(vNormal), 1e-5);
+          vec3 V = (cameraPosition - vWorldPos) / max(length(cameraPosition - vWorldPos), 1e-5);
+          vec3 L = normalize(vec3(0.82, 0.30, 0.48));
+          float lit = smoothstep(-0.08, 0.48, dot(N, L));
+          float rim = pow(max(0.0001, 1.0 - max(0.0, dot(N, V))), 2.6) * 0.24;
+          vec3 darkCol = vec3(0.10, 0.16, 0.34);
+          vec3 creamCol = vec3(0.98, 0.93, 0.82);
+          vec3 col = mix(darkCol, creamCol, lit) + vec3(0.98, 0.86, 0.68) * rim * lit;
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.15)), 1.0);
+        }
+      `,
+    });
+    const moon = new THREE.Mesh(geo, mat);
+    moon.position.set(-59, -56, -78);
+    return moon;
+  }
+
   private createGasGiant(): THREE.Group {
     const g = new THREE.Group();
-    g.position.set(-76, 26, -114);
+    // Cadrée en haut à droite du champ portrait sans masquer HELIOS GRID
+    g.position.set(-48, -9, -106);
     g.rotation.z = 0.36;
-    g.rotation.x = 0.22;
+    g.rotation.x = 0.24;
 
-    const planetGeo = new THREE.SphereGeometry(16, 32, 24);
+    const planetGeo = new THREE.SphereGeometry(10.5, 32, 24);
     const planetMat = new THREE.ShaderMaterial({
       vertexShader: `
         precision highp float;
@@ -428,7 +542,7 @@ export class SceneManager {
     });
     g.add(new THREE.Mesh(planetGeo, planetMat));
 
-    const ringGeo = new THREE.RingGeometry(21, 35, 72);
+    const ringGeo = new THREE.RingGeometry(13.8, 22.8, 72);
     const ringMat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       transparent: true,
@@ -446,7 +560,7 @@ export class SceneManager {
         varying vec3 vLocalPos;
         void main() {
           float r = length(vLocalPos.xy);
-          float t = clamp((r - 21.0) / 14.0, 0.0, 1.0);
+          float t = clamp((r - 13.8) / 9.0, 0.0, 1.0);
           float fine = 0.5 + 0.5 * sin(t * 95.0);
           float cassini = smoothstep(0.03, 0.06, abs(t - 0.58));
           float encke = smoothstep(0.012, 0.025, abs(t - 0.84));
@@ -455,7 +569,7 @@ export class SceneManager {
           vec2 sun2d = normalize(vec2(0.8, 0.55));
           float along = dot(vLocalPos.xy, sun2d);
           float perp = length(vLocalPos.xy - sun2d * along);
-          float shadow = along < 0.0 ? smoothstep(13.5, 16.8, perp) : 1.0;
+          float shadow = along < 0.0 ? smoothstep(9.0, 11.2, perp) : 1.0;
 
           vec3 col = mix(vec3(0.74, 0.86, 0.98), vec3(0.96, 0.88, 0.78), fine);
           gl_FragColor = vec4(col * (0.36 + 0.64 * shadow), clamp(density * (0.22 + 0.34 * fine), 0.0, 0.82));

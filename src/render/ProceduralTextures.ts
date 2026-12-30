@@ -514,17 +514,20 @@ function buildNebulaTexture(width = 512, height = 256): THREE.CanvasTexture {
       const dz = Math.sin(lon) * cosLat;
       const dy = Math.sin(lat);
 
-      // Plan galactique incliné (Voie Lactée riche sans aucun coût shader par pixel)
-      const plane = dy * 0.85 + dx * 0.36 - dz * 0.24;
-      const band = Math.exp(-(plane * plane) * 8.5);
+      // Voie Lactée diagonale pastel orientée pour le cadrage portrait derrière la planète
+      const plane = dy * 0.64 - dx * 0.56 + dz * 0.34;
+      const band = Math.exp(-(plane * plane) * 6.8);
       const n1 = fbm(dx * 3.1 + 2.0, dy * 3.1 + dz * 2.4 + 5.0, 503, 4);
       const n2 = fbm(dx * 5.8 + n1 * 1.4, dz * 5.8 - dy * 2.2, 541, 4);
-      const dust = Math.max(0, Math.min(1, (n2 - 0.32) * 1.8));
-      const violet = Math.max(0, Math.min(1, (fbm(dx * 2.4 + 8.0, dy * 2.8 + dz * 1.9, 577, 3) - 0.48) * 2.0));
+      const dust = Math.max(0, Math.min(1, (n2 - 0.28) * 1.9));
+      const lavender = Math.max(0, Math.min(1, (fbm(dx * 2.6 + 8.0, dy * 2.8 + dz * 1.9, 577, 3) - 0.42) * 2.1));
+      const peachWisp = Math.max(0, Math.min(1, (fbm(dx * 3.8 - 3.2, dy * 3.2 + dz * 2.8, 619, 3) - 0.50) * 2.2));
+      const tealVeil = Math.max(0, Math.min(1, (fbm(dx * 2.2 + 1.1, dy * 4.0 - dz * 1.5, 653, 3) - 0.44) * 2.0));
 
-      const r = 15 + band * (n1 * 24 + Math.pow(n1, 1.8) * 32 * Math.max(0, dx * 0.5 + 0.5)) + violet * 22 + dust * 6;
-      const g = 29 + band * (n1 * 34 + dust * 30) + violet * 12;
-      const b = 58 + band * (n1 * 60 + dust * 48) + violet * 38;
+      // Fond indigo-saphir velouté (#0F1F44) traversé de sarcelle doux, pervenche et pêche pâle
+      const r = 15 + band * (n1 * 28 + peachWisp * 38) + lavender * 24 + dust * 6;
+      const g = 31 + band * (n1 * 38 + tealVeil * 32 + peachWisp * 22 + dust * 16) + lavender * 16;
+      const b = 68 + band * (n1 * 56 + tealVeil * 44 + dust * 30) + lavender * 42;
 
       const o = (y * width + x) * 4;
       img.data[o] = Math.min(255, Math.round(r));
