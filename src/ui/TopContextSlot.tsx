@@ -8,30 +8,19 @@ import {
 } from '../engine/campaign_engine';
 import { BUILDING_MAP, ECONOMY_CONFIG, TECH_MAP } from '../engine/data_registry';
 import { findBestEligibleTile } from '../engine/mission_guidance';
-import { SPEAKERS, type SpeakerId } from '../engine/radio_engine';
+import { SPEAKERS } from '../engine/radio_engine';
 import { getBuildingCost, isBuildingUnlocked } from '../engine/tech_engine';
 import type { ResourceId } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
+import { CrewAvatar } from './CrewAvatar';
 import { ChevronDownIcon, CloseIcon, CrosshairIcon, JournalIcon, RadioIcon } from './Icons';
 import { ModalShell } from './ModalShell';
 import { TerminatorClock } from './TerminatorClock';
 
-function MiniPortrait({ speaker, color }: { speaker: SpeakerId; color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className="w-7 h-7 shrink-0 bg-[var(--hg-bg)] border border-[var(--hg-line-dim)]">
-      {speaker === 'iris' ? (
-        <>
-          <polygon points="16,4 27,16 16,28 5,16" fill={color} fillOpacity="0.16" stroke={color} strokeWidth="1.2" />
-          <path d="M5 16H11L13 11L16 21L19 10L21 16H27" fill="none" stroke={color} strokeWidth="1.3" />
-        </>
-      ) : (
-        <>
-          <circle cx="16" cy="12" r="4.5" fill={color} fillOpacity="0.16" stroke={color} strokeWidth="1.2" />
-          <path d="M7 27C8 21 11.5 18.5 16 18.5C20.5 18.5 24 21 25 27" fill={color} fillOpacity="0.12" stroke={color} strokeWidth="1.2" />
-        </>
-      )}
-    </svg>
-  );
+function formatHumanMissionCode(code: string): string {
+  const m = code.match(/^AC-([IVX]+)\.(\d+)$/i);
+  if (!m) return code;
+  return `Acte ${m[1].toUpperCase()} · ${parseInt(m[2], 10)}`;
 }
 
 function formatCompactMissionLabel(
@@ -104,12 +93,13 @@ export function TopContextSlot() {
 
   const actColor =
     mission?.speaker === 'iris'
-      ? '#5BF0FF'
+      ? '#72E3FF'
       : mission?.speaker === 'kaelen'
-        ? '#7CE2B9'
+        ? '#7FDCB5'
         : mission?.speaker === 'marek'
-          ? '#E5B567'
+          ? '#E6A870'
           : 'var(--hg-amber)';
+  const humanCode = mission ? formatHumanMissionCode(mission.code) : '';
 
   const missingTechId =
     mission?.hintContext?.buildingTypeId && !isBuildingUnlocked(sim.state, mission.hintContext.buildingTypeId)
@@ -197,17 +187,22 @@ export function TopContextSlot() {
     missionDetailOpen && mission ? (
       <ModalShell
         onClose={closeMissionDetail}
-        eyebrow={`${mission.code} // ${SPEAKERS[mission.speaker].name}`}
+        eyebrow={`${humanCode} · ${SPEAKERS[mission.speaker].name}`}
         title={mission.title}
         maxWidthClass="max-w-md"
       >
-        {mission.actionLabel && (
-          <div className="aero-card aero-card-amber px-3 py-2 text-[11px] font-telemetry text-[var(--hg-amber)]">
-            {mission.actionLabel}
+        <div className="flex items-center gap-2.5 aero-card px-3 py-2 aero-card-amber">
+          <CrewAvatar speaker={mission.speaker} size={36} />
+          <div className="min-w-0 flex-1">
+            {mission.actionLabel && (
+              <div className="text-[12px] font-display font-medium text-[var(--hg-amber)] leading-snug">
+                {mission.actionLabel}
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
-        <p className="text-xs text-[var(--hg-ivory)]/85 leading-relaxed">{mission.briefing}</p>
+        <p className="text-[12.5px] font-display text-[var(--hg-ivory)]/88 leading-relaxed">{mission.briefing}</p>
 
         {pendingMission && pendingMission.choices ? (
           <div className="space-y-2">
@@ -329,11 +324,11 @@ export function TopContextSlot() {
               <button
                 type="button"
                 onClick={openMissionDetail}
-                className="hud-bar-crisp px-2 py-0.5 h-7 flex items-center gap-1.5 text-[9.5px] font-telemetry"
+                className="hud-bar-crisp px-2.5 py-0.5 h-7 flex items-center gap-1.5 text-[10px]"
                 style={{ borderColor: actColor }}
               >
-                <span className="font-bold uppercase" style={{ color: actColor }}>{mission.code}</span>
-                {progressLabel && <span className="text-[var(--hg-ivory)]">{progressLabel}</span>}
+                <span className="font-display font-semibold" style={{ color: actColor }}>{humanCode}</span>
+                {progressLabel && <span className="font-telemetry text-[var(--hg-ivory)]">{progressLabel}</span>}
               </button>
             )}
             {(radioQueue.length > 0 || activeRadio) && (
@@ -362,20 +357,20 @@ export function TopContextSlot() {
       <>
         <div className="w-full max-w-3xl mx-auto pointer-events-auto transition-opacity duration-200">
           <div
-            className="hud-bar-crisp px-2 py-1 flex items-center gap-2"
-            style={{ borderColor: `${sp.color}88` }}
+            className="hud-bar-crisp px-2.5 py-1.5 flex items-center gap-2.5"
+            style={{ borderColor: `${sp.color}78` }}
           >
-            <MiniPortrait speaker={activeRadio.speaker} color={sp.color} />
+            <CrewAvatar speaker={activeRadio.speaker} size={34} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-[9.5px] font-telemetry font-bold uppercase" style={{ color: sp.color }}>
+                <span className="text-[11px] font-display font-semibold" style={{ color: sp.color }}>
                   {sp.name}
                 </span>
                 {radioQueue.length > 0 && (
-                  <span className="text-[8.5px] font-telemetry text-[var(--hg-muted)]">+{radioQueue.length}</span>
+                  <span className="text-[9.5px] font-telemetry text-[var(--hg-muted)]">+{radioQueue.length}</span>
                 )}
               </div>
-              <p className="text-[10.5px] leading-tight text-[var(--hg-ivory)]/92 line-clamp-2">{activeRadio.text}</p>
+              <p className="text-[11.5px] font-display leading-snug text-[var(--hg-ivory)]/94 line-clamp-2">{activeRadio.text}</p>
             </div>
             <button
               type="button"
@@ -411,13 +406,16 @@ export function TopContextSlot() {
             <button
               type="button"
               onClick={openMissionDetail}
-              className="flex-1 min-w-0 min-h-[30px] flex items-center gap-1.5 text-left"
+              className="flex-1 min-w-0 min-h-[32px] flex items-center gap-1.5 text-left"
               aria-label="Afficher le détail de la mission"
             >
-              <span className="text-[9.5px] font-telemetry font-bold uppercase shrink-0" style={{ color: actColor }}>
-                {mission.code}
+              <span
+                className="px-1.5 py-0.5 rounded-full text-[9.5px] font-display font-semibold shrink-0 bg-white/8"
+                style={{ color: actColor }}
+              >
+                {humanCode}
               </span>
-              <span className="text-[10px] text-[var(--hg-ivory)] leading-tight line-clamp-2 flex-1 min-w-0">
+              <span className="text-[11px] font-display text-[var(--hg-ivory)] leading-tight line-clamp-2 flex-1 min-w-0">
                 {formatCompactMissionLabel(mission.actionLabel, mission.title, Boolean(pendingMission))}
               </span>
               {!pendingMission && totalObj > 1 && (
@@ -425,13 +423,13 @@ export function TopContextSlot() {
                   {objResults.map(({ p }, idx) => (
                     <i
                       key={idx}
-                      className={`w-1.5 h-1.5 rounded-full ${p.done ? 'bg-[#34D399]' : 'bg-[rgba(var(--hg-ivory-rgb),0.25)]'}`}
+                      className={`w-1.5 h-1.5 rounded-full ${p.done ? 'bg-[var(--hg-ok)]' : 'bg-[rgba(var(--hg-ivory-rgb),0.25)]'}`}
                     />
                   ))}
                 </span>
               )}
               {!pendingMission && progressLabel && (
-                <span className="text-[9.5px] font-telemetry text-[var(--hg-amber)] shrink-0">{progressLabel}</span>
+                <span className="text-[10px] font-telemetry text-[var(--hg-amber)] shrink-0">{progressLabel}</span>
               )}
               <ChevronDownIcon className="w-3 h-3 text-[var(--hg-muted)] shrink-0" />
             </button>
@@ -439,7 +437,7 @@ export function TopContextSlot() {
             <button
               type="button"
               onClick={handleTargetClick}
-              className="px-1.5 min-h-[30px] aero-btn bg-[rgba(var(--hg-amber-rgb),0.18)] border border-[rgba(var(--hg-amber-rgb),0.55)] text-[var(--hg-amber)] text-[8.5px] font-telemetry font-bold uppercase flex items-center gap-1 shrink-0"
+              className="px-2 min-h-[30px] rounded-full bg-[rgba(var(--hg-amber-rgb),0.18)] border border-[rgba(var(--hg-amber-rgb),0.48)] text-[var(--hg-amber)] text-[9.5px] font-display font-semibold flex items-center gap-1 shrink-0"
             >
               <CrosshairIcon className="w-2.5 h-2.5" />
               <span>{targetBtnLabel}</span>
@@ -450,12 +448,12 @@ export function TopContextSlot() {
       </div>
 
       {onboardingTip && mission && tipDismissed !== mission.id && !missionDetailOpen && (
-        <div className="pointer-events-auto hud-bar-crisp self-start max-w-md pl-2.5 pr-1 py-0.5 flex items-center gap-1 text-[9.5px] font-telemetry text-[var(--hg-ivory)]/88">
+        <div className="pointer-events-auto rounded-full bg-[#182b52]/88 border border-[var(--hg-line)] self-start max-w-md pl-3 pr-1 py-0.5 flex items-center gap-1 text-[10.5px] font-display text-[var(--hg-ivory)]/88 shadow-md">
           <span className="leading-snug py-0.5">{onboardingTip}</span>
           <button
             type="button"
             onClick={() => setTipDismissed(mission.id)}
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--hg-muted)] hover:text-[var(--hg-ivory)] shrink-0"
+            className="min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--hg-muted)] hover:text-[var(--hg-ivory)] shrink-0"
             aria-label="Masquer l'astuce"
           >
             <CloseIcon className="w-3 h-3" />
