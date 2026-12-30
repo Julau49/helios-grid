@@ -13,7 +13,7 @@ const CHORDS: number[][] = [
   [110.0, 146.83, 164.81, 220.0],  // Asus4
 ];
 
-const ARP_POOL = [293.66, 329.63, 349.23, 440.0, 523.25, 587.33, 659.25];
+const ARP_POOL = [293.66, 329.63, 369.99, 440.0, 523.25, 587.33, 659.25, 783.99];
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -112,10 +112,11 @@ class ProceduralSoundEngine {
       for (let i = 0; i < chord.length; i++) {
         const o1 = ctx.createOscillator();
         const og = ctx.createGain();
-        o1.type = i % 2 === 0 ? 'triangle' : 'sawtooth';
+        // Rhodes feutré chaleureux (sine + triangle doux, sans sawtooth agressif)
+        o1.type = i % 2 === 0 ? 'triangle' : 'sine';
         o1.frequency.value = chord[i];
-        o1.detune.value = (i - 1.5) * 6;
-        og.gain.value = i % 2 === 0 ? 0.22 : 0.065;
+        o1.detune.value = (i - 1.5) * 4.5;
+        og.gain.value = i % 2 === 0 ? 0.16 : 0.14;
         o1.connect(og);
         og.connect(this.padFilter);
         o1.start();
@@ -281,39 +282,38 @@ class ProceduralSoundEngine {
     );
   }
 
-  /** Micro-clic mécanique d'interrupteur (12 ms bruit filtré + corps 220 Hz doux) */
+  /** Tap tuile doux façon kalimba / bois feutré (filtré passe-bas) */
   public playClick(): void {
-    if (!this.ctx || !this.sfxGain || !this.whiteBuffer || this.muted || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.whiteBuffer;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 1800;
-    bp.Q.value = 2.4;
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(0.001, now);
-    ng.gain.linearRampToValueAtTime(0.16, now + 0.002);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
-    src.connect(bp);
-    bp.connect(ng);
-    ng.connect(this.sfxGain);
-    src.start(now);
-    src.stop(now + 0.025);
-
-    this.playTone(220, 145, 0.04, 'triangle', 0.11, false);
+    if (!this.ctx || !this.sfxGain || this.muted || this.ctx.state !== 'running') return;
+    this.playTone(392.0, 310.0, 0.055, 'sine', 0.11, true, 920);
+    this.playTone(196.0, 156.0, 0.048, 'triangle', 0.05, false, 680);
   }
 
-  /** Construction : impact sourd d'ancrage + souffle laser filtré + accord de mise sous tension */
+  /** Pose de bâtiment : petit accord arpégé chaud 2 notes + discret pouf feutré */
   public playBuildLaser(): void {
     if (!this.ctx || !this.sfxGain || this.muted || this.ctx.state !== 'running') return;
-    this.playTone(105, 42, 0.22, 'triangle', 0.28, true);
-    setTimeout(() => this.playTone(280, 760, 0.24, 'sawtooth', 0.06, true, 900), 60);
+    const now = this.ctx.currentTime;
+    if (this.pinkBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.pinkBuffer;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(520, now);
+      lp.frequency.exponentialRampToValueAtTime(160, now + 0.16);
+      const pg = this.ctx.createGain();
+      pg.gain.setValueAtTime(0.001, now);
+      pg.gain.linearRampToValueAtTime(0.18, now + 0.015);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      src.connect(lp);
+      lp.connect(pg);
+      pg.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.2);
+    }
+    this.playTone(293.66, 294.2, 0.48, 'sine', 0.12, true, 1600);
     setTimeout(() => {
-      this.playTone(293.66, 293.66, 0.55, 'sine', 0.10, true);
-      this.playTone(440.0, 440.0, 0.65, 'triangle', 0.07, true);
-    }, 180);
+      this.playTone(440.0, 441.2, 0.62, 'triangle', 0.09, true, 1500);
+    }, 90);
   }
 
   /** Décollage cargo : grondement de bruit rose filtré ascendant dans la réverb */
@@ -361,15 +361,20 @@ class ProceduralSoundEngine {
     src.stop(now + 0.05);
   }
 
+  /** Carillon cristallin doux en gamme pentatonique majeure (boîte à musique / kalimba) */
   public playSuccess(): void {
-    const notes = [293.66, 369.99, 440.0, 587.33];
+    const notes = [523.25, 587.33, 659.25, 783.99, 1046.5];
     notes.forEach((f, idx) => {
-      setTimeout(() => this.playTone(f, f * 1.004, 0.52, 'triangle', 0.09, true), idx * 72);
+      setTimeout(() => {
+        this.playTone(f, f * 1.002, 0.68, 'sine', 0.085, true, 2400);
+        this.playTone(f * 0.5, f * 0.5, 0.45, 'triangle', 0.032, true, 1200);
+      }, idx * 78);
     });
   }
 
+  /** Doux toc sourd grave (zéro buzzer strident) */
   public playError(): void {
-    this.playTone(175, 118, 0.16, 'triangle', 0.16, false, 480);
+    this.playTone(148, 92, 0.14, 'sine', 0.16, false, 320);
   }
 
   public playAlert(): void {
@@ -391,11 +396,14 @@ class ProceduralSoundEngine {
     setTimeout(() => this.playTone(960, 956, 0.48, 'sine', 0.07, true), 180);
   }
 
-  /** Carillon chaleureux de mission de campagne validée */
+  /** Carillon pentatonique chaleureux de mission / lever de jour */
   public playMissionComplete(): void {
-    const chord = [293.66, 440.0, 659.25, 739.99];
+    const chord = [523.25, 659.25, 783.99, 880.0];
     chord.forEach((f, i) => {
-      setTimeout(() => this.playTone(f, f * 1.002, 0.72, 'triangle', 0.085, true), i * 88);
+      setTimeout(() => {
+        this.playTone(f, f * 1.002, 0.92, 'sine', 0.085, true, 2600);
+        this.playTone(f * 0.5, f * 0.5, 0.60, 'triangle', 0.035, true, 1200);
+      }, i * 95);
     });
   }
 
