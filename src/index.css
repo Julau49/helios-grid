@@ -2,57 +2,64 @@
 
 :root,
 [data-theme="apollo"] {
-  --hg-bg: #0f1d3a;
-  --hg-panel: #142444;
-  --hg-panel-deep: #0e1b35;
-  --hg-panel-bot: #0c172e;
-  --hg-panel-rgb: 20, 36, 68;
-  --hg-amber: #f4be6b;
-  --hg-amber-rgb: 244, 190, 107;
-  --hg-ivory: #f7f3ea;
-  --hg-ivory-rgb: 247, 243, 234;
-  --hg-muted: #9eb4d6;
-  --hg-plasma: #6ce0ff;
-  --hg-alarm: #ff6b6b;
-  --hg-ok: #67d8a8;
-  --hg-line: rgba(164, 218, 255, 0.30);
+  --hg-font-display: "SF Pro Rounded", "Avenir Next Rounded", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --hg-bg: #102042;
+  --hg-panel: #182b52;
+  --hg-panel-deep: #122243;
+  --hg-panel-bot: #0f1d3a;
+  --hg-panel-rgb: 24, 43, 82;
+  --hg-amber: #f5c36e;
+  --hg-amber-rgb: 245, 195, 110;
+  --hg-ivory: #faf4e8;
+  --hg-ivory-rgb: 250, 244, 232;
+  --hg-muted: #a9bddd;
+  --hg-plasma: #69d8f5;
+  --hg-alarm: #f47a7a;
+  --hg-ok: #70d8a6;
+  --hg-line: rgba(245, 224, 184, 0.24);
   --hg-line-dim: rgba(var(--hg-ivory-rgb), 0.16);
 }
 
 [data-theme="aegis"] {
-  --hg-panel: #0c171c;
-  --hg-panel-deep: #081216;
-  --hg-panel-bot: #071014;
-  --hg-panel-rgb: 12, 23, 28;
-  --hg-amber: #7ce2b9;
-  --hg-amber-rgb: 124, 226, 185;
-  --hg-ivory: #e4f2f7;
-  --hg-ivory-rgb: 228, 242, 247;
-  --hg-line: rgba(var(--hg-amber-rgb), 0.30);
+  --hg-bg: #0f252b;
+  --hg-panel: #17333b;
+  --hg-panel-deep: #11282f;
+  --hg-panel-bot: #0d2127;
+  --hg-panel-rgb: 23, 51, 59;
+  --hg-amber: #86e2be;
+  --hg-amber-rgb: 134, 226, 190;
+  --hg-ivory: #eef8f5;
+  --hg-ivory-rgb: 238, 248, 245;
+  --hg-muted: #a2cad0;
+  --hg-line: rgba(var(--hg-amber-rgb), 0.28);
 }
 
 [data-theme="vespera"] {
-  --hg-panel: #17120e;
-  --hg-panel-deep: #120d0a;
-  --hg-panel-bot: #100c09;
-  --hg-panel-rgb: 23, 18, 14;
-  --hg-amber: #e5b567;
-  --hg-amber-rgb: 229, 181, 103;
-  --hg-ivory: #f2eadb;
-  --hg-ivory-rgb: 242, 234, 219;
-  --hg-line: rgba(var(--hg-amber-rgb), 0.32);
+  --hg-bg: #231914;
+  --hg-panel: #32241d;
+  --hg-panel-deep: #281c16;
+  --hg-panel-bot: #1f1611;
+  --hg-panel-rgb: 50, 36, 29;
+  --hg-amber: #f0be74;
+  --hg-amber-rgb: 240, 190, 116;
+  --hg-ivory: #faf1e4;
+  --hg-ivory-rgb: 250, 241, 228;
+  --hg-muted: #cbb7a2;
+  --hg-line: rgba(var(--hg-amber-rgb), 0.28);
 }
 
 [data-theme="iris"] {
-  --hg-panel: #09131c;
-  --hg-panel-deep: #060f18;
-  --hg-panel-bot: #060e16;
-  --hg-panel-rgb: 9, 19, 28;
-  --hg-amber: #5bf0ff;
-  --hg-amber-rgb: 91, 240, 255;
-  --hg-ivory: #dcf7ff;
-  --hg-ivory-rgb: 220, 247, 255;
-  --hg-line: rgba(var(--hg-amber-rgb), 0.32);
+  --hg-bg: #122138;
+  --hg-panel: #1b2f4e;
+  --hg-panel-deep: #14253e;
+  --hg-panel-bot: #101e33;
+  --hg-panel-rgb: 27, 47, 78;
+  --hg-amber: #79e8ff;
+  --hg-amber-rgb: 121, 232, 255;
+  --hg-ivory: #e9f8ff;
+  --hg-ivory-rgb: 233, 248, 255;
+  --hg-muted: #a6c4e2;
+  --hg-line: rgba(var(--hg-amber-rgb), 0.28);
 }
 
 @layer base {
@@ -67,7 +74,7 @@
     overflow: hidden;
     background-color: var(--hg-bg);
     color: var(--hg-ivory);
-    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    font-family: var(--hg-font-display);
     overscroll-behavior: none;
     -webkit-user-select: none;
     user-select: none;
@@ -77,68 +84,75 @@
   }
 }
 
-/* Grain pellicule analogique très discret (3 %) pour casser l'aspect plastique */
+.font-display {
+  font-family: var(--hg-font-display);
+}
+
+/* Vignette d'objectif chaleureuse & très discret grain papier (Atlas Poétique v7.0) */
+.diorama-vignette {
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(16, 32, 66, 0) 56%,
+    rgba(11, 22, 48, 0.22) 100%
+  );
+}
+
 .grain-overlay {
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
-  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.52'/%3E%3C/svg%3E");
+  opacity: 0.028;
   mix-blend-mode: screen;
 }
 
-/* Panneau Diorama doux & lisible (indigo velouté, liseré ciel doux, zéro flou système iOS) */
+/* Panneau Atlas Poétique : céramique/verre indigo doux, reflet interne chaud, zéro flou système iOS */
 .hud-bar-crisp {
   position: relative;
-  background: linear-gradient(180deg, var(--hg-panel) 0%, var(--hg-panel-deep) 100%);
+  background: linear-gradient(180deg, rgba(var(--hg-panel-rgb), 0.94) 0%, var(--hg-panel-deep) 100%);
   border: 1px solid var(--hg-line);
-  border-radius: 12px;
+  border-radius: 16px;
   box-shadow:
-    0 10px 26px rgba(6, 14, 34, 0.56),
-    inset 0 1px 0 rgba(var(--hg-ivory-rgb), 0.16),
-    inset 0 -1px 0 rgba(6, 14, 34, 0.38);
+    0 12px 32px rgba(6, 13, 32, 0.48),
+    inset 0 1px 0 rgba(255, 248, 232, 0.18),
+    inset 0 -1px 0 rgba(6, 13, 32, 0.28);
   transform: translateZ(0);
 }
 
 .glass-tactical {
   position: relative;
-  background: linear-gradient(180deg, rgba(var(--hg-panel-rgb), 0.94) 0%, var(--hg-panel-bot) 100%);
+  background: linear-gradient(180deg, rgba(var(--hg-panel-rgb), 0.95) 0%, var(--hg-panel-bot) 100%);
   border: 1px solid var(--hg-line);
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow:
-    0 12px 30px rgba(6, 14, 34, 0.58),
-    inset 0 1px 0 rgba(var(--hg-ivory-rgb), 0.14);
+    0 12px 32px rgba(6, 13, 32, 0.48),
+    inset 0 1px 0 rgba(255, 248, 232, 0.16);
   transform: translateZ(0);
   isolation: isolate;
 }
 
 .aero-card {
   position: relative;
-  background: linear-gradient(180deg, rgba(var(--hg-panel-rgb), 0.92) 0%, var(--hg-panel-deep) 100%);
-  border: 1px solid rgba(164, 218, 255, 0.20);
-  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(var(--hg-panel-rgb), 0.90) 0%, var(--hg-panel-deep) 100%);
+  border: 1px solid rgba(var(--hg-ivory-rgb), 0.14);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 232, 0.08);
 }
 
 .aero-card-amber {
-  border-color: rgba(var(--hg-amber-rgb), 0.52);
+  border-color: rgba(var(--hg-amber-rgb), 0.48);
   box-shadow: inset 0 1px 0 rgba(var(--hg-amber-rgb), 0.24);
 }
 
 .aero-btn {
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
+/* Halo doux à la place des anciens crochets tactiques agressifs */
 .aero-reticle {
-  background-image:
-    linear-gradient(to right, rgba(var(--hg-amber-rgb), 0.48) 8px, transparent 8px),
-    linear-gradient(to bottom, rgba(var(--hg-amber-rgb), 0.48) 8px, transparent 8px),
-    linear-gradient(to left, rgba(var(--hg-amber-rgb), 0.48) 8px, transparent 8px),
-    linear-gradient(to bottom, rgba(var(--hg-amber-rgb), 0.48) 8px, transparent 8px),
-    linear-gradient(to right, rgba(var(--hg-amber-rgb), 0.48) 8px, transparent 8px),
-    linear-gradient(to top, rgba(var(--hg-amber-rgb), 0.48) 8px, transparent 8px),
-    linear-gradient(to left, rgba(var(--hg-amber-rgb), 0.48) 8px, transparent 8px),
-    linear-gradient(to top, rgba(var(--hg-amber-rgb), 0.48) 8px, transparent 8px);
-  background-repeat: no-repeat;
-  background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px;
-  background-position: top left, top left, top right, top right, bottom left, bottom left, bottom right, bottom right;
+  box-shadow:
+    0 12px 34px rgba(6, 13, 32, 0.50),
+    0 0 0 1px rgba(var(--hg-amber-rgb), 0.30),
+    inset 0 1px 0 rgba(255, 248, 232, 0.20);
 }
 
 .led-dot {
@@ -151,7 +165,7 @@
 
 .led-ok {
   background-color: var(--hg-ok);
-  box-shadow: 0 0 6px rgba(52, 211, 153, 0.72);
+  box-shadow: 0 0 6px rgba(112, 216, 166, 0.72);
 }
 
 .led-amber {
@@ -161,19 +175,20 @@
 
 .led-plasma {
   background-color: var(--hg-plasma);
-  box-shadow: 0 0 6px rgba(44, 230, 255, 0.75);
+  box-shadow: 0 0 6px rgba(105, 216, 245, 0.72);
 }
 
 .led-alarm {
   background-color: var(--hg-alarm);
-  box-shadow: 0 0 7px rgba(255, 59, 48, 0.85);
+  box-shadow: 0 0 7px rgba(244, 122, 122, 0.80);
 }
 
-/* Barre segmentée d'instrumentation Apollo / Highfleet */
+/* Barre segmentée douce */
 .seg-track {
   position: relative;
   overflow: hidden;
-  background-color: rgba(var(--hg-ivory-rgb), 0.1);
+  border-radius: 9999px;
+  background-color: rgba(var(--hg-ivory-rgb), 0.12);
 }
 
 .seg-track::after {
@@ -184,9 +199,9 @@
   background-image: repeating-linear-gradient(
     90deg,
     transparent 0px,
-    transparent 5px,
-    var(--hg-bg) 5px,
-    var(--hg-bg) 6.5px
+    transparent 6px,
+    rgba(var(--hg-panel-rgb), 0.55) 6px,
+    rgba(var(--hg-panel-rgb), 0.55) 7.5px
   );
 }
 
@@ -200,12 +215,21 @@
 }
 
 @keyframes hgPulseValue {
-  0% { filter: brightness(1.65); }
+  0% { filter: brightness(1.45); }
   100% { filter: brightness(1); }
 }
 
 .value-pulse {
   animation: hgPulseValue 0.35s ease-out;
+}
+
+@keyframes hgSoftPulse {
+  0%, 100% { box-shadow: 0 10px 26px rgba(245, 195, 110, 0.22), inset 0 1px 0 rgba(255, 250, 236, 0.45); }
+  50% { box-shadow: 0 12px 32px rgba(245, 195, 110, 0.38), inset 0 1px 0 rgba(255, 250, 236, 0.55); }
+}
+
+.cta-soft-pulse {
+  animation: hgSoftPulse 3.2s ease-in-out infinite;
 }
 
 @keyframes hgOscBar {
