@@ -673,7 +673,8 @@ export function App() {
         style={{ touchAction: 'none' }}
       />
 
-      <div className="fixed inset-0 z-[5] grain-overlay" />
+      <div className="fixed inset-0 z-[5] diorama-vignette" />
+      <div className="fixed inset-0 z-[6] grain-overlay" />
 
       {!freeOrbitMode && <DiegeticBadgeOverlay />}
       {!freeOrbitMode && <FloatingCalloutsOverlay />}
@@ -685,20 +686,26 @@ export function App() {
         style={{ height: 'env(safe-area-inset-top)' }}
       />
 
-      {/* Mode Orbite Libre (Diorama) : 1 tap n'importe où restaure le HUD */}
-      {freeOrbitMode && !titleVisible && (
+      {/* Mode Orbite Libre (Diorama) : 1 tap restaure le HUD en fondu doux */}
+      {!titleVisible && (
         <button
           type="button"
           onClick={toggleFreeOrbit}
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 safe-bottom hud-bar-crisp px-4 py-2 text-[10px] font-telemetry uppercase tracking-[0.2em] text-[#EAE4D3]/90"
+          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-40 safe-bottom hud-bar-crisp !rounded-full px-4 py-2 text-[11px] font-display tracking-[0.06em] text-[var(--hg-ivory)]/92 transition-opacity duration-300 ${
+            freeOrbitMode ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
         >
           Toucher pour afficher l&apos;interface
         </button>
       )}
 
       {/* Stack haut : TopTelemetryBar (1 ligne) + Slot contextuel EXCLUSIF (Mission OU Radio) + alertes critiques */}
-      {!titleVisible && !freeOrbitMode && (
-        <div className="fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right px-2 flex flex-col items-center gap-1 pointer-events-none">
+      {!titleVisible && (
+        <div
+          className={`fixed top-0 left-0 right-0 z-30 safe-top safe-left safe-right px-2 flex flex-col items-center gap-1 transition-opacity duration-300 pointer-events-none ${
+            freeOrbitMode ? 'opacity-0 invisible' : 'opacity-100 visible'
+          }`}
+        >
           <TopTelemetryBar />
           <TopContextSlot />
           <EventBanner />
@@ -706,19 +713,31 @@ export function App() {
       )}
 
       {/* Portrait mobile : TileInspectorSheet au-dessus de BottomDock. Paysage/tablette/desktop : panneau latéral droit */}
-      {!titleVisible && !freeOrbitMode && !isSidePanel && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right px-2 pb-1 flex flex-col items-stretch gap-1.5 pointer-events-none">
+      {!titleVisible && !isSidePanel && (
+        <div
+          className={`fixed bottom-0 left-0 right-0 z-30 safe-bottom safe-left safe-right px-2 pb-1 flex flex-col items-stretch gap-1.5 transition-opacity duration-300 pointer-events-none ${
+            freeOrbitMode ? 'opacity-0 invisible' : 'opacity-100 visible'
+          }`}
+        >
           <TileInspectorSheet />
           <BottomDock />
         </div>
       )}
 
-      {!titleVisible && !freeOrbitMode && isSidePanel && (
+      {!titleVisible && isSidePanel && (
         <>
-          <div className="fixed bottom-0 left-0 right-0 z-30 safe-bottom px-2 pb-2 flex justify-center pointer-events-none">
+          <div
+            className={`fixed bottom-0 left-0 right-0 z-30 safe-bottom px-2 pb-2 flex justify-center transition-opacity duration-300 pointer-events-none ${
+              freeOrbitMode ? 'opacity-0 invisible' : 'opacity-100 visible'
+            }`}
+          >
             <BottomDock />
           </div>
-          <div className="fixed right-3 top-16 safe-right z-30 pointer-events-none">
+          <div
+            className={`fixed right-3 top-16 safe-right z-30 transition-opacity duration-300 pointer-events-none ${
+              freeOrbitMode ? 'opacity-0 invisible' : 'opacity-100 visible'
+            }`}
+          >
             <TileInspectorSheet />
           </div>
         </>

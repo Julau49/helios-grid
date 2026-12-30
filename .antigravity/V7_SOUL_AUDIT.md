@@ -14,6 +14,6 @@
 | V7-6 | V7-6a | FIXED | `src/index.css`, `src/ui/TitleOverlay.tsx` | `--hg-font-display`, thème `apollo` Indigo/Or Crème, `.diorama-vignette`, affiche titre (72/72 tests) |
 | V7-6 | V7-6b | FIXED | `src/ui/CrewAvatar.tsx`, `src/ui/TopContextSlot.tsx` | Portraits illustrés 4 voix, cartes radio chaleureuses, `Acte I · 1` (72/72 tests) |
 | V7-6 | V7-6c | FIXED | `src/ui/TopTelemetryBar.tsx`, `src/ui/BottomDock.tsx` | Dock & barre haute pilules arrondies *Atlas Poétique*, couleurs `--hg-*` (72/72 tests) |
-| V7-6 | V7-6d | TODO | `src/ui/TileInspectorSheet.tsx`, `src/App.tsx` | Habillage Atlas Poétique, transition orbite libre, `uGlobalHeat`/`uStormFactor` |
+| V7-6 | V7-6d | FIXED | `src/ui/TerminatorClock.tsx`, `src/App.tsx` | Pilule `Jour/Nuit` douce, `.diorama-vignette`, fondu `opacity` + `invisible` orbite libre (72/72 tests) |
 | V7-7 | V7-7 | TODO | `src/audio/SoundEngine.ts` | Timbres kalimba / boîte à musique / Rhodes feutré |
 | V7-8 | V7-8 | TODO | `tests/soul_v7.test.ts`, `package.json`, `README.md`, `.antigravity/*` | Audit GLSL ES 1.00, capture Chrome headless `390×844`, release & déploiement GH Pages |
