@@ -99,15 +99,15 @@ export function TopTelemetryBar() {
   const planetId = getPlanetIdentity(sim.state.seed);
   const batteryPct = hud.maxStorageMWh > 0 ? Math.min(100, Math.round((hud.storedMWh / hud.maxStorageMWh) * 100)) : 0;
   const mwColor =
-    hud.blackoutSec > 0 ? 'text-[#FF3B30]' : hud.netFlowMW < -2 ? 'text-[var(--hg-amber)]' : 'text-[#2CE6FF]';
+    hud.blackoutSec > 0 ? 'text-[var(--hg-alarm)]' : hud.netFlowMW < -2 ? 'text-[var(--hg-amber)]' : 'text-[var(--hg-plasma)]';
   const heatColor =
-    hud.globalHeat > 75 ? 'text-[#FF3B30]' : hud.globalHeat > 50 ? 'text-[var(--hg-amber)]' : 'text-[#34D399]';
+    hud.globalHeat > 75 ? 'text-[var(--hg-alarm)]' : hud.globalHeat > 50 ? 'text-[var(--hg-amber)]' : 'text-[var(--hg-ok)]';
   const mwMax = Math.max(20, ...hud.mwHistory.map((v) => Math.abs(v)));
 
   return (
     <>
       <div className="w-full max-w-3xl mx-auto pointer-events-auto">
-        <div className="hud-bar-crisp px-2 py-1 min-h-[44px] flex items-center justify-between gap-1 text-[10.5px] sm:text-xs font-telemetry">
+        <div className="hud-bar-crisp !rounded-full px-3 py-1 min-h-[44px] flex items-center justify-between gap-1 text-[11px] sm:text-xs font-telemetry">
           {/* 4 KPIs strictement isolés en 4 colonnes */}
           <button
             type="button"
@@ -122,8 +122,8 @@ export function TopTelemetryBar() {
                   <span ref={mwRef}>{fmtSignedMW(hud.netFlowMW)}</span>
                   <span className="hidden sm:inline text-[9px] text-[var(--hg-muted)] ml-0.5">MW</span>
                 </div>
-                <div className="w-full max-w-[32px] sm:w-11 h-1 seg-track mt-0.5">
-                  <div className="h-full bg-[#2CE6FF] transition-all duration-300" style={{ width: `${batteryPct}%` }} />
+                <div className="w-full max-w-[34px] sm:w-11 h-1 seg-track mt-0.5">
+                  <div className="h-full bg-[var(--hg-plasma)] transition-all duration-300" style={{ width: `${batteryPct}%` }} />
                 </div>
               </div>
             </div>
@@ -179,7 +179,7 @@ export function TopTelemetryBar() {
               className="min-w-[30px] sm:min-w-[36px] min-h-[36px] aero-btn flex items-center justify-center text-[var(--hg-ivory)]/85 hover:bg-white/5"
               aria-label="Audio"
             >
-              {muted ? <SoundOffIcon className="w-3.5 h-3.5 text-[#FF3B30]" /> : <SoundOnIcon className="w-3.5 h-3.5" />}
+              {muted ? <SoundOffIcon className="w-3.5 h-3.5 text-[var(--hg-alarm)]" /> : <SoundOnIcon className="w-3.5 h-3.5" />}
             </button>
             <button
               type="button"
@@ -250,7 +250,7 @@ export function TopTelemetryBar() {
               </svg>
             </div>
 
-            <div className="grid grid-cols-4 gap-1.5 text-[10px] font-telemetry uppercase">
+            <div className="grid grid-cols-4 gap-1.5 text-[10.5px] font-display font-medium">
               <button
                 type="button"
                 onClick={() => { setExpanded(false); openJournal('missions'); }}
