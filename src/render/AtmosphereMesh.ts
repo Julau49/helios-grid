@@ -51,6 +51,8 @@ export class AtmosphereMesh {
       uniforms: {
         uSunDir: { value: new THREE.Vector3(0.8, 0.25, 0.5).normalize() },
         uPlanetRatio: { value: planetRatio },
+        uGlobalHeat: { value: 0.2 },
+        uStormFactor: { value: 0.0 },
       },
       vertexShader: /* glsl */ `
         precision highp float;
@@ -69,6 +71,8 @@ export class AtmosphereMesh {
         precision highp float;
         uniform vec3 uSunDir;
         uniform float uPlanetRatio;
+        uniform float uGlobalHeat;
+        uniform float uStormFactor;
         varying vec3 vWorldNormal;
         varying vec3 vWorldPos;
         void main() {
@@ -90,19 +94,21 @@ export class AtmosphereMesh {
 
           float sunDot = dot(N, L);
           float day = smoothstep(-0.34, 0.48, sunDot);
-          float tDist = (sunDot + 0.02) * 3.8;
+          float tDist = (sunDot + 0.03) * 3.1;
           float terminator = exp(-(tDist * tDist));
 
-          vec3 nightCol = vec3(0.03, 0.11, 0.34);   // indigo profond (linéaire)
-          vec3 dayCol = vec3(0.10, 0.56, 0.98);     // azur lumineux (linéaire)
-          vec3 horizonCol = vec3(0.38, 0.82, 1.00); // ciel clair (linéaire)
-          vec3 peachCol = vec3(0.92, 0.38, 0.22);   // pêche crépusculaire (linéaire)
+          vec3 nightCol = vec3(0.032, 0.105, 0.34); // indigo profond (linéaire)
+          vec3 dayCol = vec3(0.11, 0.56, 0.98);     // azur lumineux (linéaire)
+          vec3 horizonCol = vec3(0.40, 0.84, 1.00); // ciel clair (linéaire)
+          vec3 peachCol = vec3(1.00, 0.43, 0.25);   // arche pêche-rosée crépusculaire (linéaire)
 
           vec3 col = mix(nightCol, mix(dayCol, horizonCol, outerRamp * 0.52), day);
-          col = mix(col, peachCol, terminator * 0.48);
+          col = mix(col, peachCol, terminator * 0.62);
+          col = mix(col, col * vec3(1.08, 0.90, 0.78), smoothstep(0.45, 0.95, uGlobalHeat) * 0.45);
+          col = mix(col, vec3(0.18, 0.36, 0.58), clamp(uStormFactor, 0.0, 1.0) * 0.26);
 
-          float alpha = clamp(halo * (0.24 + day * 0.46 + terminator * 0.12), 0.0, 0.72);
-          gl_FragColor = vec4(clamp(col * halo * 0.96, vec3(0.0), vec3(1.15)), alpha);
+          float alpha = clamp(halo * (0.25 + day * 0.45 + terminator * 0.18), 0.0, 0.76);
+          gl_FragColor = vec4(clamp(col * halo * 0.96, vec3(0.0), vec3(1.18)), alpha);
         }
       `,
     });
@@ -116,6 +122,8 @@ export class AtmosphereMesh {
       depthWrite: false,
       uniforms: {
         uSunDir: { value: new THREE.Vector3(0.8, 0.25, 0.5).normalize() },
+        uGlobalHeat: { value: 0.2 },
+        uStormFactor: { value: 0.0 },
       },
       vertexShader: /* glsl */ `
         precision highp float;
@@ -133,6 +141,8 @@ export class AtmosphereMesh {
       fragmentShader: /* glsl */ `
         precision highp float;
         uniform vec3 uSunDir;
+        uniform float uGlobalHeat;
+        uniform float uStormFactor;
         varying vec3 vWorldNormal;
         varying vec3 vWorldPos;
         void main() {
@@ -148,13 +158,15 @@ export class AtmosphereMesh {
           float fresnel = pow(max(0.0001, 1.0 - ndv), 4.2);
           float sunDot = dot(N, L);
           float day = smoothstep(-0.28, 0.42, sunDot);
-          float tDist = (sunDot + 0.02) * 3.8;
+          float tDist = (sunDot + 0.03) * 3.1;
           float terminator = exp(-(tDist * tDist));
 
-          vec3 col = mix(vec3(0.04, 0.12, 0.36), vec3(0.28, 0.68, 0.96), day);
-          col = mix(col, vec3(0.96, 0.44, 0.28), terminator * 0.50);
-          float alpha = clamp(fresnel * (0.12 + day * 0.24), 0.0, 0.38);
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.0)), alpha);
+          vec3 col = mix(vec3(0.04, 0.12, 0.36), vec3(0.30, 0.70, 0.96), day);
+          col = mix(col, vec3(1.00, 0.46, 0.28), terminator * 0.62);
+          col = mix(col, col * vec3(1.06, 0.90, 0.80), smoothstep(0.45, 0.95, uGlobalHeat) * 0.42);
+          col = mix(col, vec3(0.18, 0.34, 0.56), clamp(uStormFactor, 0.0, 1.0) * 0.24);
+          float alpha = clamp(fresnel * (0.12 + day * 0.24 + terminator * 0.06), 0.0, 0.42);
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.05)), alpha);
         }
       `,
     });
@@ -262,6 +274,8 @@ export class AtmosphereMesh {
       fragmentShader: /* glsl */ `
         precision highp float;
         uniform vec3 uSunDir;
+        uniform float uGlobalHeat;
+        uniform float uStormFactor;
         varying vec3 vWorldNormal;
         varying vec3 vWorldPos;
         varying float vLocalY;
@@ -273,25 +287,26 @@ export class AtmosphereMesh {
           vec3 V = safeNormalize(cameraPosition - vWorldPos);
           vec3 L = safeNormalize(uSunDir);
 
-          // Ombrage bleuté vaporeux (crème #FAF7F1 -> bleu ciel doux #B9D8F5, zéro gris terne)
+          // Ombrage Ghibli vaporeux (crème chaud -> bleu ciel pastel #B7D8F6, reflet pêche rasant)
           float ndl = dot(N, L);
-          float wrap = smoothstep(-0.62, 0.42, ndl);
+          float wrap = smoothstep(-0.66, 0.44, ndl);
           float topMask = smoothstep(-0.14, 0.14, vLocalY);
-          vec3 creamTop = vec3(0.95, 0.93, 0.88);     // #FAF7F1 (linéaire)
-          vec3 skyUnder = vec3(0.49, 0.70, 0.91);     // #B9D8F5 (linéaire)
-          vec3 nightBlue = vec3(0.18, 0.34, 0.62);
-          vec3 baseCol = mix(skyUnder, creamTop, topMask * 0.68 + wrap * 0.32);
-          vec3 col = mix(nightBlue * mix(0.80, 1.0, topMask), baseCol, 0.40 + 0.60 * wrap);
+          vec3 creamTop = vec3(0.96, 0.93, 0.87);     // #FAF5ED (linéaire)
+          vec3 skyUnder = vec3(0.47, 0.69, 0.92);     // #B7D8F6 (linéaire)
+          vec3 nightBlue = vec3(0.18, 0.34, 0.64);
+          vec3 baseCol = mix(skyUnder, creamTop, topMask * 0.64 + wrap * 0.36);
+          vec3 col = mix(nightBlue * mix(0.80, 1.0, topMask), baseCol, 0.42 + 0.58 * wrap);
 
-          float tDist = (ndl + 0.05) * 3.2;
+          float tDist = (ndl + 0.06) * 2.9;
           float term = exp(-(tDist * tDist));
-          col += vec3(0.96, 0.64, 0.44) * term * 0.12;
+          col += vec3(1.00, 0.58, 0.38) * term * 0.18;
 
           float ndv = max(0.0, dot(N, V));
-          float rim = pow(max(0.0001, 1.0 - ndv), 2.8) * 0.14;
-          col += vec3(0.58, 0.84, 0.98) * rim;
+          float rim = pow(max(0.0001, 1.0 - ndv), 2.8) * 0.15;
+          col += vec3(0.62, 0.86, 0.99) * rim;
+          col = applyMoodGrade(col, ndl, uGlobalHeat, uStormFactor);
 
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.04)), 1.0);
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.05)), 1.0);
         }
       `,
     });
@@ -377,7 +392,8 @@ export class AtmosphereMesh {
     timeSec: number,
     auroraActive: boolean,
     stormActive: boolean,
-    dt?: number
+    dt?: number,
+    globalHeat = 0.2
   ): void {
     const frameDt = dt !== undefined ? Math.max(0, Math.min(0.1, dt)) : Math.max(0.001, Math.min(0.1, timeSec - this.lastTimeSec));
     this.lastTimeSec = timeSec;
@@ -390,10 +406,21 @@ export class AtmosphereMesh {
     this.cloudMesh.rotation.y = timeSec * 0.014;
     this.cloudPuffMeshA.rotation.y = timeSec * 0.012;
     this.cloudPuffMeshB.rotation.y = timeSec * 0.010;
+    this.cloudPuffMeshA.position.y = Math.sin(timeSec * 0.45) * 0.032;
+    this.cloudPuffMeshB.position.y = Math.cos(timeSec * 0.38) * 0.028;
     const targetStorm = stormActive ? 0.85 : 0.0;
     const stormAlpha = 1 - Math.exp(-3.2 * frameDt);
-    this.cloudMat.uniforms.uStormIntensity.value +=
+    const nextStorm =
+      this.cloudMat.uniforms.uStormIntensity.value +
       (targetStorm - this.cloudMat.uniforms.uStormIntensity.value) * stormAlpha;
+    this.cloudMat.uniforms.uStormIntensity.value = nextStorm;
+    const clampedHeat = Math.max(0, Math.min(1, globalHeat));
+    this.atmoMat.uniforms.uGlobalHeat.value = clampedHeat;
+    this.atmoMat.uniforms.uStormFactor.value = nextStorm;
+    this.veilMat.uniforms.uGlobalHeat.value = clampedHeat;
+    this.veilMat.uniforms.uStormFactor.value = nextStorm;
+    this.cloudPuffMat.uniforms.uGlobalHeat.value = clampedHeat;
+    this.cloudPuffMat.uniforms.uStormFactor.value = nextStorm;
 
     this.auroraMat.uniforms.uTime.value = timeSec;
     if (this.irisPulse > 0.001) {
