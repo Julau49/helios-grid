@@ -16,6 +16,8 @@ export class PowerConduitSystem {
   public group: THREE.Group;
   private material: THREE.ShaderMaterial;
   private mesh: THREE.Mesh;
+  private pathMesh: THREE.Mesh;
+  private pathMat: THREE.MeshBasicMaterial;
   private nodeMesh: THREE.InstancedMesh;
   private nodeGeo: THREE.SphereGeometry;
   private nodeMat: THREE.MeshBasicMaterial;
@@ -94,6 +96,18 @@ export class PowerConduitSystem {
     this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
 
+    // Chemin de service pierre-crème ras du sol unissant visuellement la colonie
+    this.pathMat = new THREE.MeshBasicMaterial({
+      color: 0xe6decb,
+      transparent: true,
+      opacity: 0.56,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+    });
+    this.pathMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.pathMat);
+    this.pathMesh.frustumCulled = false;
+    this.group.add(this.pathMesh);
+
     // Perles rondes douces aux extrémités des conduits
     this.nodeGeo = new THREE.SphereGeometry(0.042, 8, 6);
     this.nodeMat = new THREE.MeshBasicMaterial({
@@ -117,11 +131,14 @@ export class PowerConduitSystem {
     if (links.length === 0) {
       this.mesh.geometry.dispose();
       this.mesh.geometry = new THREE.BufferGeometry();
+      this.pathMesh.geometry.dispose();
+      this.pathMesh.geometry = new THREE.BufferGeometry();
       this.nodeMesh.count = 0;
       return;
     }
 
     const parts: THREE.BufferGeometry[] = [];
+    const pathParts: THREE.BufferGeometry[] = [];
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
     const mid = new THREE.Vector3();
@@ -174,6 +191,22 @@ export class PowerConduitSystem {
       nonIdx.setAttribute('aFlowKind', new THREE.BufferAttribute(kindArr, 1));
       nonIdx.setAttribute('aLoad', new THREE.BufferAttribute(loadArr, 1));
       parts.push(nonIdx);
+
+      // Chemin pierre-crème ras du sol uniquement entre tuiles adjacentes (hors laser orbital)
+      if (!link.isLaser && ta.neighbors.includes(link.to)) {
+        const gR = this.planetRadius + (ta.altitude + tb.altitude) * 0.5 + 0.032;
+        const gStart = a.clone().multiplyScalar(gR);
+        const gEnd = b.clone().multiplyScalar(gR);
+        const gMid = a.clone().add(b);
+        if (gMid.lengthSq() >= 0.0225) {
+          gMid.normalize().multiplyScalar(gR + 0.014);
+          const pCurve = new THREE.QuadraticBezierCurve3(gStart, gMid, gEnd);
+          const pTube = new THREE.TubeGeometry(pCurve, 8, 0.040, 5, false);
+          const pNonIdx = pTube.index ? pTube.toNonIndexed() : pTube;
+          if (pNonIdx !== pTube) pTube.dispose();
+          pathParts.push(pNonIdx);
+        }
+      }
     }
 
     if (parts.length > 0) {
@@ -183,6 +216,17 @@ export class PowerConduitSystem {
         this.mesh.geometry.dispose();
         this.mesh.geometry = merged;
       }
+    }
+    if (pathParts.length > 0) {
+      const mergedPaths = mergeGeometries(pathParts, false);
+      for (const p of pathParts) p.dispose();
+      if (mergedPaths) {
+        this.pathMesh.geometry.dispose();
+        this.pathMesh.geometry = mergedPaths;
+      }
+    } else {
+      this.pathMesh.geometry.dispose();
+      this.pathMesh.geometry = new THREE.BufferGeometry();
     }
 
     const mat4 = new THREE.Matrix4();
@@ -209,6 +253,8 @@ export class PowerConduitSystem {
   public dispose(): void {
     this.mesh.geometry.dispose();
     this.material.dispose();
+    this.pathMesh.geometry.dispose();
+    this.pathMat.dispose();
     this.nodeGeo.dispose();
     this.nodeMat.dispose();
     this.nodeMesh.dispose();

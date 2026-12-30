@@ -9,8 +9,8 @@
 | V7-4 | V7-4a | FIXED | `src/render/BiomePropsMesh.ts` | Balancement vent vertex shader, vignettes asymétriques propres (72/72 tests) |
 | V7-4 | V7-4b | FIXED | `src/render/LivingWorldSystem.ts`, `src/App.tsx` | Volées d'oiseaux ailés en V, mini-navettes actives, lucioles, satellites évolutifs Ère 1..5, bouffées (`visual_v6` 221 ms, 72/72 tests) |
 | V7-5 | V7-5a | FIXED | `src/render/BuildingFactory.ts`, `src/render/HQCoreMesh.ts` | Ombres directionnelles, `easeOutBack`, jardins & lanternes nocturnes Q.G./bâtiments (72/72 tests) |
-| V7-5 | V7-5b | TODO | `src/render/PowerConduitSystem.ts`, `src/render/ConstructionVFX.ts` | Chemins pierre-crème ras du sol, poussière crème-menthe & faisceau doré |
-| V7-5 | V7-5c | TODO | `src/render/OrbitalEffects.ts`, `src/render/DysonRingMesh.ts` | Cohérence palette & particules douces |
+| V7-5 | V7-5b | FIXED | `src/render/PowerConduitSystem.ts`, `src/render/ConstructionVFX.ts` | Chemins pierre-crème ras du sol, faisceau doré soyeux & poussière crème-menthe (72/72 tests) |
+| V7-5 | V7-5c | ALREADY_FIXED | `src/render/OrbitalEffects.ts`, `src/render/DysonRingMesh.ts` | Déjà en sphères douces + palette céramique/laiton/saphir/miel ACES-safe (zéro octaèdre, zéro `toneMapped: false`) |
 | V7-6 | V7-6a | TODO | `src/index.css`, `src/ui/TitleOverlay.tsx` | `--hg-font-display`, thème `apollo` Indigo/Or Crème, `.diorama-vignette`, affiche titre |
 | V7-6 | V7-6b | TODO | `src/ui/CrewAvatar.tsx`, `src/ui/TopContextSlot.tsx` | Portraits illustrés 4 voix, cartes radio chaleureuses, `Acte I · 1`, `Jour 54s` |
 | V7-6 | V7-6c | TODO | `src/ui/TopTelemetryBar.tsx`, `src/ui/BottomDock.tsx` | Dock pilule arrondie, barres douces, pastilles ambre |
