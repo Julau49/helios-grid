@@ -254,6 +254,8 @@ export class AtmosphereMesh {
       depthWrite: true,
       uniforms: {
         uSunDir: { value: new THREE.Vector3(0.8, 0.25, 0.5).normalize() },
+        uGlobalHeat: { value: 0.2 },
+        uStormFactor: { value: 0.0 },
       },
       vertexShader: /* glsl */ `
         precision highp float;
