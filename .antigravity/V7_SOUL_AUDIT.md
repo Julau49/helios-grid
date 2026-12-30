@@ -1,0 +1,19 @@
+# V7 SOUL AUDIT — HELIOS GRID (`v7.0.0`)
+
+| Pilier | Sous-étape | Statut | Fichier(s) | Description / Preuve |
+|---|---|---|---|---|
+| V7-1 | V7-1 | FIXED | `src/render/StylizedShader.ts` | Palette Carte Postale Solaire, Golden Hour, `applyMoodGrade`, `paintedGrain` (72/72 tests + build verts) |
+| V7-2 | V7-2 | TODO | `src/render/PlanetMesh.ts` | `aNeighborBiomeColor`/`aNeighborIsWater`, rivages/écume, fondu biomes, relief/tuile, `uGlobalHeat`/`uStormFactor` |
+| V7-3 | V7-3a | TODO | `src/render/ProceduralTextures.ts`, `src/render/SceneManager.ts` | Voie Lactée diagonale pastel, géante/lune portrait, poussière d'étoiles |
+| V7-3 | V7-3b | TODO | `src/render/AtmosphereMesh.ts` | Arche crépusculaire pêche, nuages balancés, `uGlobalHeat`/`uStormFactor` |
+| V7-4 | V7-4a | TODO | `src/render/BiomePropsMesh.ts` | Balancement vent vertex shader, vignettes asymétriques propres |
+| V7-4 | V7-4b | TODO | `src/render/LivingWorldSystem.ts`, `src/App.tsx` | Volées d'oiseaux ailés en V, mini-navettes actives, lucioles, satellites évolutifs, bouffées |
+| V7-5 | V7-5a | TODO | `src/render/BuildingFactory.ts`, `src/render/HQCoreMesh.ts` | Ombres directionnelles, `easeOutBack`, jardins & lanternes nocturnes Q.G./bâtiments |
+| V7-5 | V7-5b | TODO | `src/render/PowerConduitSystem.ts`, `src/render/ConstructionVFX.ts` | Chemins pierre-crème ras du sol, poussière crème-menthe & faisceau doré |
+| V7-5 | V7-5c | TODO | `src/render/OrbitalEffects.ts`, `src/render/DysonRingMesh.ts` | Cohérence palette & particules douces |
+| V7-6 | V7-6a | TODO | `src/index.css`, `src/ui/TitleOverlay.tsx` | `--hg-font-display`, thème `apollo` Indigo/Or Crème, `.diorama-vignette`, affiche titre |
+| V7-6 | V7-6b | TODO | `src/ui/CrewAvatar.tsx`, `src/ui/TopContextSlot.tsx` | Portraits illustrés 4 voix, cartes radio chaleureuses, `Acte I · 1`, `Jour 54s` |
+| V7-6 | V7-6c | TODO | `src/ui/TopTelemetryBar.tsx`, `src/ui/BottomDock.tsx` | Dock pilule arrondie, barres douces, pastilles ambre |
+| V7-6 | V7-6d | TODO | `src/ui/TileInspectorSheet.tsx`, `src/App.tsx` | Habillage Atlas Poétique, transition orbite libre, `uGlobalHeat`/`uStormFactor` |
+| V7-7 | V7-7 | TODO | `src/audio/SoundEngine.ts` | Timbres kalimba / boîte à musique / Rhodes feutré |
+| V7-8 | V7-8 | TODO | `tests/soul_v7.test.ts`, `package.json`, `README.md`, `.antigravity/*` | Audit GLSL ES 1.00, capture Chrome headless `390×844`, release & déploiement GH Pages |

@@ -56,20 +56,20 @@ function makeEntry(
   };
 }
 
-/** Palette unifiée partagée entre sol, plinthes de bâtiments et props naturels. */
+/** Palette unifiée « Carte Postale Solaire » (v7.0) partagée entre sol, plinthes et props. */
 export const BIOME_PALETTE: Record<BiomeId, BiomePaletteEntry> = {
-  // Sable doré calme Monument Valley / Dorfromantik (plinthe fondue #E5C38F)
-  regolith: makeEntry('#E5C38F', '#D9AB78', '#F3DFB8', '#CCA174', 0.0, 0.90),
-  // Lagons Cristallins Azur
-  silicon_crater: makeEntry('#2D92CF', '#48C9EA', '#DDF8FF', '#1F5696', -0.02, 0.30),
-  // Rivières Magmatiques Continues (croûte prune-ardoise veloutée + lave corail/miel)
-  geothermal_rift: makeEntry('#534263', '#DF5835', '#FFD782', '#695476', -0.01, 0.76),
-  // Neige Nacrée & Glace Ciel
-  cryo_pole: makeEntry('#DCEFFA', '#B4DDF8', '#F4FAFF', '#7BAED9', 0.02, 0.48),
-  // Terrasses Émeraude & Mousse
-  basalt_plateau: makeEntry('#55A470', '#6FC484', '#A3D88B', '#3E7A62', 0.015, 0.84),
-  // Crêtes Lavande-Pervenche calmes
-  stratosphere_peak: makeEntry('#8E9BC9', '#7583B5', '#B2BBE0', '#6B78A6', 0.032, 0.80),
+  // Sable miel-abricot doux
+  regolith: makeEntry('#E3BA86', '#C99664', '#F5E0B8', '#C99664', 0.0, 0.90),
+  // Lagon céruléen lumineux
+  silicon_crater: makeEntry('#359ED4', '#6AD0EC', '#E5F8FF', '#1F64A6', -0.02, 0.30),
+  // Basalte prune-velours + lave corail-miel
+  geothermal_rift: makeEntry('#4A3B59', '#E85E36', '#FFE08A', '#634E70', -0.01, 0.76),
+  // Neige lait-nacré & glace ciel
+  cryo_pole: makeEntry('#DCEDF9', '#99CBEB', '#F8FBFF', '#99CBEB', 0.02, 0.48),
+  // Prairie sauge-émeraude ensoleillée
+  basalt_plateau: makeEntry('#64B07A', '#A4D48B', '#F6F0D8', '#448C63', 0.015, 0.84),
+  // Ardoise bruyère-lavande
+  stratosphere_peak: makeEntry('#8792BF', '#6772A1', '#C4C8E3', '#6772A1', 0.032, 0.80),
 };
 
 /** Couleur de plinthe fondue au biome : 65 % biome + 35 % céramique crème #EFE9DE. */
@@ -180,6 +180,11 @@ float cellCaustic3D(vec3 p) {
   float ridgeB = 1.0 - smoothstep(0.0, 0.45, b);
   return clamp((ridgeA * 0.58 + ridgeB * 0.42), 0.0, 1.0);
 }
+
+// Grain tactile gouache/céramique ultra-subtil (atténué avec la distance caméra côté appelant)
+float paintedGrain(vec3 p) {
+  return (valueNoise3D(p * 26.0) - 0.5) * 0.045;
+}
 `;
 
 /**
@@ -211,27 +216,27 @@ vec3 applyDioramaLight(
   float wrapLow = smoothstep(-0.34, 0.18, ndl);
   float wrapHigh = smoothstep(0.26, 0.82, ndl);
 
-  // Rampe peinte en espace linéaire (évite le voile laiteux après ACES + sRGB)
-  vec3 shadowHue = mix(albedo * 0.40, vec3(0.035, 0.065, 0.22), 0.42);
-  vec3 midHue = albedo * vec3(0.96, 0.94, 0.90);
-  vec3 litHue = albedo * vec3(1.16, 1.12, 1.02);
+  // Rampe peinte Golden Hour en espace linéaire (ombres pervenche-indigo vivantes, jamais boueuses)
+  vec3 shadowHue = mix(albedo * 0.56, vec3(0.025, 0.055, 0.254), 0.36);
+  vec3 midHue = albedo * vec3(0.98, 0.96, 0.91);
+  vec3 litHue = albedo * vec3(1.16, 1.11, 1.01);
 
   vec3 col = mix(shadowHue, midHue, wrapLow);
   col = mix(col, litHue, wrapHigh * 0.72);
 
-  // Terminateur crépusculaire pêche-corail doux (valeurs linéaires)
-  float tDist = (ndl + 0.04) * 3.8;
+  // Véritable ruban crépusculaire pêche-or-rosé (#FFA87A en linéaire)
+  float tDist = (ndl + 0.05) * 3.1;
   float twilight = exp(-(tDist * tDist));
-  col += vec3(0.95, 0.34, 0.16) * twilight * 0.16;
+  col += vec3(1.00, 0.40, 0.19) * twilight * 0.19;
 
   // Lumière de rebond ciel (face nuit indigo lisible sans délaver le jour)
   float hemi = 0.5 + 0.5 * nN.y;
   float nightMask = 1.0 - smoothstep(-0.20, 0.26, ndl);
-  vec3 hemiFill = mix(vec3(0.020, 0.038, 0.115), vec3(0.055, 0.105, 0.24), hemi);
-  col += hemiFill * (0.10 + nightMask * 0.42);
+  vec3 hemiFill = mix(vec3(0.022, 0.042, 0.125), vec3(0.060, 0.110, 0.25), hemi);
+  col += hemiFill * (0.11 + nightMask * 0.44);
 
-  // AO teinté indigo (linéaire)
-  col *= mix(vec3(0.30, 0.40, 0.70), vec3(1.0), clamp(ambientAO, 0.0, 1.0));
+  // AO teinté indigo pervenche (linéaire)
+  col *= mix(vec3(0.32, 0.42, 0.74), vec3(1.0), clamp(ambientAO, 0.0, 1.0));
 
   // Spécularité satinée douce (Blinn-Phong anti-NaN)
   vec3 H = safeNormalize(nL + nV);
@@ -246,6 +251,17 @@ vec3 applyDioramaLight(
   float rimTint = mix(0.42, 0.95, smoothstep(-0.35, 0.55, ndl));
   col += rimColor * rim * rimTint;
 
+  return col;
+}
+
+// Étalonnage d'ambiance unifié (canicule ambrée, brume tempête sarcelle, fraîcheur nocturne)
+vec3 applyMoodGrade(vec3 col, float sunDot, float globalHeat, float stormFactor) {
+  float heatGlow = smoothstep(0.45, 0.95, globalHeat);
+  col = mix(col, col * vec3(1.06, 0.98, 0.90) + vec3(0.045, 0.018, 0.004), heatGlow * 0.55);
+  float storm = clamp(stormFactor, 0.0, 1.0);
+  col = mix(col, col * vec3(0.84, 0.92, 0.99) + vec3(0.015, 0.032, 0.060), storm * 0.38);
+  float nightCool = 1.0 - smoothstep(-0.30, 0.12, sunDot);
+  col += vec3(0.010, 0.022, 0.042) * nightCool * (1.0 - storm * 0.4);
   return col;
 }
 `;
